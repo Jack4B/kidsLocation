@@ -15,6 +15,9 @@ class StillClock(private val afterMs: Long = AFTER_MS) {
 
         // A fix this vague can neither prove the phone still nor prove it moved.
         const val VAGUE_M = 100.0
+        // While already still with no significant-motion trigger, a cell-tower
+        // or coarse network fix must not pull the phone out of still mode.
+        const val STILL_LEAVE_MAX_ACC_M = 35.0
 
         fun meters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
             val r = 6371008.8
@@ -44,14 +47,18 @@ class StillClock(private val afterMs: Long = AFTER_MS) {
 
     // Each of these returns true when `on` changed.
 
-    fun fix(lat: Double, lon: Double, acc: Double?, at: Long, allowed: Boolean): Boolean {
+    fun fix(lat: Double, lon: Double, acc: Double?, at: Long, allowed: Boolean, networkOnly: Boolean = false): Boolean {
         if (acc == null || !acc.isFinite() || acc > VAGUE_M) return false
         if (!anchored) {
             anchor(lat, lon, acc, at)
             return false
         }
+        val wasProbing = probing
         if (on) probing = false
         if (meters(this.lat, this.lon, lat, lon) > max(RADIUS_M, 2 * max(this.acc, acc))) {
+            // An indoor tower handoff arrives without significant motion and
+            // with network-level accuracy; keep the still anchor.
+            if (on && !wasProbing && (networkOnly || acc > STILL_LEAVE_MAX_ACC_M)) return false
             anchor(lat, lon, acc, at)
             return leave()
         }

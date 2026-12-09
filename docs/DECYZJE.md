@@ -108,15 +108,7 @@ Pytania do właściciela (w nawiasie rekomendacja):
 
 ## D8. versionCode po przekroczeniu 1000 buildów
 
-Status: **otwarta, ryzyko**. Zgłoszone przez właściciela 2026-10-25.
+Status: **zamknięta (F5-23)**. Zgłoszone przez właściciela 2026-10-25.
 
-Fakty: `versionCode = 2100 * 1000 + FAMILY_BUILD`, a `FAMILY_BUILD` to `github.run_number`
-(`starling/android/app/build.gradle.kts`, `.github/workflows/aplikacja.yml`). Gdy `run_number`
-dojdzie do 1000, dolna część zaczyna nachodzić na górną (część upstreamu): build 1000 na 2100
-daje ten sam numer co build 0 na 2101. Dopóki `run_number` rośnie, a górna część nigdy nie
-maleje, numery nadal rosną i APK się zainstaluje, ale z numeru nie da się już odczytać wersji
-upstreamu. Gorzej, jeśli licznik kiedyś się wyzeruje (nowe repo albo nowy workflow): wtedy numer
-spadnie i Android odmówi aktualizacji.
-
-Do rozstrzygnięcia przed około 1000. uruchomieniem workflow: szerszy mnożnik albo osobny licznik.
+Rozwiązanie: mnożnik rozszerzony z `1000` na `10000` (`versionCode = 2100 * 10000 + FAMILY_BUILD` w `starling/android/app/build.gradle.kts`). Numer jest ściśle większy od poprzednich (`21000xxx` -> `210000xx`), więc aktualizacja nadpisuje istniejące instalacje bez utraty danych, a każda wersja upstreamu ma zapas 10 000 buildów CI (daleko poniżej limitu Androida 2 100 000 000).
 

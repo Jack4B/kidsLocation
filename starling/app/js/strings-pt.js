@@ -25,6 +25,7 @@ export const pt = {
   "{name} radius": "Raio de {name}",
   "{name} saved. Only this phone knows it exists.": "Lugar salvo: {name}. Só este celular sabe que ele existe.",
   "{who} arrived at {place}": "{who} chegou em {place}",
+  "{who} is approaching {place}": "{who} está se aproximando de {place}",
   "{who} can read nothing this circle sends from now on. Everyone still here got new keys.": "{who} não consegue mais ler nada que este círculo envia de agora em diante. Quem continua aqui recebeu novas chaves.",
   "{who} changed the keys": "{who} mudou as chaves",
   "{who} changed the keys.": "{who} mudou as chaves.",

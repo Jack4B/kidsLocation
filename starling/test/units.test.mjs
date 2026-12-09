@@ -74,8 +74,8 @@ test("the place radius chips speak the chosen units", async () => {
     sheet.close();
     return out;
   };
-  assert.deepEqual(await chips("metric"), ["100 m", "250 m", "500 m"]);
-  assert.deepEqual(await chips("imperial"), ["330 ft", "0.2 mi", "0.3 mi"]);
+  assert.deepEqual(await chips("metric"), ["50 m", "100 m", "250 m", "500 m"]);
+  assert.deepEqual(await chips("imperial"), ["160 ft", "330 ft", "0.2 mi", "0.3 mi"]);
   await api.setSetting("units", "auto");
 });
 

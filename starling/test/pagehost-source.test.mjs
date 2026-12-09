@@ -39,7 +39,8 @@ test("a still phone still wakes the page: a listener with no distance filter, on
   assert.match(plan, /Req\(it, every, NO_DISTANCE, 0L, Quality\.HIGH, moving = false\)/);
   assert.match(plan, /const val NO_DISTANCE = 0f/);
   assert.match(src, /LocationPlan\.plan\(cadence, still\.on, platformProviders, fusedOn\)/);
-  assert.match(src, /val cadence = if \(still\.on\) LocationPlan\.STILL_MS else heartbeatMs/);
+  assert.match(src, /still\.on -> LocationPlan\.STILL_MS/);
+  assert.match(src, /approachMode -> LocationPlan\.FLOOR_MS/);
   assert.doesNotMatch(src, /requestLocationUpdates\(provider, HEARTBEAT_MS/);
   assert.match(src, /removeUpdates\(heartbeat\)/);
   assert.match(src, /private const val HEARTBEAT_MS = 15000L/);

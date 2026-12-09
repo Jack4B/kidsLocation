@@ -107,7 +107,7 @@ import {
   bioAvailable,
   zero,
 } from "./lock.js";
-import { createPlaceTracker, sanitizePlaces, newPlaceId, fenceSnap, announces, DEFAULT_RADIUS, ownWrites, placeFields, tombFields, readPlaceMsg, applyPlaceMsg, nextWrite, sanitizeTombs, PLACE_RESEND_MS } from "./places.js";
+import { createPlaceTracker, sanitizePlaces, newPlaceId, fenceSnap, announces, nearAnyPlace, DEFAULT_RADIUS, ownWrites, placeFields, tombFields, readPlaceMsg, applyPlaceMsg, nextWrite, sanitizeTombs, PLACE_RESEND_MS } from "./places.js";
 import { ASK_GAP_MS, ASK_WINDOW_MS, DUE_GRACE_MS, DUE_WARN_MS, OK_WINDOW_MS, overdue, storedTimer, warnDue } from "./checkin.js";
 import { debugHooks, apiUrl, customRelayInUse, getDefaultRelay, isWrapped, isBundled, isIOSWrapped, native, pageShown, relayConfigured, shareUrlBase, normalizeRelay, normalizeForward, normalizeForwardTid, setApiBase, shareCapable } from "./env.js";
 import {
@@ -679,7 +679,7 @@ function fitEveryone({ animate = true } = {}) {
   if (!mapView) return false;
   mapHandled = true;
   const pts = members().filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lon));
-  if (state.me && Number.isFinite(state.me.lat)) pts.push({ lat: state.me.lat, lon: state.me.lon });
+  if (state.me && Number.isFinite(state.me.lat) && Number.isFinite(state.me.lon)) pts.push({ lat: state.me.lat, lon: state.me.lon });
   if (!pts.length) return false;
   mapView.fitAll(pts, { animate });
   return true;
@@ -1736,7 +1736,7 @@ function renderMarkers(list, now) {
       staleMs: staleAfter(rec),
     });
   }
-  if (state.me && Number.isFinite(state.me.lat)) {
+  if (state.me && Number.isFinite(state.me.lat) && Number.isFinite(state.me.lon)) {
     wanted.add("me");
     mapView.upsert("me", {
       lat: state.me.lat,
@@ -1841,7 +1841,7 @@ function renderFocus(list, now) {
 // The first fix replaces this with the street view on you (renderMarkers).
 function openingView() {
   if (!mapView || state.demo) return;
-  if (state.me && Number.isFinite(state.me.lat)) {
+  if (state.me && Number.isFinite(state.me.lat) && Number.isFinite(state.me.lon)) {
     mapCentered = true;
     mapView.showAt(state.me.lat, state.me.lon);
     return;
@@ -2007,7 +2007,9 @@ function focusMember(id, { keyboard = false } = {}) {
   focusTrailOn = state.settings.trail;
   mapHandled = true;
   // The person sheet covers the lower half; the person sits in the half above it.
-  if (Number.isFinite(rec.lat)) mapView?.focusOn(rec.lat, rec.lon, 16, Math.round(window.innerHeight * 0.3));
+  if (Number.isFinite(rec.lat) && Number.isFinite(rec.lon)) {
+    mapView?.focusOn(rec.lat, rec.lon, 16, Math.round(window.innerHeight * 0.3));
+  }
   render();
   if (keyboard) $("#focus-card").focus();
 }
@@ -2056,7 +2058,7 @@ function unfocus() {
 
 function locateMe() {
   mapHandled = true;
-  if (state.me && Number.isFinite(state.me.lat)) {
+  if (state.me && Number.isFinite(state.me.lat) && Number.isFinite(state.me.lon)) {
     mapView.focusOn(state.me.lat, state.me.lon, 16, 0);
   } else {
     ui.toast("No location yet. Start sharing to place yourself.");
@@ -7236,6 +7238,14 @@ function onFix(fix) {
     return;
   }
   if (first && mapView) mapView.focusOn(fix.lat, fix.lon, 16, 0);
+  const approaching =
+    state.sharing && !stillNow() && !state.settings.steady && !!nearAnyPlace(state.places, state.me.lat, state.me.lon);
+  try {
+    native()?.setApproachMode?.(approaching);
+  } catch {
+    // older wrapper without approach boost
+  }
+  const moveThresholdM = approaching ? 10 : 25;
   // Steady sending posts on the interval alone. Posting again because you
   // moved is what tells the relay you moved: it cannot read a position, but a
   // burst of writes when you are walking and silence when you are still is a
@@ -7244,7 +7254,7 @@ function onFix(fix) {
   if (
     state.sharing &&
     !state.settings.steady &&
-    (!lastSentPos || haversineMeters(lastSentPos.lat, lastSentPos.lon, state.me.lat, state.me.lon) > 25)
+    (!lastSentPos || haversineMeters(lastSentPos.lat, lastSentPos.lon, state.me.lat, state.me.lon) > moveThresholdM)
   ) {
     sendLoc();
   } else if (state.sharing && (!lastSentPos || Date.now() - lastSentPos.at >= cadenceMs())) {
@@ -7307,6 +7317,11 @@ function stopSharingInternals() {
   state.sharing = false;
   state.sosActive = false;
   phoneStill = false;
+  try {
+    native()?.setApproachMode?.(false);
+  } catch {
+    // older wrapper
+  }
   speedSamples = [];
   ownAct = null;
   clearCaption();
@@ -8068,7 +8083,7 @@ function checkAlerts() {
   for (const [key, at] of oksHeard) if (now - at > 2 * OK_WINDOW_MS) oksHeard.delete(key);
   // Your own position feeds the tracker too, so the sheet can say where you
   // are. It never fires an announcement: you were there.
-  if (state.me && Number.isFinite(state.me.lat)) {
+  if (state.me && Number.isFinite(state.me.lat) && Number.isFinite(state.me.lon)) {
     placeTracker.update(SELF_KEY, state.me.lat, state.me.lon, { now, acc: state.me.acc });
   }
   for (const rec of members()) {
@@ -8165,20 +8180,34 @@ function checkAlerts() {
         ts: rec.posTs ?? rec.ts,
         now,
         acc: rec.acc,
+        approach: true,
       });
       if (state.settings.placeAlerts && !muted) {
         for (const ev of evs) {
-          if (!announces(placeTracker.places().find((p) => p.id === ev.placeId), ev.type)) continue;
+          const place = placeTracker.places().find((p) => p.id === ev.placeId);
+          const checkKind = ev.type === "approach" ? "arrive" : ev.type;
+          if (!announces(place, checkKind)) continue;
           const msg =
-            ev.type === "arrive" ? t("{who} arrived at {place}", { who, place: ev.placeName }) : t("{who} left {place}", { who, place: ev.placeName });
+            ev.type === "arrive"
+              ? t("{who} arrived at {place}", { who, place: ev.placeName })
+              : ev.type === "approach"
+                ? t("{who} is approaching {place}", { who, place: ev.placeName })
+                : t("{who} left {place}", { who, place: ev.placeName });
           ui.toast(msg);
           navigator.vibrate?.(80);
-          // The same moment as a line in the chat, on this phone only.
-          if (!state.demo) chat.system({ from: rec.id, ev: ev.type, place: ev.placeName });
-          notifyEvent(msg, fmtClock(now), `place-${rec.id}`, ev.type, {
-            tag: `p${now.toString(36)}${(placeSeq++).toString(36)}`,
-            memberId: rec.id,
-          });
+          if (ev.type === "approach") {
+            notifyEvent(msg, fmtClock(now), `place-${rec.id}`, "arrive", {
+              tag: `p${now.toString(36)}${(placeSeq++).toString(36)}`,
+              memberId: rec.id,
+            });
+          } else {
+            // The same moment as a line in the chat, on this phone only.
+            if (!state.demo) chat.system({ from: rec.id, ev: ev.type, place: ev.placeName });
+            notifyEvent(msg, fmtClock(now), `place-${rec.id}`, ev.type, {
+              tag: `p${now.toString(36)}${(placeSeq++).toString(36)}`,
+              memberId: rec.id,
+            });
+          }
         }
       }
     }

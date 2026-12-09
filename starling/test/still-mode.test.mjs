@@ -356,12 +356,13 @@ test("the service drops to one slow heartbeat while still and is woken by the mo
   assert.match(plan, /const val STILL_MS = 5 \* 60000L/);
   assert.match(plan, /return maxOf\(REWATCH_MIN_MS, 2 \* every\)/);
   const request = fn(svc, "request");
-  assert.match(request, /val cadence = if \(still\.on\) LocationPlan\.STILL_MS else heartbeatMs/);
+  assert.match(request, /still\.on -> LocationPlan\.STILL_MS/);
+  assert.match(request, /approachMode -> LocationPlan\.FLOOR_MS/);
   assert.match(request, /LocationPlan\.plan\(cadence, still\.on, platformProviders, fusedOn\)/);
   assert.match(fn(svc, "rearmHeartbeat"), /if \(!watching \|\| still\.on\) return/, "a cadence change waits until the phone moves");
 
   const onFix = fn(svc, "onLocationChanged");
-  const check = onFix.indexOf("if (still.fix(location.latitude, location.longitude, acc, lastFixAt, stillWanted && motionArmed)) stillChanged()");
+  const check = onFix.indexOf("if (still.fix(location.latitude, location.longitude, acc, lastFixAt, stillWanted && motionArmed, netOnly)) stillChanged()");
   assert.ok(check >= 0 && check < onFix.indexOf("sink?.invoke(fix.toString())"), "the page hears the state before the fix");
 
   const changed = fn(svc, "stillChanged");

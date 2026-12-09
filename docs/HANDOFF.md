@@ -6,6 +6,29 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-09, Gemini, F5-23: geofencing odporny na nadajniki, zbliżanie do domu, poprawki błędów i D8
+
+- Zrobiono:
+  - Eliminacja fałszywych alertów „opuszcza dom / szkołę” przy przełączaniu nadajników:
+    - `starling/app/js/places.js`: punkty o dokładności gorszej niż `LEAVE_MAX_ACC_M` (80 m) nie mogą już wywołać `leave`; punkty z zakresu `25–80 m` wymagają potwierdzenia drugim kolejnym odczytem poza strefą po co najmniej `LEAVE_CONFIRM_MS` (25 s); przy ocenie wyjścia wliczane jest pełniejsze `acc` (`leaveConf` do 80 m).
+    - `starling/app/js/fixgate.js`: w trybie `still` skok z sieci/nadajnika (`acc > 25 m`) nie nadpisuje już kotwicy w budynku nawet w ramach mnożnika `1.5x`; czysty punkt `network` nie odciąga ostrego punktu GPS w oknie `HOLD_MS`.
+    - `starling/android/app/src/main/kotlin/app/starlingmap/StillClock.kt` + `LocationService.kt`: przekazywanie nazwy dostawcy (`prov`) do `geo.js`; pojedynczy skok z nadajnika bez ruchu z sensora `SIGNIFICANT_MOTION` nie wyprowadza telefonu z trybu `still`. Test JVM w `StillTest.kt`.
+  - Bliższa lokalizacja przy zbliżaniu się do domu:
+    - Dodano promień miejsca `50 m` (`PLACE_RADII = [50, 100, 250, 500]`).
+    - Strefa podejścia `nearAnyPlace` (do `radius + 450 m`): w `main.js` + `StarlingBridge.setApproachMode` + `LocationService.setApproachMode` telefon w ruchu w pobliżu zapisanego miejsca czasowo przełącza GPS na wysoką dokładność (`LocationPlan.FLOOR_MS`) i wysyła po przesunięciu co 10 m zamiast 25 m.
+    - Powiadomienie „{who} zbliża się do: {place}” (`places.js` + `main.js` + tłumaczenia pl/de/es/fr/pt, z cooldownem 15 min).
+  - Poprawki błędów i D8:
+    - `starling/app/js/map.js` i `main.js`: twarda walidacja `Number.isFinite(lat) && Number.isFinite(lon)` oraz ochrona przed `undefined` z `map.getZoom()` w `focusOn` (eliminuje `Invalid LatLng (NaN, NaN)`).
+    - `MainActivity.kt`: kolory pasków systemowych zsynchronizowane z `tokens.css` (`#F1F4F2` / `#12141C`).
+    - `build.gradle.kts` i `docs/DECYZJE.md`: zamknięto D8 przez rozszerzenie mnożnika `versionCode` do `2100 * 10000 + familyBuild`.
+    - Service worker podbity do `starling-v63`.
+- Czego nie zrobiono / nie sprawdzono:
+  - Kotlin nie kompilowany lokalnie (brak Android SDK w VM), zweryfikuje CI. Nie sprawdzono jeszcze na prawdziwym telefonie w terenie.
+- Co sprawdzono:
+  - W `starling/`: `node --test test/*.test.mjs` -> 1309 testów, 1275 zaliczonych, 0 błędów, 34 pominięte.
+  - `bash tools/check-clean.sh` -> czysto; `bash tools/check-notification-privacy.sh` -> czysto.
+- Następny krok: F5-24 (ochrona przed ubijaniem dla wielu marek OEM, kreator gotowości, łatwiejsze dodawanie rodziny i aktualizacje z własnego serwera).
+
 ## 2026-10-25, F5-22b: poprawki P2 po recenzji PR #39
 
 - Nagłówek F5-22 bez nazwy modelu.

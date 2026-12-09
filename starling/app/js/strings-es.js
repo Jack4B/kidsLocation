@@ -421,6 +421,7 @@ export const es = {
   "{name} saved. Only this phone knows it exists.": "{name} guardado. Solo este teléfono sabe que existe.",
   "{n} members' keys changed": "Las claves de {n} miembros cambiaron",
   "{who} arrived at {place}": "{who} llegó a {place}",
+  "{who} is approaching {place}": "{who} se acerca a {place}",
   "{who} can read nothing this circle sends from now on. Everyone still here got new keys.": "{who} no puede leer nada de lo que este círculo envíe a partir de ahora. Todos los que siguen aquí tienen claves nuevas.",
   "{who} changed the keys": "{who} cambió las claves",
   "{who} changed the keys.": "{who} cambió las claves.",

@@ -254,6 +254,10 @@ class StarlingBridge(private val app: Context) {
     @JavascriptInterface
     fun setStillMode(on: Boolean) = LocationService.setStillMode(on)
 
+    // True while moving close to a saved place (e.g. Home) to request sharper GPS fixes.
+    @JavascriptInterface
+    fun setApproachMode(on: Boolean) = LocationService.setApproachMode(on)
+
     @JavascriptInterface
     fun stillSupported(): Boolean = LocationService.stillSupported(app)
 

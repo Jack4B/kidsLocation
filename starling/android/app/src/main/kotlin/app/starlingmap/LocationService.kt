@@ -84,6 +84,12 @@ class LocationService : Service(), LocationListener {
         var stillWanted = false
             private set
 
+        // Set while moving near a saved place (Home, School): temporarily
+        // switches to high-accuracy GPS so arrival is tracked smoothly.
+        @Volatile
+        var approachMode = false
+            private set
+
         // Ceiling only: the page lets go as soon as its post settles.
         private const val FIX_WAKE_MS = 30000L
 
@@ -242,6 +248,12 @@ class LocationService : Service(), LocationListener {
             if (on == stillWanted) return
             stillWanted = on
             instance?.let { s -> ContextCompat.getMainExecutor(s).execute { s.stillWantedChanged() } }
+        }
+
+        fun setApproachMode(on: Boolean) {
+            if (on == approachMode) return
+            approachMode = on
+            instance?.let { s -> ContextCompat.getMainExecutor(s).execute { s.rearmHeartbeat() } }
         }
 
         // Not reference counted: each fix pushes the deadline out, one release ends it.
@@ -506,7 +518,11 @@ class LocationService : Service(), LocationListener {
 
     private fun request(lm: LocationManager): List<String> {
         val got = mutableListOf<String>()
-        val cadence = if (still.on) LocationPlan.STILL_MS else heartbeatMs
+        val cadence = when {
+            still.on -> LocationPlan.STILL_MS
+            approachMode -> LocationPlan.FLOOR_MS
+            else -> heartbeatMs
+        }
         var reqs = LocationPlan.plan(cadence, still.on, platformProviders, fusedOn)
         try {
             for (r in reqs) register(lm, r)
@@ -595,12 +611,14 @@ class LocationService : Service(), LocationListener {
             .put("lat", location.latitude)
             .put("lon", location.longitude)
             .put("ts", location.time)
+        if (!location.provider.isNullOrEmpty()) fix.put("prov", location.provider)
         if (location.hasAccuracy()) fix.put("acc", location.accuracy.toDouble())
         if (location.hasSpeed()) fix.put("spd", location.speed.toDouble())
         if (location.hasBearing()) fix.put("hdg", location.bearing.toDouble())
         val acc = if (location.hasAccuracy()) location.accuracy.toDouble() else null
+        val netOnly = location.provider == LocationManager.NETWORK_PROVIDER
         // Only with the motion sensor armed, so moving again is noticed; before the fix, so it goes on the right pace.
-        if (still.fix(location.latitude, location.longitude, acc, lastFixAt, stillWanted && motionArmed)) stillChanged()
+        if (still.fix(location.latitude, location.longitude, acc, lastFixAt, stillWanted && motionArmed, netOnly)) stillChanged()
         sink?.invoke(fix.toString())
         if (!resumePending) Forward.maybeSend(this, location)
     }

@@ -129,6 +129,16 @@ class StillTest {
         assertEquals(0.0, StillClock.meters(lat, lon, lat, lon), 0.0)
     }
 
+    @Test fun indoorNetworkTowerJumpWithoutMotionDoesNotBreakStill() {
+        val c = still()
+        assertFalse("network tower jump without motion", c.fix(north(350.0), lon, 20.0, t0 + 5 * minute, true, networkOnly = true))
+        assertTrue(c.on)
+        assertFalse("coarse fused jump without motion", c.fix(north(350.0), lon, 50.0, t0 + 6 * minute, true, networkOnly = false))
+        assertTrue(c.on)
+        assertTrue("sharp GPS fix outside still breaks it", c.fix(north(350.0), lon, 12.0, t0 + 7 * minute, true, networkOnly = false))
+        assertFalse(c.on)
+    }
+
     private fun still(): StillClock {
         val c = StillClock()
         c.fix(lat, lon, 5.0, t0, true)

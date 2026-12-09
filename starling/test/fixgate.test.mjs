@@ -145,6 +145,26 @@ test("stats count each outcome once", () => {
   assert.deepEqual(g.stats(), { adopted: 2, confirmed: 1, held: 1 });
 });
 
+test("in still mode an indoor cell-tower jump within 1.5x accuracy is rejected", () => {
+  const g = createFixGate();
+  const indoor = fix(0, 40, 1000);
+  g.take(indoor, 1000, { still: true });
+  const towerJump = fix(350, 55, 60000);
+  const r = g.take(towerJump, 60000, { still: true });
+  assert.equal(r.adopted, false);
+  assert.equal(r.fix.lat, indoor.lat);
+});
+
+test("a pure network fix does not yank a sharp GPS fix during the hold window", () => {
+  const g = createFixGate();
+  const gps = fix(0, 18, 1000, { prov: "gps" });
+  g.take(gps, 1000);
+  const net = fix(120, 27, 5000, { prov: "network" });
+  const r = g.take(net, 5000);
+  assert.equal(r.adopted, false);
+  assert.equal(r.fix.lat, gps.lat);
+});
+
 test("onFix in main.js routes every fix through the gate", () => {
   const src = readFileSync(new URL("../app/js/main.js", import.meta.url), "utf8");
   const body = src.slice(src.indexOf("function onFix(fix)"));
@@ -157,6 +177,7 @@ test("onFix measures movement from the position the gate kept", () => {
   const src = readFileSync(new URL("../app/js/main.js", import.meta.url), "utf8");
   const body = src.slice(src.indexOf("function onFix(fix)"));
   const head = body.slice(0, body.indexOf("\n}\n"));
-  assert.match(head, /haversineMeters\(lastSentPos\.lat, lastSentPos\.lon, state\.me\.lat, state\.me\.lon\) > 25/);
+  assert.match(head, /const moveThresholdM = approaching \? 10 : 25;/);
+  assert.match(head, /haversineMeters\(lastSentPos\.lat, lastSentPos\.lon, state\.me\.lat, state\.me\.lon\) > moveThresholdM/);
   assert.doesNotMatch(head, /lastSentPos\.lon, fix\.lat, fix\.lon/);
 });

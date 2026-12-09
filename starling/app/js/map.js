@@ -182,6 +182,7 @@ export function createMapView(container, { onMarkerTap } = {}) {
 
   // data: {lat, lon, name, caption, emoji, hue, status, self, sharing, ts, now}
   function upsert(id, data) {
+    if (!data || !Number.isFinite(data.lat) || !Number.isFinite(data.lon)) return;
     let m = markers.get(id);
     let born = false;
     if (!m) {
@@ -244,13 +245,14 @@ export function createMapView(container, { onMarkerTap } = {}) {
   // Fading trail: three opacity tiers, oldest faintest.
   function setTrail(id, points, hue) {
     clearTrail(id);
-    if (!points || points.length < 2) return;
+    const clean = (points || []).filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
+    if (clean.length < 2) return;
     const color = `hsl(${hue ?? 0} 70% 55%)`;
-    const third = Math.max(2, Math.ceil(points.length / 3));
+    const third = Math.max(2, Math.ceil(clean.length / 3));
     const tiers = [
-      { pts: points.slice(0, third + 1), op: 0.14 },
-      { pts: points.slice(third, third * 2 + 1), op: 0.28 },
-      { pts: points.slice(third * 2), op: 0.5 },
+      { pts: clean.slice(0, third + 1), op: 0.14 },
+      { pts: clean.slice(third, third * 2 + 1), op: 0.28 },
+      { pts: clean.slice(third * 2), op: 0.5 },
     ];
     const lines = [];
     for (const tier of tiers) {
@@ -328,17 +330,25 @@ export function createMapView(container, { onMarkerTap } = {}) {
   // The opening view and the first fix use this; a flight there would be
   // motion nobody asked for.
   function showAt(lat, lon, zoom = STREET_ZOOM, yOffset = 110) {
-    const p = map.project([lat, lon], zoom);
-    p.y += yOffset;
-    map.setView(map.unproject(p, zoom), zoom, { animate: false });
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    const z = Number.isFinite(zoom) ? zoom : STREET_ZOOM;
+    const p = map.project([lat, lon], z);
+    p.y += Number.isFinite(yOffset) ? yOffset : 0;
+    const c = map.unproject(p, z);
+    if (!Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return;
+    map.setView(c, z, { animate: false });
   }
 
   // Fly so the target sits above the bottom sheet, not centered under it.
   function focusOn(lat, lon, zoom = 16, yOffset = 110) {
-    const z = Math.max(map.getZoom(), zoom);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    const curZoom = map.getZoom();
+    const targetZoom = Number.isFinite(zoom) ? zoom : STREET_ZOOM;
+    const z = Number.isFinite(curZoom) ? Math.max(curZoom, targetZoom) : targetZoom;
     const p = map.project([lat, lon], z);
-    p.y += yOffset;
+    p.y += Number.isFinite(yOffset) ? yOffset : 0;
     const c = map.unproject(p, z);
+    if (!Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return;
     map.flyTo(c, z, { duration: reduced.matches ? 0 : 0.7 });
   }
 
@@ -346,8 +356,9 @@ export function createMapView(container, { onMarkerTap } = {}) {
   // controls: the circle switcher on top, the button column on the right,
   // and the sheet with the SOS button at the bottom.
   function fitAll(positions, { animate = false, maxZoom = STREET_ZOOM } = {}) {
-    if (!positions.length) return;
-    const bounds = L.latLngBounds(positions.map((p) => [p.lat, p.lon]));
+    const valid = (positions || []).filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
+    if (!valid.length) return;
+    const bounds = L.latLngBounds(valid.map((p) => [p.lat, p.lon]));
     map.fitBounds(bounds, {
       // Keep every badge and its caption clear of the floating controls:
       // the circle pill and banners at the top, the round buttons on the
