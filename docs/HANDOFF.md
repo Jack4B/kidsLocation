@@ -6,6 +6,18 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-09, Gemini, F5-25 / F5-4 / F5-1: wydanie 0.22.0, automatyczny `app-version.json` w CI, instrukcja dla rodziny i audyt bezpieczeństwa
+
+- Zrobiono:
+  - Podbicie wersji aplikacji do `0.22.0` (`versionCode = 2200 * 10000 + familyBuild`) w `starling/package.json`, `starling/package-lock.json`, `starling/app/js/version.js` i `starling/android/app/build.gradle.kts`.
+  - `.github/workflows/aplikacja.yml`: podczas podpisywania APK w CI automatycznie generowany jest plik `app-version.json` (`versionCode`, `versionName`, `apkUrl`) i dołączany zarówno do artefaktu `kidslocation-signed`, jak i do GitHub Release.
+  - `docs/INSTRUKCJA-RODZINY.md` (`F5-4`): zwięzła, 1-stronicowa instrukcja dla członków rodziny (instalacja, QR, ustawienia Xiaomi/Realme/Samsung/Huawei/Vivo, czat 1-na-1, cisza nocna, procedura po zgubieniu telefonu).
+  - `docs/AUDYT-BEZPIECZENSTWA.md` (`F5-1`): pełne sprawdzenie checklisty bezpieczeństwa i prywatności dla PR-ów #41–#45.
+- Co sprawdzono:
+  - `starling/`: `node --test test/version.test.mjs test/approach-and-map-guards.test.mjs test/oem-readiness.test.mjs test/family-build.test.mjs` + `bash tools/check-clean.sh` + `bash tools/check-notification-privacy.sh`.
+  - Wszystkie 4 poprzednie PR-y (#41–#44) zaliczyły pełne CI w GitHub Actions (`test (22)`, `test (24)`, `clean`, `android`).
+- Następny krok: scalenie PR-ów `#41 -> #42 -> #43 -> #44 -> #45` na `main` (za zgodą właściciela) i publikacja podpisanego APK `0.22.0` przez GitHub Actions.
+
 ## 2026-12-09, Gemini, F2-12: nowoczesny redesign UI/UX, okrąg dokładności GPS, kolorowanie trasy i cisza nocna
 
 - Zrobiono:
