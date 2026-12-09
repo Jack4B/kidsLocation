@@ -94,15 +94,16 @@ Nie rozpisujemy zadań szczegółowych, dopóki D3 jest otwarta. Opcje:
 
 | ID | Zadanie | Kto | Recenzja | Kryterium ukończenia |
 |---|---|---|---|---|
-| F5-1 | Przegląd bezpieczeństwa całości zmian przez model inny niż autor | G | X | Raport z numerami linii; poprawki zamknięte |
+| F5-1 | Przegląd bezpieczeństwa całości zmian przez model inny niż autor | G | X | **Raport wstępny gotowy** (`docs/AUDYT-BEZPIECZENSTWA.md`); zalecana dodatkowa recenzja Claude |
 | F5-2 | Test na prawdziwych telefonach: oszczędzanie baterii producentów (Samsung, Xiaomi), SOS w tle, wznowienie po restarcie i po aktualizacji | W | C | Lista wyników per model telefonu |
 | F5-3 | Eksploatacja relaya: kopia zapasowa pliku bazy (opcjonalna, dane i tak wygasają po dobie), monitoring, logi bez danych osobowych | C | X | Opis i działające sprawdzenie |
-| F5-4 | Instrukcja dla rodziny: instalacja, zaproszenie, co zrobić po zgubieniu telefonu (usunięcie członka, nowe klucze) | X | C | Jedna strona prostym językiem |
+| F5-4 | Instrukcja dla rodziny: instalacja, zaproszenie, co zrobić po zgubieniu telefonu (usunięcie członka, nowe klucze) | G | C | **Gotowe** (`docs/INSTRUKCJA-RODZINY.md`) |
 | F5-5 | Polityka aktualizacji z upstreamu `munzzyy/starling`: jak często, jak scalać, co robić przy konflikcie z naszymi zmianami | C | G | Opis i pierwsze scalenie na próbę |
-| F5-23 | Geofencing odporny na przełączanie nadajników (potwierdzanie wyjścia, filtr w `StillClock`/`fixgate`), tryb zbliżania do domu (wysoka dokładność GPS, promień 50 m, alert podejścia), naprawa `Invalid LatLng (NaN, NaN)`, kolory pasków Androida i D8 | G | C | **Gotowe do recenzji (PR).** 1309 testów (1275 pass, 0 fail, 34 skip), `check-clean.sh` i prywatność powiadomień czyste |
-| F5-24 | Ochrona przed ubijaniem na wielu markach (Xiaomi, Realme/OPPO/OnePlus, Samsung, Huawei/Honor, Vivo), kreator gotowości telefonu, skanowanie QR zaproszeń i aktualizacje APK z własnego serwera | G | C | **Gotowe do recenzji (PR).** Testy celowane (111/111), `i18n`, `check-clean.sh` i prywatność powiadomień czyste |
-| F3-10 | Prywatny czat 1-na-1 z konkretnym członkiem rodziny (ECDH E2E na istniejących kluczach `epk`, ADR-003, lista wątków i przycisk Napisz) | G | C | **Gotowe do recenzji (PR).** Testy `dm-chat` + pełny zestaw czatu/i18n/sw/prywatności (138/138), `check-clean.sh` i prywatność powiadomień czyste |
-| F2-12 | Nowoczesny redesign UI/UX (oba motywy, pływające karty, okrąg dokładności GPS, nawigacja „Prowadź”, kolorowanie trasy wg ruchu, cisza nocna) | G | C | **Gotowe do recenzji (PR).** Pełny zestaw testów (1324 testy, 1290 pass, 0 fail, 34 skip), `check-clean.sh` i prywatność powiadomień czyste |
+| F5-23 | Geofencing odporny na przełączanie nadajników (potwierdzanie wyjścia, filtr w `StillClock`/`fixgate`), tryb zbliżania do domu (wysoka dokładność GPS, promień 50 m, alert podejścia), naprawa `Invalid LatLng (NaN, NaN)`, kolory pasków Androida i D8 | G | C | **CI zielone (PR #41).** 1309 testów + Android CI |
+| F5-24 | Ochrona przed ubijaniem na wielu markach (Xiaomi, Realme/OPPO/OnePlus, Samsung, Huawei/Honor, Vivo), kreator gotowości telefonu, skanowanie QR zaproszeń i aktualizacje APK z własnego serwera | G | C | **CI zielone (PR #42).** Testy + Android CI |
+| F3-10 | Prywatny czat 1-na-1 z konkretnym członkiem rodziny (ECDH E2E na istniejących kluczach `epk`, ADR-003, lista wątków i przycisk Napisz) | G | C | **CI zielone (PR #43).** Testy + Android CI |
+| F2-12 | Nowoczesny redesign UI/UX (oba motywy, pływające karty, okrąg dokładności GPS, nawigacja „Prowadź”, kolorowanie trasy wg ruchu, cisza nocna) | G | C | **CI zielone (PR #44).** 1324 testy + Android CI |
+| F5-25 | Wydanie `0.22.0`: podbicie wersji, generowanie `app-version.json` w CI obok podpisanego APK, instrukcja dla rodziny (`F5-4`) i raport bezpieczeństwa (`F5-1`) | G | C | **Gotowe do wydania (PR #45)** |
 
 ## Faza 6: wspólne miejsca w kręgu
 

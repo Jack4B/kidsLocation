@@ -118,11 +118,14 @@ jobs:
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/family.jks"
           VERSION=$(grep -oE 'versionName = "[^"]+"' android/app/build.gradle.kts | cut -d'"' -f2)
+          BASE_CODE=$(grep -oE 'versionCode = [0-9]+' android/app/build.gradle.kts | grep -oE '[0-9]+')
+          VC=$(( BASE_CODE * 10000 + FAMILY_BUILD ))
           OUT="kidslocation-$VERSION-$FAMILY_BUILD.apk"
           "$APKSIGNER" sign --ks "$RUNNER_TEMP/family.jks" --ks-key-alias rodzina --ks-pass env:KSPW \
             --out "$OUT" android/app/build/outputs/apk/release/app-release-unsigned.apk
           rm -f "$RUNNER_TEMP/family.jks"
           "$APKSIGNER" verify --print-certs "$OUT" | head -3
+          printf '{"versionCode":%s,"versionName":"%s","apkUrl":"/downloads/kidslocation.apk"}\n' "$VC" "$VERSION" > app-version.json
           # Public: the signing certificate's fingerprint, in the form the
           # relay's ANDROID_CERT_SHA256 setting wants (docs/WDROZENIE-CT8.md).
           FP=$(keytool -printcert -jarfile "$OUT" | sed -n 's/^[[:space:]]*SHA256: //p' | head -1)
@@ -130,6 +133,7 @@ jobs:
           echo "ANDROID_CERT_SHA256=$FP"
           echo "Relay setting for App Links: \`ANDROID_CERT_SHA256=$FP\`" >> "$GITHUB_STEP_SUMMARY"
           echo "apk=starling/$OUT" >> "$GITHUB_OUTPUT"
+          echo "meta=starling/app-version.json" >> "$GITHUB_OUTPUT"
           echo "tag=apk-$VERSION-$FAMILY_BUILD" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
@@ -139,15 +143,19 @@ jobs:
         if: steps.sign.outputs.apk != ''
         with:
           name: kidslocation-signed
-          path: ${{ steps.sign.outputs.apk }}
+          path: |
+            ${{ steps.sign.outputs.apk }}
+            ${{ steps.sign.outputs.meta }}
       - name: Publish the signed APK as a release (main, on push or manual run; for Obtainium)
         if: steps.sign.outputs.apk != '' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ steps.sign.outputs.tag }}" "$GITHUB_WORKSPACE/${{ steps.sign.outputs.apk }}" \
+          gh release create "${{ steps.sign.outputs.tag }}" \
+            "$GITHUB_WORKSPACE/${{ steps.sign.outputs.apk }}" \
+            "$GITHUB_WORKSPACE/${{ steps.sign.outputs.meta }}" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "${{ steps.sign.outputs.tag }}" --notes "Signed family build from $GITHUB_SHA."
+            --title "${{ steps.sign.outputs.tag }}" --notes "Signed family build $VERSION (versionCode $VC) from $GITHUB_SHA."
 
   ios:
     if: github.event_name == 'workflow_dispatch' && inputs.ios
