@@ -145,11 +145,12 @@ import { buildTimeline, peakKmh } from "./timeline.js";
 import { createPoller, createRoster, createSender, statusOf, displayStatus, sortMembers, staleAfter, SILENT_MS } from "./net.js";
 import { createOutbox } from "./outbox.js";
 import { createChatController, chatNotice } from "./chat.js";
+import { sealDm, openDm } from "./dm.js";
 import { mountChat } from "./chatview.js";
 import { buildDataExport } from "./export.js";
 import { startBeacon } from "./helpsession.js";
 import { startWatch, batteryLevel, activityFor, medianSpeed } from "./geo.js";
-import { haversineMeters, coarsePos, hueFromMemberId, fmtRelTime, fmtClock, resolveUnits, setUnits } from "./fmt.js";
+import { haversineMeters, coarsePos, hueFromMemberId, fmtRelTime, fmtClock, resolveUnits, setUnits, isQuietHours } from "./fmt.js";
 import { createFixGate } from "./fixgate.js";
 import { parseHealth, shareProblems, sentNote, noteAfter, sendErrorKind, shareReport } from "./sharehealth.js";
 import { VERSION } from "./version.js";
@@ -229,6 +230,7 @@ const state = {
     placeAlerts: true, // say when a member arrives at or leaves a saved place
     batAlerts: true, // say when a member's battery runs low
     speedAlertKmh: 0, // say when a member holds a speed over this (km/h); 0 is off
+    quietHours: false, // mute non-SOS routine notifications between 22:00 and 07:00
     // Blisko is a family app: a notice says who, where and what by default.
     // Each of these can still be turned off in settings.
     detailAlerts: true, // Android: event notifications name the person, the place and the time
@@ -412,6 +414,21 @@ const chat = createChatController({
     if (state.demo || state.locked || !sender) throw new Error("no sender");
     return sender.send(fields);
   },
+  sendDm: async (job) => {
+    if (state.demo || state.locked || !sender || !state.identity) throw new Error("no sender");
+    const rec = state.pinned.get(job.peer);
+    if (!rec?.epk) throw new Error("dm: unknown peer");
+    const fields = await sealDm({
+      ecdhPrivate: state.identity.ecdhPrivate,
+      peerEpkBytes: b64uDecode(rec.epk),
+      from: state.identity.memberId,
+      to: job.peer,
+      k: job.k,
+      q: job.q,
+      x: job.x,
+    });
+    return sender.send(fields);
+  },
   save: () => writeChatAtRest(),
   onChange: () => chatChanged(),
   onIncoming: (item) => onChatIncoming(item),
@@ -420,6 +437,7 @@ const chat = createChatController({
 // mounted in it. Built on first open.
 let chatLayer = null;
 let chatView = null;
+let activeChatPeer = null;
 const chatUnreadListeners = new Set();
 // The invite-channel loops: one on the inviting side watching for join
 // requests, one on the joining side waiting for a welcome. Both are plain stop
@@ -1783,6 +1801,7 @@ function renderFocus(list, now) {
   const card = $("#focus-card");
   $("#screen-map").classList?.toggle?.("focusing", !!focusedId);
   if (!focusedId) {
+    mapView?.clearAccuracyRing?.();
     card.hidden = true;
     if (focusSaid) {
       focusSaid = "";
@@ -1795,6 +1814,7 @@ function renderFocus(list, now) {
     unfocus();
     return;
   }
+  mapView?.setAccuracyRing?.(rec.lat, rec.lon, rec.mode === "coarse" ? 0 : rec.acc);
   // The card repaints every few seconds; only who it is and their status are worth saying.
   const status = displayStatus(rec, now);
   if (focusSaid !== `${rec.id} ${status}`) {
@@ -1825,8 +1845,9 @@ function renderFocus(list, now) {
       windowMs: historyEpochs() * EPOCH_MS,
       places: state.demo ? demoPlaces() : state.places,
     }),
-    // Napisz leads to the Chat tab, where the family chat will live.
-    onWrite: () => openTab("chat"),
+    // Napisz opens a private 1-on-1 chat with this member (or the circle chat in demo).
+    onWrite: () => openChatWith(state.demo ? null : rec.id),
+    isAndroid: isWrapped() && !isIOSWrapped(),
     verified: state.demo ? true : !!state.pinned.get(rec.id)?.verified,
     keysChanged: state.keyChanges.has(rec.id),
     onVerify: state.demo ? null : openMembers,
@@ -2051,6 +2072,7 @@ function unfocus() {
     : null;
   focusByKeyboard = false;
   if (focusedId) mapView.clearTrail(focusedId);
+  mapView?.clearAccuracyRing?.();
   focusedId = null;
   card.hidden = true;
   card.dataset.member = "";
@@ -2483,6 +2505,19 @@ function setupNet() {
     onControl,
     onKeyChange,
     onChat: (from, obj, e, ts) => chat.receive(from, obj, e, ts),
+    onDm: async (from, obj, e, ts) => {
+      if (!state.identity) return;
+      const rec = state.pinned.get(from);
+      if (!rec?.epk) return;
+      const msg = await openDm({
+        ecdhPrivate: state.identity.ecdhPrivate,
+        senderEpkBytes: b64uDecode(rec.epk),
+        from,
+        selfId: state.identity.memberId,
+        obj,
+      });
+      if (msg) chat.receiveDm(from, msg, e, ts);
+    },
     onPlace: (from, obj) => onPlaceMsg(from, obj),
   });
   let lastTsCache = null;
@@ -3443,6 +3478,7 @@ function chatCircleIds() {
 async function loadChat() {
   if (!state.identity) return;
   if (chat.loaded()) {
+    if (chat.circle() !== state.identity.memberId) activeChatPeer = null;
     chat.setCircle(state.identity.memberId);
     return;
   }
@@ -3472,6 +3508,7 @@ async function loadChat() {
     if (await dbGet("vaultChat")) await dbDel("vaultChat");
   }
   chat.adopt(raw, chatCircleIds());
+  if (chat.circle() !== state.identity.memberId) activeChatPeer = null;
   chat.setCircle(state.identity.memberId);
   if (reseal) await writeChatAtRest();
 }
@@ -3479,6 +3516,7 @@ async function loadChat() {
 // A circle left or erased takes its chat along; the last one takes the record.
 async function forgetChat(memberId) {
   if (!memberId) return;
+  if (chat.circle() === memberId) activeChatPeer = null;
   await chat.forget(memberId);
   if (!Object.keys(chat.archive().circles).length) {
     await dbDel("chat");
@@ -3495,16 +3533,22 @@ const chatVisible = () => !!chatLayer && !chatLayer.hidden && pageShown();
 // that on the lock screen; see chatNotice.
 function onChatIncoming(item) {
   if (state.demo) return;
-  if (chatVisible()) return;
+  const itemPeer = item.peer || null;
+  if (chatVisible() && activeChatPeer === itemPeer) return;
   const name = displayName(item.from, t("Someone"));
   if (pageShown()) {
-    ui.toast(t("New message from {name}", { name }));
+    ui.toast(
+      itemPeer
+        ? t("Private message from {name}", { name })
+        : t("New message from {name}", { name }),
+    );
     return;
   }
   notifyChat(item, name);
 }
 
 function notifyChat(item, name) {
+  if (state.settings.quietHours === true && isQuietHours()) return;
   const n = native();
   if (typeof n?.notifyDetail !== "function") return;
   const note = chatNotice({
@@ -3530,17 +3574,24 @@ function chatPlatform() {
 
 function chatDeps() {
   return {
-    items: () => chat.items(),
+    items: (peer = null) => chat.items(peer),
+    activePeer: () => (activeChatPeer && state.pinned.has(activeChatPeer) ? activeChatPeer : null),
+    onSelectPeer: (peer) => {
+      activeChatPeer = peer && state.pinned.has(peer) ? peer : null;
+      if (chatVisible()) chat.markRead(activeChatPeer);
+      renderChatBadge();
+    },
+    unreadOf: (peer = null) => chat.unread(peer),
     nameOf: (id) => displayName(id, t("A member")),
     people: () =>
       [...state.pinned.keys()]
         .filter((id) => id !== state.identity?.memberId)
         .map((id) => ({ id, name: displayName(id, ""), hue: hueFromMemberId(id) })),
     circleName: () => ui.circleLabel(state.circleName),
-    post: (text) => chat.post(text),
+    post: (text, peer = null) => chat.post(text, peer),
     retry: (id) => chat.retry(id),
-    markRead: () => {
-      if (chatVisible()) chat.markRead();
+    markRead: (peer = null) => {
+      if (chatVisible()) chat.markRead(peer);
     },
     isVisible: chatVisible,
     available: () => {
@@ -3563,6 +3614,11 @@ function openChat() {
   openTab("chat");
 }
 
+function openChatWith(peerId) {
+  activeChatPeer = peerId && state.pinned.has(peerId) ? peerId : null;
+  openTab("chat");
+}
+
 function showChatLayer() {
   if (state.locked) return null;
   if (!chatLayer) {
@@ -3575,10 +3631,11 @@ function showChatLayer() {
     chatView = mountChat(chatLayer, chatDeps());
   }
   ui.closeAllOverlays();
+  if (activeChatPeer && !state.pinned.has(activeChatPeer)) activeChatPeer = null;
   chatLayer.hidden = false;
   chatView.scrollToEnd();
   chatView.update();
-  chat.markRead();
+  chat.markRead(activeChatPeer);
   renderChatBadge();
   return { close: closeChat };
 }
@@ -4165,6 +4222,7 @@ function lockNow() {
   // Every decrypted message leaves memory and the screen; the archive on disk
   // comes back at the next unlock.
   closeChat();
+  activeChatPeer = null;
   chat.reset();
   // Before the pollers, for the same reason the vault key goes: a generation
   // being held open for a re-key race is chain keys, and a locked device holds
@@ -6135,6 +6193,7 @@ async function panic() {
   // Nothing may race the wipe: a queued retry firing between the store's
   // death and the reload would be this device's last word, sent by a ghost.
   outbox.clear();
+  activeChatPeer = null;
   chat.reset();
   closeChat();
   sender?.cancel?.();
@@ -7869,9 +7928,10 @@ function notifyEvent(title, body, tag, kind = "other", detail = null) {
   // real notification tray, where nothing marks it as fiction.
   if (state.demo) return;
   if (pageShown()) return;
+  const urgent = kind === "sos";
+  if (!urgent && state.settings.quietHours === true && isQuietHours()) return;
   const n = native();
   if (!n?.notify) return;
-  const urgent = kind === "sos";
   try {
     // With words allowed, every circle event says who and what: the person's
     // name, the place, the battery level, the SOS. A tap opens that person.

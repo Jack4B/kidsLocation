@@ -714,6 +714,15 @@ a.land-download {
   fill-opacity: 0.6;
 }
 
+/* GPS accuracy radius around the focused member. */
+.accuracy-ring {
+  stroke: var(--accent);
+  stroke-opacity: 0.55;
+  stroke-width: 1.5px;
+  fill: var(--accent);
+  fill-opacity: 0.12;
+}
+
 .place-tag-wrap {
   background: none;
   border: 0;
@@ -729,11 +738,13 @@ a.land-download {
   gap: 5px;
   padding: 5px 9px 5px 7px;
   border-radius: 12px;
-  background: var(--surface);
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   color: var(--ink);
   font: 600 12px/1 var(--font);
   white-space: nowrap;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28), var(--float-ring);
+  box-shadow: var(--shadow-float), var(--float-ring);
   pointer-events: none;
 }
 
@@ -747,7 +758,7 @@ a.land-download {
 
 /* ------------------------------------------------------------ top chrome */
 
-/* Floating controls over the map: the surface color, a shadow, and in the
+/* Floating controls over the map: frosted surface, soft shadow, and in the
    dark theme a ring in the outline color, because there the dark map and the
    dark surface are nearly the same color (review point 3). */
 .top-chrome {
@@ -776,9 +787,16 @@ a.land-download {
   max-width: 100%;
   padding: 0 14px 0 16px;
   border-radius: 24px;
-  background: var(--surface);
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   color: var(--ink);
   box-shadow: var(--shadow-float), var(--float-ring);
+  transition: transform var(--t-fast);
+}
+
+.pill-open:active {
+  transform: scale(0.98);
 }
 
 .pill-lock {
@@ -848,7 +866,9 @@ a.land-download {
   min-height: 48px;
   padding: 8px 8px 8px 14px;
   border-radius: var(--r-md);
-  background: var(--surface);
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   box-shadow: var(--shadow-float), var(--float-ring);
   font-size: 0.875rem;
   font-weight: 600;
@@ -1055,7 +1075,9 @@ a.land-download {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--surface);
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   box-shadow: var(--shadow-float), var(--float-ring);
   color: var(--ink);
   transition: transform var(--t-fast);
@@ -1091,7 +1113,7 @@ a.land-download {
   transition: transform var(--t-med);
   background: var(--surface);
   border-radius: var(--r-xl) var(--r-xl) 0 0;
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow-2), inset 0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent);
   display: flex;
   flex-direction: column;
 }
@@ -1462,23 +1484,25 @@ a.land-download {
 /* ---------------------------------------------------------- member cards */
 
 .member-card {
-  flex: 0 0 150px;
+  flex: 0 0 156px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 10px;
-  min-height: 96px;
-  padding: 12px;
+  min-height: 98px;
+  padding: 13px;
   border-radius: var(--r-lg);
   background: var(--surface-2);
+  box-shadow: var(--shadow-card), inset 0 0 0 1px color-mix(in srgb, var(--line) 85%, transparent);
   scroll-snap-align: start;
   cursor: pointer;
   text-align: left;
-  transition: background-color var(--t-fast);
+  transition: background-color var(--t-fast), transform var(--t-fast);
 }
 
 .member-card:active {
   background: var(--surface-3);
+  transform: scale(0.98);
 }
 
 .mc-top {
@@ -1495,7 +1519,7 @@ a.land-download {
 
 .mc-name {
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1537,8 +1561,11 @@ a.land-download {
 }
 
 .bat-low {
+  padding: 2px 7px;
+  border-radius: var(--r-full);
+  background: var(--warn-soft);
   color: var(--warn);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 /* No signal: a grey badge with a dashed ring, and the words "No signal". */
@@ -1819,7 +1846,9 @@ a.land-download {
   top: calc(var(--safe-top) + 16px);
   left: 16px;
   z-index: 46;
-  background: var(--surface);
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   color: var(--ink);
   box-shadow: var(--shadow-float), var(--float-ring);
 }
@@ -1843,10 +1872,11 @@ a.land-download {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 0 12px 0 10px;
-  border-radius: 16px;
+  min-height: 34px;
+  padding: 0 13px 0 10px;
+  border-radius: 17px;
   background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 80%, transparent);
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -1855,8 +1885,16 @@ a.land-download {
   display: none;
 }
 
+.fc-chip-good {
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: none;
+}
+
 .fc-chip-warn {
+  background: var(--warn-soft);
   color: var(--warn);
+  box-shadow: none;
 }
 
 .fc-actions {
@@ -2103,7 +2141,7 @@ a.land-download {
   background: hsl(var(--m-hue) 75% 77%);
   color: var(--person-ink);
   border: 3px solid var(--surface);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.08);
   font-family: var(--font-head);
   font-size: 1.125rem;
   font-weight: 700;
@@ -2113,13 +2151,15 @@ a.land-download {
 }
 
 .mk-name {
-  padding: 5px 9px;
-  border-radius: 12px;
-  background: var(--surface);
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   color: var(--ink);
   font: 600 12px/1 var(--font);
   white-space: nowrap;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28), var(--float-ring);
+  box-shadow: var(--shadow-float), var(--float-ring);
   z-index: 2;
 }
 
@@ -2284,7 +2324,9 @@ a.land-download {
   display: flex;
   height: calc(var(--nav-h) + var(--safe-bottom));
   padding-bottom: var(--safe-bottom);
-  background: var(--surface);
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
   border-top: 1px solid var(--line);
 }
 
@@ -2299,6 +2341,7 @@ a.land-download {
   font-size: 0.78125rem;
   font-weight: 500;
   color: var(--ink-2);
+  transition: color var(--t-fast);
 }
 
 .tab-ico {
@@ -2308,6 +2351,11 @@ a.land-download {
   border-radius: 16px;
   display: grid;
   place-items: center;
+  transition: background-color var(--t-fast), transform var(--t-fast);
+}
+
+.tab:active .tab-ico {
+  transform: scale(0.94);
 }
 
 .tab-label {

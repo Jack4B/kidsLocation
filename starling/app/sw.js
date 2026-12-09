@@ -1,6 +1,6 @@
 // Starling service worker. App shell only; location data never touches a cache.
 
-const VERSION = "starling-v64";
+const VERSION = "starling-v66";
 
 const PRECACHE = [
   "/",
@@ -43,6 +43,7 @@ const PRECACHE = [
   "/js/checkin.js",
   "/js/outbox.js",
   "/js/chat.js",
+  "/js/dm.js",
   "/js/chatview.js",
   "/js/export.js",
   "/js/sharehealth.js",

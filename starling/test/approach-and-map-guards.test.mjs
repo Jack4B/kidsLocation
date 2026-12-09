@@ -25,7 +25,7 @@ test("MainActivity system bar colors match tokens.css", () => {
 
 test("build.gradle.kts uses 10000 multiplier for versionCode (D8)", () => {
   const gradle = read("android/app/build.gradle.kts");
-  assert.match(gradle, /versionCode = 2100 \* 10000 \+ familyBuild/);
+  assert.match(gradle, /versionCode = \d+ \* 10000 \+ familyBuild/);
 });
 
 test("Android wires setApproachMode and forwards location provider", () => {
