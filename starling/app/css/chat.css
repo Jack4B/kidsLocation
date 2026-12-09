@@ -122,12 +122,100 @@
   color: var(--c-ink);
 }
 .cht-iconbtn:focus-visible,
+.cht-thread:focus-visible,
 .cht-chip:focus-visible,
 .cht-send:focus-visible,
 .cht-more:focus-visible,
 .cht-retry:focus-visible {
   outline: 2px solid var(--c-accent);
   outline-offset: 2px;
+}
+
+/* ----------------------------------------------------------- thread bar */
+
+.cht-threads {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 16px;
+  background: var(--c-surface);
+  border-bottom: 1px solid var(--c-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cht-threads::-webkit-scrollbar {
+  display: none;
+}
+.cht-threads[hidden] {
+  display: none;
+}
+.cht-thread {
+  flex: none;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-ink);
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+.cht-thread-face {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--c-surface2);
+  color: var(--c-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px var(--c-line);
+}
+.cht-thread.active .cht-thread-face {
+  background: var(--c-accent);
+  color: var(--c-accent-ink);
+  box-shadow: none;
+}
+.cht-thread-ava {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #14201c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  flex: none;
+  margin-left: -4px;
+}
+.cht-thread-name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cht-thread-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--c-accent);
+  color: var(--c-accent-ink);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.cht-thread.active .cht-thread-badge {
+  background: var(--c-accent-ink);
+  color: var(--c-accent);
 }
 
 /* ------------------------------------------------------------------ info */
@@ -313,12 +401,13 @@
 .cht-theirs .cht-bubble {
   border-radius: 18px 18px 18px 6px;
   background: var(--c-surface);
-  box-shadow: 0 0 0 1px var(--c-line);
+  box-shadow: var(--shadow-card), 0 0 0 1px var(--c-line);
 }
 .cht-mine .cht-bubble {
   border-radius: 18px 18px 6px 18px;
   background: var(--c-accent);
   color: var(--c-accent-ink);
+  box-shadow: var(--shadow-card);
 }
 .cht-failed .cht-bubble {
   opacity: 0.7;

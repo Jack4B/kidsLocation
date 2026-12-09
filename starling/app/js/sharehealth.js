@@ -142,16 +142,23 @@ function exitLines(h) {
 }
 
 const CLEANERS = new Set(["LockScreenClean", "SwipeUpClean", "OneKeyClean"]);
+const OEM_CLEANERS = new Set(["OemCleaner", "SystemFreeze"]);
+const VENDORS = new Set(["xiaomi", "realme", "samsung", "huawei", "vivo", "other"]);
 const SKIP_WORDS = { keepSharing: "keep sharing off", background: "no location all the time", notifications: "notifications off" };
 
 // What the vendor killer and Android's background rules did to the last share.
 export function killLines(h) {
   const lines = [];
   const k = h.systemKill;
-  if (k && typeof k === "object" && CLEANERS.has(k.why) && Number.isFinite(k.at) && k.at > 0) {
+  if (k && typeof k === "object" && Number.isFinite(k.at) && k.at > 0) {
     const when = new Date(k.at).toISOString().slice(0, 16).replace("T", " ");
     const gap = Math.max(0, Math.round((Number(k.gapMs) || 0) / 60000));
-    lines.push(`Zabite przez system Xiaomi: ${k.why}, ${when}Z, przerwa ${gap} min`);
+    if (CLEANERS.has(k.why)) {
+      lines.push(`Zabite przez system Xiaomi: ${k.why}, ${when}Z, przerwa ${gap} min`);
+    } else if (OEM_CLEANERS.has(k.why)) {
+      const v = VENDORS.has(k.vendor) ? k.vendor : "other";
+      lines.push(`Killed by system (${v}): ${k.why}, ${when}Z, gap ${gap} min`);
+    }
   }
   if (h.fgsDenied && typeof h.fgsDenied === "object") {
     const n = Number.isSafeInteger(h.fgsDenied.count) ? h.fgsDenied.count : 0;
