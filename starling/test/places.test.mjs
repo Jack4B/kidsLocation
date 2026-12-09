@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   createPlaceTracker,
   placeContaining,
+  nearAnyPlace,
   sanitizePlaces,
   validPlace,
   newPlaceId,
@@ -13,6 +14,11 @@ import {
   MAX_PLACES,
   MAX_ACC_M,
   ACC_CONFIDENCE_CAP_M,
+  LEAVE_MAX_ACC_M,
+  LEAVE_CONFIRM_ACC_M,
+  LEAVE_CONFIRM_MS,
+  APPROACH_PAD_M,
+  APPROACH_COOLDOWN_MS,
   MAX_SPEED_MS,
   fenceSnap,
   announces,
@@ -325,9 +331,14 @@ test("an uncertain fix at the rim neither enters nor leaves", () => {
   assert.deepEqual(t.update("m1", north(exitAt(HOME) + 20).lat, BASE.lon, { now, acc: 40 }), []);
   assert.equal(t.placeFor("m1").name, "Home");
 
-  // Clearly past it even after subtracting the slop: left.
+  // A vague 100 m cell-tower fix cannot declare someone left Home.
   now += MIN_FLIP_MS + 1000;
-  assert.equal(t.update("m1", north(exitAt(HOME) + ACC_CONFIDENCE_CAP_M + 30).lat, BASE.lon, { now, acc: 400 / 4 }).length, 1);
+  assert.deepEqual(t.update("m1", north(exitAt(HOME) + ACC_CONFIDENCE_CAP_M + 30).lat, BASE.lon, { now, acc: 100 }), []);
+  assert.equal(t.placeFor("m1").name, "Home");
+
+  // Clearly past the exit boundary with a sharp GPS fix: left.
+  now += MIN_FLIP_MS + 1000;
+  assert.equal(t.update("m1", north(exitAt(HOME) + 50).lat, BASE.lon, { now, acc: 15 }).length, 1);
 });
 
 test("accuracy confidence is capped so big slop cannot wall off a place forever", () => {
@@ -337,6 +348,72 @@ test("accuracy confidence is capped so big slop cannot wall off a place forever"
   // 100 m of slop capped to ACC_CONFIDENCE_CAP_M: dead center still enters.
   now += MIN_FLIP_MS + 1000;
   assert.equal(t.update("m1", BASE.lat, BASE.lon, { now, acc: 100 }).length, 1);
+});
+
+test("a single cell-tower handoff outside Home/School does not trigger leave, two confirmed fixes do", () => {
+  const t = createPlaceTracker([HOME]);
+  let now = 1000;
+  t.update("m1", BASE.lat, BASE.lon, { now, acc: 15 });
+  assert.equal(t.placeFor("m1").name, "Home");
+
+  // Single 55 m accuracy tower jump 600 m away: held pending confirmation.
+  now += MIN_FLIP_MS + 1000;
+  assert.deepEqual(t.update("m1", north(600).lat, BASE.lon, { now, acc: 55 }), []);
+  assert.equal(t.placeFor("m1").name, "Home");
+
+  // Next fix returns home: false alarm canceled cleanly.
+  now += 20_000;
+  assert.deepEqual(t.update("m1", BASE.lat, BASE.lon, { now, acc: 20 }), []);
+  assert.equal(t.placeFor("m1").name, "Home");
+
+  // Now actually walking away with moderate accuracy (55 m): first fix waits, second after LEAVE_CONFIRM_MS leaves.
+  now += MIN_FLIP_MS + 1000;
+  assert.deepEqual(t.update("m1", north(600).lat, BASE.lon, { now, acc: 55 }), []);
+  now += LEAVE_CONFIRM_MS;
+  const evs = t.update("m1", north(640).lat, BASE.lon, { now, acc: 55 });
+  assert.equal(evs.length, 1);
+  assert.equal(evs[0].type, "leave");
+  assert.equal(t.placeFor("m1"), null);
+});
+
+test("a fix vaguer than LEAVE_MAX_ACC_M never triggers leave even twice", () => {
+  const t = createPlaceTracker([HOME]);
+  let now = 1000;
+  t.update("m1", BASE.lat, BASE.lon, { now, acc: 15 });
+  now += MIN_FLIP_MS + 1000;
+  assert.deepEqual(t.update("m1", north(800).lat, BASE.lon, { now, acc: LEAVE_MAX_ACC_M + 20 }), []);
+  now += LEAVE_CONFIRM_MS + 5000;
+  assert.deepEqual(t.update("m1", north(850).lat, BASE.lon, { now, acc: LEAVE_MAX_ACC_M + 20 }), []);
+  assert.equal(t.placeFor("m1").name, "Home");
+});
+
+test("50 m radius is valid and nearAnyPlace detects the approach ring", () => {
+  const tight = { id: "cccccccc", name: "Home", lat: BASE.lat, lon: BASE.lon, radius: 50 };
+  assert.ok(validPlace(tight));
+  assert.equal(nearAnyPlace([tight], north(50 + APPROACH_PAD_M - 10).lat, BASE.lon)?.id, tight.id);
+  assert.equal(nearAnyPlace([tight], north(50 + APPROACH_PAD_M + 50).lat, BASE.lon), null);
+});
+
+test("approach event fires once when moving closer to a place and respects cooldown", () => {
+  const t = createPlaceTracker([HOME]);
+  let now = 1000;
+  t.update("m1", north(900).lat, BASE.lon, { now, acc: 12, approach: true });
+  now += 30_000;
+  // Moving closer by 300 m into the approach ring (600 m from center, outside 250 m radius).
+  const evs = t.update("m1", north(600).lat, BASE.lon, { now, acc: 12, approach: true });
+  assert.equal(evs.length, 1);
+  assert.equal(evs[0].type, "approach");
+  assert.equal(evs[0].placeName, "Home");
+  // Moving even closer right away does not spam another approach alert.
+  now += 20_000;
+  assert.deepEqual(t.update("m1", north(450).lat, BASE.lon, { now, acc: 12, approach: true }), []);
+  // After cooldown, approaching again can fire.
+  now += APPROACH_COOLDOWN_MS + 1000;
+  t.update("m1", north(700).lat, BASE.lon, { now, acc: 12, approach: true });
+  now += 20_000;
+  const again = t.update("m1", north(500).lat, BASE.lon, { now, acc: 12, approach: true });
+  assert.equal(again.length, 1);
+  assert.equal(again[0].type, "approach");
 });
 
 test("a teleport is a glitch until a second fix agrees", () => {

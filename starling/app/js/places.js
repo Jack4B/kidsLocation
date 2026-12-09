@@ -17,7 +17,7 @@
 
 import { haversineMeters } from "./fmt.js";
 
-export const PLACE_RADII = [100, 250, 500];
+export const PLACE_RADII = [50, 100, 250, 500];
 export const DEFAULT_RADIUS = 250;
 export const MAX_PLACES = 10;
 export const MAX_NAME_LEN = 24;
@@ -25,13 +25,26 @@ export const EXIT_FACTOR = 1.4;
 export const EXIT_PAD_M = 60;
 export const MIN_FLIP_MS = 120_000;
 export const POINT_MAX_AGE_MS = 10 * 60 * 1000;
-// A fix vaguer than this has nothing honest to say about a 100-500 m circle,
+// A fix vaguer than this has nothing honest to say about a 50-500 m circle,
 // same reasoning as ignoring coarse mode.
 export const MAX_ACC_M = 150;
-// How much of the reported accuracy radius counts against a transition. Full
-// accuracy would make a 100 m place unenterable on a mid phone; none of it
+// How much of the reported accuracy radius counts against an enter transition.
+// Full accuracy would make a small place unenterable on a mid phone; none of it
 // re-opens the boundary-jitter flapping this module exists to stop.
 export const ACC_CONFIDENCE_CAP_M = 50;
+// Cell tower handoffs indoors often report 80-150 m accuracy and jump hundreds
+// of meters from home or school. A fix vaguer than LEAVE_MAX_ACC_M can never
+// prove someone left a place, and a fix above LEAVE_CONFIRM_ACC_M must be
+// confirmed by a second outside fix at least LEAVE_CONFIRM_MS later.
+export const LEAVE_MAX_ACC_M = 80;
+export const LEAVE_CONFIRM_ACC_M = 25;
+export const LEAVE_CONFIRM_MS = 25_000;
+// Ring around a saved place where the sender switches to high-accuracy GPS
+// and the receiver can announce an approach.
+export const APPROACH_PAD_M = 450;
+export const APPROACH_MIN_DROP_M = 80;
+export const APPROACH_MAX_ACC_M = 60;
+export const APPROACH_COOLDOWN_MS = 15 * 60 * 1000;
 // Faster than this between two fixes is a GPS glitch, not travel. Airliners
 // cruise near 250 m/s but hand out no fixes mid-flight; cars and trains stay
 // far under it.
@@ -245,10 +258,29 @@ export function fenceSnap(places, lat, lon, { sos = false, precision = "precise"
   );
 }
 
+// The nearest saved place whose approach ring (radius + padM) contains (lat, lon).
+// Used on the sender to request high-accuracy GPS while approaching Home or School.
+export function nearAnyPlace(places, lat, lon, padM = APPROACH_PAD_M) {
+  if (!Array.isArray(places) || !places.length) return null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+  let best = null;
+  let bestD = Infinity;
+  for (const p of places) {
+    if (!Number.isFinite(p?.lat) || !Number.isFinite(p?.lon) || !Number.isFinite(p?.radius)) continue;
+    const d = haversineMeters(lat, lon, p.lat, p.lon);
+    if (d <= p.radius + padM && d < bestD) {
+      best = p;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
 // Per-member arrive/leave tracking against the current set of places.
 export function createPlaceTracker(initialPlaces = []) {
   let places = sanitizePlaces(initialPlaces);
-  // memberId -> { placeId, since, flippedAt, arrivedAt, coarse }; null placeId is nowhere, null arrivedAt is unseen.
+  // memberId -> { placeId, since, flippedAt, arrivedAt, coarse, pendingLeave, approachedAt };
+  // null placeId is nowhere, null arrivedAt is unseen.
   const state = new Map();
 
   function setPlaces(next) {
@@ -260,13 +292,17 @@ export function createPlaceTracker(initialPlaces = []) {
         rec.placeId = null;
         rec.flippedAt = 0;
         rec.arrivedAt = null;
+        rec.pendingLeave = null;
+      }
+      if (rec.pendingLeave && !live.has(rec.pendingLeave.placeId)) {
+        rec.pendingLeave = null;
       }
     }
   }
 
   // Feed one member point. Returns a list of events, each
-  // { type: "arrive" | "leave", memberId, placeId, placeName }.
-  function update(memberId, lat, lon, { mode, ts, now = Date.now(), acc } = {}) {
+  // { type: "arrive" | "leave" | "approach", memberId, placeId, placeName }.
+  function update(memberId, lat, lon, { mode, ts, now = Date.now(), acc, approach = false } = {}) {
     if (!places.length) return [];
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return [];
     if (mode === "coarse") {
@@ -275,14 +311,16 @@ export function createPlaceTracker(initialPlaces = []) {
       if (held) {
         held.coarse = true;
         held.arrivedAt = null;
+        held.pendingLeave = null;
       }
       return [];
     }
     if (Number.isFinite(ts) && now - ts > POINT_MAX_AGE_MS) return [];
     if (Number.isFinite(acc) && acc > MAX_ACC_M) return [];
-    // How much of the accuracy radius argues against a transition. Unknown
+    // How much of the accuracy radius argues against an enter transition. Unknown
     // accuracy contributes nothing, exactly the old behavior.
     const conf = Number.isFinite(acc) ? Math.min(Math.max(acc, 0), ACC_CONFIDENCE_CAP_M) : 0;
+    const leaveConf = Number.isFinite(acc) ? Math.min(Math.max(acc, 0), LEAVE_MAX_ACC_M) : 0;
     const at = Number.isFinite(ts) ? ts : now;
 
     let rec = state.get(memberId);
@@ -290,10 +328,20 @@ export function createPlaceTracker(initialPlaces = []) {
       // First sight of a member: adopt where they already are without an
       // event. "Juno arrived at Home" is false if Juno was home all along.
       const here = placeContaining(places, lat, lon);
-      rec = { placeId: here?.id ?? null, since: now, flippedAt: 0, arrivedAt: null, last: { lat, lon, at } };
+      rec = {
+        placeId: here?.id ?? null,
+        since: now,
+        flippedAt: 0,
+        arrivedAt: null,
+        last: { lat, lon, at },
+        pendingLeave: null,
+        approachedAt: new Map(),
+      };
       state.set(memberId, rec);
       return [];
     }
+
+    const prevLast = rec.last;
 
     // A fix implying impossible speed is a glitch until a second fix agrees
     // with it. One agreeing follow-up means the move was real (a flight, a
@@ -325,14 +373,36 @@ export function createPlaceTracker(initialPlaces = []) {
     if (current) {
       const d = haversineMeters(lat, lon, current.lat, current.lon);
       const exitAt = current.radius * EXIT_FACTOR + EXIT_PAD_M;
-      // The fix must be clearly outside: its accuracy circle counts against
-      // the leave, so a vague point at the boundary keeps you home.
-      if (d - conf >= exitAt && now - rec.flippedAt >= MIN_FLIP_MS) {
-        rec.placeId = null;
-        rec.since = now;
-        rec.flippedAt = now;
-        rec.arrivedAt = null;
-        events.push({ type: "leave", memberId, placeId: current.id, placeName: current.name });
+      // Cell tower handoffs indoors commonly report 80-150 m accuracy and land
+      // hundreds of meters from the house; ignore them as leave evidence.
+      const tooVagueToLeave = Number.isFinite(acc) && acc > LEAVE_MAX_ACC_M;
+      if (!tooVagueToLeave && d - leaveConf >= exitAt && now - rec.flippedAt >= MIN_FLIP_MS) {
+        const straightIntoOther = placeContaining(
+          places.filter((p) => p.id !== current.id),
+          lat,
+          lon,
+          conf,
+        );
+        const needsConfirm = !straightIntoOther && Number.isFinite(acc) && acc > LEAVE_CONFIRM_ACC_M;
+        let leaveReady = !needsConfirm;
+        if (needsConfirm) {
+          const p = rec.pendingLeave;
+          if (p && p.placeId === current.id && at - p.at >= LEAVE_CONFIRM_MS) {
+            leaveReady = true;
+          } else if (!p || p.placeId !== current.id) {
+            rec.pendingLeave = { placeId: current.id, at };
+          }
+        }
+        if (leaveReady) {
+          rec.placeId = null;
+          rec.since = now;
+          rec.flippedAt = now;
+          rec.arrivedAt = null;
+          rec.pendingLeave = null;
+          events.push({ type: "leave", memberId, placeId: current.id, placeName: current.name });
+        }
+      } else if (!tooVagueToLeave && d - leaveConf < exitAt) {
+        rec.pendingLeave = null;
       }
     }
 
@@ -347,9 +417,32 @@ export function createPlaceTracker(initialPlaces = []) {
         rec.placeId = entered.id;
         rec.since = now;
         rec.flippedAt = now;
+        rec.pendingLeave = null;
         // The fix's own time, but a sender clock running ahead cannot date an arrival in the future.
         rec.arrivedAt = afterCoarse ? null : Math.min(at, now);
         events.push({ type: "arrive", memberId, placeId: entered.id, placeName: entered.name });
+      } else if (approach && prevLast && (!Number.isFinite(acc) || acc <= APPROACH_MAX_ACC_M)) {
+        const near = nearAnyPlace(places, lat, lon, APPROACH_PAD_M);
+        if (near && (!current || near.id !== current.id)) {
+          const dNow = haversineMeters(lat, lon, near.lat, near.lon);
+          const dPrev = haversineMeters(prevLast.lat, prevLast.lon, near.lat, near.lon);
+          const lastTold = rec.approachedAt.get(near.id) ?? -Infinity;
+          if (
+            dNow > near.radius &&
+            dPrev > near.radius &&
+            dPrev - dNow >= APPROACH_MIN_DROP_M &&
+            now - lastTold >= APPROACH_COOLDOWN_MS
+          ) {
+            rec.approachedAt.set(near.id, now);
+            events.push({
+              type: "approach",
+              memberId,
+              placeId: near.id,
+              placeName: near.name,
+              distM: Math.round(dNow),
+            });
+          }
+        }
       }
     }
 

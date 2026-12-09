@@ -114,3 +114,13 @@ export function hueFromMemberId(hex) {
   if (!Number.isFinite(n)) return 0;
   return n % 360;
 }
+
+// Local-clock quiet hours window (default 22:00 to 07:00). Routine alerts
+// stay quiet inside the window; emergency SOS always bypasses it.
+export function isQuietHours(now = Date.now(), startHour = 22, endHour = 7) {
+  const h = new Date(now).getHours();
+  if (startHour === endHour) return false;
+  if (startHour > endHour) return h >= startHour || h < endHour;
+  return h >= startHour && h < endHour;
+}
+

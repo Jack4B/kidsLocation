@@ -33,9 +33,20 @@ function warmTileHost() {
   }
 }
 
+import { haversineMeters } from "./fmt.js";
+
 // The first letter of a name, as a person would write it on a badge.
 export function initialOf(name) {
   return Array.from(String(name || "").trim())[0]?.toLocaleUpperCase() || "";
+}
+
+// Activity-aware color for a trail segment based on estimated speed (km/h).
+// Walking/still keeps the person's own hue; cycling/transit shifts to warm
+// amber; driving shifts to clear blue so parents can read movement at a glance.
+export function trailSegmentColor(kmh, baseHue = 0) {
+  if (Number.isFinite(kmh) && kmh > 35) return "hsl(212 82% 54%)";
+  if (Number.isFinite(kmh) && kmh >= 12) return "hsl(36 86% 48%)";
+  return `hsl(${baseHue ?? 0} 70% 52%)`;
 }
 
 export function createMapView(container, { onMarkerTap } = {}) {
@@ -60,6 +71,7 @@ export function createMapView(container, { onMarkerTap } = {}) {
 
   const markers = new Map(); // id -> {marker, parts, cur, from, to, t0}
   const trails = new Map(); // id -> [polylines]
+  let accuracyLayer = null; // translucent GPS accuracy ring for the focused person
   let placeLayers = []; // circles + labels for the device's own saved places
   let ticking = false;
 
@@ -182,6 +194,7 @@ export function createMapView(container, { onMarkerTap } = {}) {
 
   // data: {lat, lon, name, caption, emoji, hue, status, self, sharing, ts, now}
   function upsert(id, data) {
+    if (!data || !Number.isFinite(data.lat) || !Number.isFinite(data.lon)) return;
     let m = markers.get(id);
     let born = false;
     if (!m) {
@@ -241,27 +254,73 @@ export function createMapView(container, { onMarkerTap } = {}) {
     trails.delete(id);
   }
 
-  // Fading trail: three opacity tiers, oldest faintest.
+  function clearAccuracyRing() {
+    if (accuracyLayer) {
+      accuracyLayer.remove();
+      accuracyLayer = null;
+    }
+  }
+
+  function setAccuracyRing(lat, lon, accMeters) {
+    clearAccuracyRing();
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    if (!Number.isFinite(accMeters) || accMeters <= 15 || accMeters > 2000) return;
+    accuracyLayer = L.circle([lat, lon], {
+      radius: accMeters,
+      className: "accuracy-ring",
+      weight: 1.5,
+      interactive: false,
+    }).addTo(map);
+  }
+
+  // Fading trail with subtle speed-based segment coloring so parents can tell
+  // walking from cycling or driving while keeping older points fainter.
   function setTrail(id, points, hue) {
     clearTrail(id);
-    if (!points || points.length < 2) return;
-    const color = `hsl(${hue ?? 0} 70% 55%)`;
-    const third = Math.max(2, Math.ceil(points.length / 3));
-    const tiers = [
-      { pts: points.slice(0, third + 1), op: 0.14 },
-      { pts: points.slice(third, third * 2 + 1), op: 0.28 },
-      { pts: points.slice(third * 2), op: 0.5 },
-    ];
+    const clean = (points || []).filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
+    if (clean.length < 2) return;
+    const baseHue = hue ?? 0;
     const lines = [];
-    for (const tier of tiers) {
-      if (tier.pts.length < 2) continue;
+    const total = clean.length - 1;
+    let run = [clean[0]];
+    let runColor = null;
+    let runOp = 0.5;
+
+    const flush = () => {
+      if (run.length < 2) return;
       lines.push(
         L.polyline(
-          tier.pts.map((p) => [p.lat, p.lon]),
-          { color, weight: 3, opacity: tier.op, interactive: false, lineJoin: "round" },
+          run.map((p) => [p.lat, p.lon]),
+          { color: runColor, weight: 3.5, opacity: runOp, interactive: false, lineJoin: "round", lineCap: "round" },
         ).addTo(map),
       );
+    };
+
+    for (let i = 1; i < clean.length; i++) {
+      const a = clean[i - 1];
+      const b = clean[i];
+      let kmh = 0;
+      if (Number.isFinite(a.ts) && Number.isFinite(b.ts) && b.ts > a.ts) {
+        const dtS = (b.ts - a.ts) / 1000;
+        if (dtS >= 1 && dtS <= 1800) {
+          kmh = (haversineMeters(a.lat, a.lon, b.lat, b.lon) / dtS) * 3.6;
+        }
+      }
+      const color = trailSegmentColor(kmh, baseHue);
+      const frac = i / total;
+      const op = frac < 0.34 ? 0.22 : frac < 0.67 ? 0.44 : 0.78;
+      if (runColor !== null && (color !== runColor || op !== runOp)) {
+        flush();
+        run = [a, b];
+        runColor = color;
+        runOp = op;
+      } else {
+        runColor = color;
+        runOp = op;
+        run.push(b);
+      }
     }
+    flush();
     trails.set(id, lines);
   }
 
@@ -328,17 +387,25 @@ export function createMapView(container, { onMarkerTap } = {}) {
   // The opening view and the first fix use this; a flight there would be
   // motion nobody asked for.
   function showAt(lat, lon, zoom = STREET_ZOOM, yOffset = 110) {
-    const p = map.project([lat, lon], zoom);
-    p.y += yOffset;
-    map.setView(map.unproject(p, zoom), zoom, { animate: false });
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    const z = Number.isFinite(zoom) ? zoom : STREET_ZOOM;
+    const p = map.project([lat, lon], z);
+    p.y += Number.isFinite(yOffset) ? yOffset : 0;
+    const c = map.unproject(p, z);
+    if (!Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return;
+    map.setView(c, z, { animate: false });
   }
 
   // Fly so the target sits above the bottom sheet, not centered under it.
   function focusOn(lat, lon, zoom = 16, yOffset = 110) {
-    const z = Math.max(map.getZoom(), zoom);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    const curZoom = map.getZoom();
+    const targetZoom = Number.isFinite(zoom) ? zoom : STREET_ZOOM;
+    const z = Number.isFinite(curZoom) ? Math.max(curZoom, targetZoom) : targetZoom;
     const p = map.project([lat, lon], z);
-    p.y += yOffset;
+    p.y += Number.isFinite(yOffset) ? yOffset : 0;
     const c = map.unproject(p, z);
+    if (!Number.isFinite(c.lat) || !Number.isFinite(c.lng)) return;
     map.flyTo(c, z, { duration: reduced.matches ? 0 : 0.7 });
   }
 
@@ -346,8 +413,9 @@ export function createMapView(container, { onMarkerTap } = {}) {
   // controls: the circle switcher on top, the button column on the right,
   // and the sheet with the SOS button at the bottom.
   function fitAll(positions, { animate = false, maxZoom = STREET_ZOOM } = {}) {
-    if (!positions.length) return;
-    const bounds = L.latLngBounds(positions.map((p) => [p.lat, p.lon]));
+    const valid = (positions || []).filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
+    if (!valid.length) return;
+    const bounds = L.latLngBounds(valid.map((p) => [p.lat, p.lon]));
     map.fitBounds(bounds, {
       // Keep every badge and its caption clear of the floating controls:
       // the circle pill and banners at the top, the round buttons on the
@@ -369,12 +437,15 @@ export function createMapView(container, { onMarkerTap } = {}) {
     clearAll: () => {
       for (const id of [...markers.keys()]) removeMarker(id);
       for (const id of [...trails.keys()]) clearTrail(id);
+      clearAccuracyRing();
       for (const r of rings) r.remove();
       rings = [];
       ringCenter = null;
       setPlaces([]);
     },
     setPlaces,
+    setAccuracyRing,
+    clearAccuracyRing,
     startPick,
     cancelPick,
     pickCenter,

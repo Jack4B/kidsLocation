@@ -6,6 +6,102 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-09, Gemini, F5-25 / F5-4 / F5-1: wydanie 0.22.0, automatyczny `app-version.json` w CI, instrukcja dla rodziny i audyt bezpieczeństwa
+
+- Zrobiono:
+  - Podbicie wersji aplikacji do `0.22.0` (`versionCode = 2200 * 10000 + familyBuild`) w `starling/package.json`, `starling/package-lock.json`, `starling/app/js/version.js` i `starling/android/app/build.gradle.kts`.
+  - `.github/workflows/aplikacja.yml`: podczas podpisywania APK w CI automatycznie generowany jest plik `app-version.json` (`versionCode`, `versionName`, `apkUrl`) i dołączany zarówno do artefaktu `kidslocation-signed`, jak i do GitHub Release.
+  - `docs/INSTRUKCJA-RODZINY.md` (`F5-4`): zwięzła, 1-stronicowa instrukcja dla członków rodziny (instalacja, QR, ustawienia Xiaomi/Realme/Samsung/Huawei/Vivo, czat 1-na-1, cisza nocna, procedura po zgubieniu telefonu).
+  - `docs/AUDYT-BEZPIECZENSTWA.md` (`F5-1`): pełne sprawdzenie checklisty bezpieczeństwa i prywatności dla PR-ów #41–#45.
+- Co sprawdzono:
+  - `starling/`: `node --test test/version.test.mjs test/approach-and-map-guards.test.mjs test/oem-readiness.test.mjs test/family-build.test.mjs` + `bash tools/check-clean.sh` + `bash tools/check-notification-privacy.sh`.
+  - Wszystkie 4 poprzednie PR-y (#41–#44) zaliczyły pełne CI w GitHub Actions (`test (22)`, `test (24)`, `clean`, `android`).
+- Następny krok: scalenie PR-ów `#41 -> #42 -> #43 -> #44 -> #45` na `main` (za zgodą właściciela) i publikacja podpisanego APK `0.22.0` przez GitHub Actions.
+
+## 2026-12-09, Gemini, F2-12: nowoczesny redesign UI/UX, okrąg dokładności GPS, kolorowanie trasy i cisza nocna
+
+- Zrobiono:
+  - Nowoczesna estetyka i głębia w obu motywach (`tokens.css`, `app.css`, `chat.css`):
+    - Dodano tokeny `--surface-glass` i `--shadow-card` oraz odświeżono warstwowe cienie w motywie jasnym i ciemnym przy zachowaniu kontrastu WCAG 4,5:1, celów dotyku ≥ 48 dp i `prefers-reduced-motion`.
+    - Pływające elementy nad mapą (pigułka kręgu, przyciski FAB, banery, przycisk powrotu na karcie osoby, etykiety znaczników i dolna nawigacja) otrzymały półprzezroczyste matowe tło (`backdrop-filter: blur`) i responsywną reakcję dotykową.
+    - Karty osób i dymki czatu zyskały subtelne obramowanie, cień oraz czytelniejszą plakietkę niskiej baterii (`.bat-low`).
+  - Okrąg dokładności GPS i kolorowanie trasy wg prędkości (`map.js`, `main.js`):
+    - `setAccuracyRing` / `clearAccuracyRing`: rysuje półprzezroczysty okrąg `.accuracy-ring` wokół skupionej osoby (dla odczytów `15 m < acc <= 2000 m`), czyszczony przy odznaczeniu osoby.
+    - `trailSegmentColor` i ulepszone `setTrail`: koloruje segmenty trasy wg szacowanej prędkości (pieszo/postój w kolorze osoby, rower/komunikacja na bursztynowo, jazda autem na niebiesko) z płynnym zanikaniem starszych punktów.
+  - Karta osoby (`ui.js`, `main.js`):
+    - Etykieta jakości sygnału na chipie `.fc-acc`: `GPS, {dist}` (zielony chip `.fc-chip-good` dla `acc <= 25 m`), `Dokładność {dist}` (`25–80 m`) oraz `Przybliżona, {dist}` (chip ostrzegawczy `.fc-chip-warn` dla `acc > 80 m`).
+    - Natywny link nawigacji `geo:lat,lon?q=lat,lon(imię)` w opakowaniu Android (otwiera zainstalowaną aplikację mapową na telefonie), przy zachowaniu adresu OpenStreetMap na webie / iOS.
+  - Cisza nocna z bezwzględnym wyjątkiem dla SOS (`fmt.js`, `ui.js`, `main.js`):
+    - Nowy przełącznik w Ustawieniach -> Powiadomienia: „Cisza nocna (22:00-07:00)” (`quietHours`).
+    - Wycisza w nocy rutynowe powiadomienia o miejscach, baterii i czacie; alarmy `kind === "sos"` przechodzą **zawsze**.
+  - Poprawiono pozostały napis „Starling” na „Blisko” na ekranie awaryjnym `#screen-oldweb` w `index.html`.
+  - Tłumaczenia w `strings-pl/de/es/fr/pt.js`, podbity service worker do `starling-v66`, nowy test `starling/test/modern-ui-and-quiet-hours.test.mjs`.
+- Czego nie zrobiono / nie sprawdzono:
+  - Wizualnego odbioru na ekranie prawdziwego telefonu z Androidem w obu motywach oraz działania intencji `geo:` z OsmAnd/Google Maps (do sprawdzenia po zbudowaniu APK).
+- Co sprawdzono:
+  - Pełny zestaw testów w `starling/`: `node --test test/*.test.mjs` -> **1324 testy, 1290 zaliczonych, 0 błędów, 34 pominięte**.
+  - `bash tools/check-clean.sh` i `bash tools/check-notification-privacy.sh` -> czysto.
+  - Zweryfikowano `git diff --name-only main` na plikach zamrożonych (`crypto.js`, `wire.js`, `PROTOCOL.md`, `relay/`) -> 0 zmian.
+- Następny krok: recenzja i scalenie po kolei PR-ów #41 -> #42 -> #43 -> #44, następnie budowa APK w CI i test na telefonach rodziny.
+
+## 2026-12-09, Gemini, F3-10: prywatny czat 1-na-1 E2E (ECDH + AES-256-GCM, ADR-003)
+
+- Zrobiono:
+  - `docs/adr/ADR-003-czat-prywatny.md`: opisano format `t: "dm"` (`{v, ts, t:"dm", to, k, q, ct}`), wyprowadzanie klucza parą P-256 ECDH + HKDF-SHA-256 + AES-256-GCM z kontekstem `(from, to, k, q)`, limity (`DM_SOFT_CHARS = 220`, budżet bajtów mieszczący się w `PAD_LEN - PAD_RESERVE = 488 B`) i zasady bezpieczeństwa. Żaden z plików zamrożonych (`crypto.js`, `wire.js`, `PROTOCOL.md`, relay) nie został zmieniony.
+  - `starling/app/js/dm.js`: czysty moduł WebCrypto (`dmMeasure`, `sealDm`, `readDmShape`, `openDm`). Pozostali członkowie kręgu widzą jedynie standardową kopertę 512 B z nieczytelnym `ct`; relay nie odróżnia wiadomości prywatnej od pozycji ani czatu grupowego.
+  - `starling/app/js/net.js`: dodano obsługę `obj.t === "dm"` obok `"chat"` i `"place"` (`onDm`), z tą samą deduplikacją i regułą `backlogFloor`, bez naruszania stanu pozycji/SOS.
+  - `starling/app/js/chat.js`: obsługa wątków per odbiorca (`peer`, `dmQ`, `reads`, `dmPeers`), izolacja wiadomości kręgu i wątków 1-na-1, oddzielne liczniki nieprzeczytanych per wątek + suma dla plakietki zakładki, zachowanie `peer` przy `retry`, zapis/odczyt w szyfrowanym archiwum i czyszczenie przy blokadzie / panic wipe.
+  - `starling/app/js/chatview.js` i `starling/app/css/chat.css`: poziomy pasek przełączania rozmów (`.cht-threads`: **Wszyscy** + pigułki per członek z awatarem i plakietką nieprzeczytanych, cele dotyku 48 dp), nagłówek z kłódką „Rozmowa prywatna, tylko między wami”, osobny licznik 220 znaków/bajtów dla DM i opis szyfrowania 1-na-1 w panelu informacji.
+  - `starling/app/js/main.js`: podpięcie `sealDm`/`openDm` na przypiętych kluczach `epk`, otwieranie prywatnej rozmowy bezpośrednio przyciskiem **Napisz** na karcie osoby (`openChatWith`), reset aktywnego wątku przy zmianie kręgu / blokadzie / panic wipe. Powiadomienia na ekranie blokady zachowują pełną politykę prywatności (`chatNotice` + `notifyDetail`).
+  - Tłumaczenia w `strings-pl/de/es/fr/pt.js`, precache `/js/dm.js` i `starling-v65` w `sw.js`, nowy test `starling/test/dm-chat.test.mjs`.
+- Czego nie zrobiono / nie sprawdzono:
+  - Test E2E w prawdziwej przeglądarce z dwoma telefonami w jednym kręgu (do sprawdzenia po wdrożeniu APK).
+- Co sprawdzono:
+  - W `starling/`: `node --test test/dm-chat.test.mjs test/chat.test.mjs test/chat-view.test.mjs test/chat-net.test.mjs test/chat-app.test.mjs test/chat-relay.test.mjs test/i18n.test.mjs test/sw-manifest.test.mjs test/notify-kinds.test.mjs test/redesign-nav.test.mjs` -> 138/138 zaliczonych, 0 błędów.
+  - `bash tools/check-clean.sh` i `bash tools/check-notification-privacy.sh` -> czysto.
+- Następny krok: F2-12 (nowoczesny redesign UI/UX, okrąg dokładności GPS, etykieta jakości sygnału, kolorowanie trasy wg aktywności, cisza nocna z wyjątkiem SOS).
+
+## 2026-12-09, Gemini, F5-24: ochrona wielu marek OEM, kreator gotowości, QR i aktualizacje z własnego serwera
+
+- Zrobiono:
+  - Wielomarkowe wykrywanie zamykania aplikacji w tle (`SystemKill.kt`, `StarlingBridge.kt`, `sharehealth.js`):
+    - Rozpoznawanie marek `xiaomi` (Xiaomi/Redmi/POCO), `realme` (Realme/OPPO/OnePlus), `samsung`, `huawei` (Huawei/Honor), `vivo` (Vivo/iQOO) i `other`.
+    - Wykrywanie procesów czyszczących innych producentów (`OemCleaner`: athena/oplus/coloros/quickfreeze/mars/freecess/smartmanager/powergenie) oraz zamrożenia przez OS (`SystemFreeze`: `REASON_LOW_MEMORY`/`EXCESSIVE_RESOURCE_USAGE`/`FREEZER`), bez przechwytywania ręcznego Force Stop.
+    - Dedykowane skróty ustawień autostartu i baterii w `SystemKill.openHelp` (z bezpiecznym fallbackiem do ustawień aplikacji) oraz poradniki per marka w `openKillHelpSheet`.
+  - Kreator gotowości telefonu (`openReadinessSheet` w `ui.js`, podpięty w zakładce **Krąg** jako „Gotowość telefonu”): pokazuje na żywo status Lokalizacji w tle, Oszczędzania baterii oraz Ustawień producenta z przyciskami naprawczymi.
+  - Samodzielne sprawdzanie aktualizacji APK wyłącznie z własnego serwera rodziny (`GET <relay>/app-version.json` z walidacją tego samego originu, zero zapytań do GitHuba/sklepów); opis w `docs/PODPIS-APK.md`.
+  - Łatwiejsze dołączanie rodziny: przycisk **Skanuj kod** przeniesiony na górę okna dołączania w `promptPasteInvite` jako główna akcja.
+  - Tłumaczenia w `strings-pl/de/es/fr/pt.js`, style `.ready-*` w `app.css`, nowy test `test/oem-readiness.test.mjs`, service worker `starling-v64`.
+- Czego nie zrobiono / nie sprawdzono:
+  - Kompilacja Kotlina i intenty na prawdziwych telefonach Realme/Samsung/Huawei/Vivo (brak Android SDK w VM; kompilację sprawdzi CI).
+- Co sprawdzono:
+  - W `starling/`: `node --test test/oem-readiness.test.mjs test/system-kill.test.mjs test/i18n.test.mjs test/sharehealth.test.mjs test/redesign-nav.test.mjs test/sw-manifest.test.mjs test/family-build.test.mjs` -> 111/111 zaliczonych, 0 błędów.
+  - `bash tools/check-clean.sh` i `bash tools/check-notification-privacy.sh` -> czysto.
+- Następny krok: F3-10 (ADR-003 i prywatny czat 1-na-1 E2E na kluczach ECDH).
+
+## 2026-12-09, Gemini, F5-23: geofencing odporny na nadajniki, zbliżanie do domu, poprawki błędów i D8
+
+- Zrobiono:
+  - Eliminacja fałszywych alertów „opuszcza dom / szkołę” przy przełączaniu nadajników:
+    - `starling/app/js/places.js`: punkty o dokładności gorszej niż `LEAVE_MAX_ACC_M` (80 m) nie mogą już wywołać `leave`; punkty z zakresu `25–80 m` wymagają potwierdzenia drugim kolejnym odczytem poza strefą po co najmniej `LEAVE_CONFIRM_MS` (25 s); przy ocenie wyjścia wliczane jest pełniejsze `acc` (`leaveConf` do 80 m).
+    - `starling/app/js/fixgate.js`: w trybie `still` skok z sieci/nadajnika (`acc > 25 m`) nie nadpisuje już kotwicy w budynku nawet w ramach mnożnika `1.5x`; czysty punkt `network` nie odciąga ostrego punktu GPS w oknie `HOLD_MS`.
+    - `starling/android/app/src/main/kotlin/app/starlingmap/StillClock.kt` + `LocationService.kt`: przekazywanie nazwy dostawcy (`prov`) do `geo.js`; pojedynczy skok z nadajnika bez ruchu z sensora `SIGNIFICANT_MOTION` nie wyprowadza telefonu z trybu `still`. Test JVM w `StillTest.kt`.
+  - Bliższa lokalizacja przy zbliżaniu się do domu:
+    - Dodano promień miejsca `50 m` (`PLACE_RADII = [50, 100, 250, 500]`).
+    - Strefa podejścia `nearAnyPlace` (do `radius + 450 m`): w `main.js` + `StarlingBridge.setApproachMode` + `LocationService.setApproachMode` telefon w ruchu w pobliżu zapisanego miejsca czasowo przełącza GPS na wysoką dokładność (`LocationPlan.FLOOR_MS`) i wysyła po przesunięciu co 10 m zamiast 25 m.
+    - Powiadomienie „{who} zbliża się do: {place}” (`places.js` + `main.js` + tłumaczenia pl/de/es/fr/pt, z cooldownem 15 min).
+  - Poprawki błędów i D8:
+    - `starling/app/js/map.js` i `main.js`: twarda walidacja `Number.isFinite(lat) && Number.isFinite(lon)` oraz ochrona przed `undefined` z `map.getZoom()` w `focusOn` (eliminuje `Invalid LatLng (NaN, NaN)`).
+    - `MainActivity.kt`: kolory pasków systemowych zsynchronizowane z `tokens.css` (`#F1F4F2` / `#12141C`).
+    - `build.gradle.kts` i `docs/DECYZJE.md`: zamknięto D8 przez rozszerzenie mnożnika `versionCode` do `2100 * 10000 + familyBuild`.
+    - Service worker podbity do `starling-v63`.
+- Czego nie zrobiono / nie sprawdzono:
+  - Kotlin nie kompilowany lokalnie (brak Android SDK w VM), zweryfikuje CI. Nie sprawdzono jeszcze na prawdziwym telefonie w terenie.
+- Co sprawdzono:
+  - W `starling/`: `node --test test/*.test.mjs` -> 1309 testów, 1275 zaliczonych, 0 błędów, 34 pominięte.
+  - `bash tools/check-clean.sh` -> czysto; `bash tools/check-notification-privacy.sh` -> czysto.
+- Następny krok: F5-24 (ochrona przed ubijaniem dla wielu marek OEM, kreator gotowości, łatwiejsze dodawanie rodziny i aktualizacje z własnego serwera).
+
 ## 2026-10-25, F5-22b: poprawki P2 po recenzji PR #39
 
 - Nagłówek F5-22 bez nazwy modelu.

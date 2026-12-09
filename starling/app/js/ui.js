@@ -1809,13 +1809,10 @@ export function autoResumeNote(st) {
   return { disabled: false, button, lines };
 }
 
-// After a HyperOS cleaner force-stopped Blisko mid-share. Every vendor screen
-// can be missing on some build; the wrapper falls back to the app's settings.
-export function openKillHelpSheet({ canOpen, onOpen, onClose }) {
+// After an aggressive OEM cleaner force-stopped Blisko mid-share. Every vendor
+// screen can be missing on some build; the wrapper falls back to app settings.
+export function openKillHelpSheet({ canOpen, onOpen, onClose, vendor = "xiaomi" }) {
   const ov = openOverlay({ title: "Keep your phone from closing Blisko", testid: "kill-help-sheet", onClose });
-  ov.body.append(
-    el("p", "ov-note", "Xiaomi, Redmi and POCO phones close apps to save battery, even with every setting on. Your family then stops seeing you until you open Blisko again. Set these:"),
-  );
   const step = (text, label, which) => {
     const box = el("div", "set-background");
     box.append(el("p", "field-note", text));
@@ -1827,16 +1824,155 @@ export function openKillHelpSheet({ canOpen, onOpen, onClose }) {
     }
     ov.body.append(box);
   };
-  step("1. Turn Autostart on for Blisko.", "Open Autostart", "autostart");
-  step("2. Set battery saving for Blisko to No restrictions.", "Open battery settings", "battery");
-  step("3. In Permissions, set Location to Allow all the time.", "Open app settings", "app");
-  step("4. If your phone has it: in recent apps, hold Blisko and tap the padlock. Not every HyperOS shows one; the POCO X5 5G does not.", "", "");
-  step("5. Do not close Blisko from recent apps or with the clean-up button.", "", "");
+  if (vendor === "realme") {
+    ov.body.append(el("p", "ov-note", "Realme, OPPO and OnePlus phones freeze background apps aggressively. Set these:"));
+    step("1. Allow background activity and Auto-launch for Blisko.", "Open Autostart", "autostart");
+    step("2. Turn off App quick freeze and set battery optimization to Do not optimize.", "Open battery settings", "battery");
+    step("3. In Permissions, set Location to Allow all the time.", "Open app settings", "app");
+    step("4. Do not close Blisko from recent apps or with the clean-up button.", "", "");
+  } else if (vendor === "samsung") {
+    ov.body.append(el("p", "ov-note", "Samsung phones put apps to sleep in Device Care. Set these:"));
+    step("1. Set Battery for Blisko to Unrestricted.", "Open battery settings", "battery");
+    step("2. In Device Care, Battery, Background usage limits, add Blisko to Never sleeping apps.", "", "");
+    step("3. In Permissions, set Location to Allow all the time.", "Open app settings", "app");
+  } else if (vendor === "huawei") {
+    ov.body.append(el("p", "ov-note", "Huawei and Honor phones stop apps after the screen turns off. Set these:"));
+    step("1. Open App launch and switch Blisko to Manage manually (Auto-launch, Secondary launch, Run in background).", "Open Autostart", "autostart");
+    step("2. In Permissions, set Location to Allow all the time.", "Open app settings", "app");
+  } else if (vendor === "vivo") {
+    ov.body.append(el("p", "ov-note", "Vivo and iQOO phones stop background apps by default. Set these:"));
+    step("1. Turn on Autostart and Allow high background power consumption for Blisko.", "Open Autostart", "autostart");
+    step("2. In Permissions, set Location to Allow all the time.", "Open app settings", "app");
+  } else if (vendor === "other") {
+    ov.body.append(el("p", "ov-note", "Some phones close background apps to save battery. Set these:"));
+    step("1. Set battery saving for Blisko to No restrictions.", "Open battery settings", "battery");
+    step("2. In Permissions, set Location to Allow all the time.", "Open app settings", "app");
+  } else {
+    ov.body.append(
+      el("p", "ov-note", "Xiaomi, Redmi and POCO phones close apps to save battery, even with every setting on. Your family then stops seeing you until you open Blisko again. Set these:"),
+    );
+    step("1. Turn Autostart on for Blisko.", "Open Autostart", "autostart");
+    step("2. Set battery saving for Blisko to No restrictions.", "Open battery settings", "battery");
+    step("3. In Permissions, set Location to Allow all the time.", "Open app settings", "app");
+    step("4. If your phone has it: in recent apps, hold Blisko and tap the padlock. Not every HyperOS shows one; the POCO X5 5G does not.", "", "");
+    step("5. Do not close Blisko from recent apps or with the clean-up button.", "", "");
+  }
   const ok = btn("btn btn-primary", "Got it");
   ok.dataset.testid = "kill-help-ok";
   ok.addEventListener("click", () => ov.close());
   ov.body.append(ok);
   return ov;
+}
+
+const VENDOR_LABELS = {
+  xiaomi: "Xiaomi / Redmi / POCO",
+  realme: "Realme / OPPO / OnePlus",
+  samsung: "Samsung",
+  huawei: "Huawei / Honor",
+  vivo: "Vivo / iQOO",
+  other: "Android",
+};
+
+// Three-step readiness wizard for reliable background sharing across OEMs, plus
+// optional self-hosted APK update check against the family relay only.
+export function openReadinessSheet({ read, onFixBackground, onFixBattery, onOpenKillHelp, onCheckUpdate, onClose }) {
+  const ov = openOverlay({ title: "Phone readiness", testid: "readiness-sheet", onClose });
+  const intro = el("p", "ov-note", "Check whether this phone will keep sharing reliably in the background.");
+  const list = el("div", "ready-list");
+  const updateBox = el("div", "set-background");
+  const updateBtn = btn("btn btn-secondary", "Check for app update");
+  updateBtn.dataset.testid = "readiness-update-check";
+  const updateMsg = el("p", "field-note", "Checks only your family server for a newer APK. Nothing contacts third-party stores.");
+  const updateLink = el("a", "btn btn-primary", "Download update");
+  updateLink.hidden = true;
+  updateLink.rel = "noopener noreferrer";
+  updateLink.target = "_blank";
+  updateBox.append(updateBtn, updateMsg, updateLink);
+
+  if (onCheckUpdate) {
+    updateBtn.addEventListener("click", async () => {
+      updateBtn.disabled = true;
+      updateLink.hidden = true;
+      updateMsg.textContent = t("Checking...");
+      try {
+        const res = await onCheckUpdate();
+        if (res?.status === "update" && res.url) {
+          updateMsg.textContent = t("Update available: {ver}", { ver: res.version || "" });
+          updateLink.href = res.url;
+          updateLink.hidden = false;
+        } else if (res?.status === "current") {
+          updateMsg.textContent = t("Your app is up to date.");
+        } else if (res?.status === "none") {
+          updateMsg.textContent = t("No update info on this server.");
+        } else {
+          updateMsg.textContent = t("Could not check for updates.");
+        }
+      } catch {
+        updateMsg.textContent = t("Could not check for updates.");
+      } finally {
+        updateBtn.disabled = false;
+      }
+    });
+  } else {
+    updateBox.hidden = true;
+  }
+
+  const ok = btn("btn btn-primary", "Got it");
+  ok.dataset.testid = "readiness-ok";
+  ok.addEventListener("click", () => ov.close());
+  ov.body.append(intro, list, updateBox, ok);
+
+  function itemRow({ title, sub, done, actionLabel, testid, onAction }) {
+    const box = el("div", `set-background ready-item${done ? " ready-ok" : " ready-warn"}`);
+    const head = el("div", "ready-head");
+    head.append(
+      el("span", "ready-title", title),
+      el("span", `ready-pill${done ? " ready-pill-ok" : " ready-pill-warn"}`, done ? "Ready" : "Needs setup"),
+    );
+    box.append(head, el("p", "field-note", sub));
+    if (!done && actionLabel && onAction) {
+      const b = btn("btn btn-secondary", actionLabel);
+      b.dataset.testid = testid;
+      b.addEventListener("click", () => onAction());
+      box.append(b);
+    }
+    return box;
+  }
+
+  function refresh() {
+    const s = read();
+    const bgOk = s.background === "granted" || s.background === "notNeeded";
+    const batOk = s.battery === "unrestricted";
+    const vendorName = VENDOR_LABELS[s.vendor] || "Android";
+    list.replaceChildren(
+      itemRow({
+        title: "Background location",
+        sub: "Allow all the time",
+        done: bgOk,
+        actionLabel: "Fix location",
+        testid: "readiness-fix-bg",
+        onAction: onFixBackground,
+      }),
+      itemRow({
+        title: "Battery saving",
+        sub: "Unrestricted",
+        done: batOk,
+        actionLabel: "Fix battery",
+        testid: "readiness-fix-bat",
+        onAction: onFixBattery,
+      }),
+      itemRow({
+        title: "Manufacturer settings",
+        sub: vendorName,
+        done: false,
+        actionLabel: "Open guide",
+        testid: "readiness-open-oem",
+        onAction: onOpenKillHelp,
+      }),
+    );
+  }
+  refresh();
+  return { close: ov.close, refresh };
 }
 
 // Turning sharing off is one tap on a big button, and nobody notices it has
@@ -2930,6 +3066,13 @@ export function openSettingsSheet({ api, values, demo, tor, keepSharing, guard =
       options: SPEED_ALERT_CHOICES,
       value: Number(values.settings.speedAlertKmh) || 0,
       onChange: (v) => onChange("speedAlertKmh", v),
+    }),
+    switchRow({
+      label: "Quiet hours (22:00-07:00)",
+      note: "Silences routine arrival, battery and chat notifications at night. Emergency SOS alerts always come through.",
+      value: values.settings.quietHours === true,
+      testid: "settings-quiet-hours",
+      onChange: (v) => onChange("quietHours", v),
     }),
   );
   if (typeof native()?.notifyDetail === "function") {
@@ -4041,11 +4184,26 @@ export function renderFocusCard(root, rec, ctx) {
   const accChip = $(".fc-acc", root);
   const coarse = rec.mode === "coarse";
   accChip.hidden = !coarse && !Number.isFinite(rec.acc);
-  $(".fc-chip-text", accChip).textContent = coarse
-    ? t("Neighborhood, about 1 km")
-    : Number.isFinite(rec.acc)
-      ? t("Accuracy {dist}", { dist: fmtDistance(rec.acc) })
-      : "";
+  let accLabel = "";
+  let accGood = false;
+  let accWeak = false;
+  if (coarse) {
+    accLabel = t("Neighborhood, about 1 km");
+  } else if (Number.isFinite(rec.acc)) {
+    const dist = fmtDistance(rec.acc);
+    if (rec.acc <= 25) {
+      accLabel = t("GPS, {dist}", { dist });
+      accGood = true;
+    } else if (rec.acc > 80) {
+      accLabel = t("Approximate, {dist}", { dist });
+      accWeak = true;
+    } else {
+      accLabel = t("Accuracy {dist}", { dist });
+    }
+  }
+  $(".fc-chip-text", accChip).textContent = accLabel;
+  accChip.classList.toggle("fc-chip-good", accGood);
+  accChip.classList.toggle("fc-chip-warn", accWeak);
   const actChip = $(".fc-act", root);
   const present = status === "live" || status === "checkin" || status === "sos";
   const doing = present ? activityWord(rec.act) : "";
@@ -4096,11 +4254,17 @@ export function renderFocusCard(root, rec, ctx) {
   const dir = $(".fc-directions", root);
   dir.setAttribute("aria-label", t("Directions to {who}", { who: rec.name || t("Member") }));
   if (hasPos) {
-    // An https maps URL works everywhere; geo: has no handler on iOS Safari
-    // or desktop browsers.
     const lat = rec.lat.toFixed(5);
     const lon = rec.lon.toFixed(5);
-    dir.href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
+    if (ctx.isAndroid) {
+      // On Android, geo: opens the phone's own navigation app (OsmAnd, Organic Maps, Google Maps).
+      dir.href = `geo:${lat},${lon}?q=${lat},${lon}(${encodeURIComponent(rec.name || "")})`;
+      dir.removeAttribute("target");
+    } else {
+      // An https maps URL works everywhere; geo: has no handler on iOS Safari or desktop browsers.
+      dir.href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
+      dir.target = "_blank";
+    }
     dir.classList.remove("disabled");
     dir.removeAttribute("aria-disabled");
     dir.removeAttribute("tabindex");
@@ -4203,11 +4367,12 @@ export function openCirclePage(api) {
   privHead.append(el("h2", "section-title", "Privacy"));
   const priv = el("div", "card list-card");
   const lockRow = listRow({ ico: "lock", label: "App lock", testid: "circle-lock", onClick: api.onLock });
+  const readyRow = listRow({ ico: "shieldOk", label: "Phone readiness", testid: "circle-readiness", onClick: api.onReadiness, chevron: true });
   const histRow = listRow({ ico: "clock", label: "History on this phone", testid: "circle-history", onClick: api.onHistory });
   const serverRow = listRow({ ico: "server", label: "Server", testid: "circle-server", onClick: api.onServer });
   const rekeyRow = listRow({ ico: "refresh", label: "Make new keys", testid: "circle-rekey", onClick: api.onRekey, chevron: true });
   const allRow = listRow({ ico: "settings", label: "All settings", testid: "settings-open", onClick: api.onSettings, chevron: true });
-  priv.append(lockRow.row, histRow.row, serverRow.row, rekeyRow.row, allRow.row);
+  priv.append(readyRow.row, lockRow.row, histRow.row, serverRow.row, rekeyRow.row, allRow.row);
 
   const wipe = btn("btn-pill btn-pill-danger circle-wipe", null);
   wipe.dataset.testid = "circle-wipe";
@@ -4253,6 +4418,11 @@ export function openCirclePage(api) {
     const rows = s.people.map(personRow);
     if (!rows.length) rows.push(el("p", "list-empty", "Nobody else in this circle yet"));
     peopleList.replaceChildren(...rows);
+    readyRow.row.hidden = s.demo || !api.onReadiness || !s.readiness;
+    if (s.readiness) {
+      readyRow.value.textContent = s.readiness.ok ? t("Ready") : t("Needs setup");
+      readyRow.value.classList.toggle("list-row-value-ok", s.readiness.ok);
+    }
     lockRow.value.textContent = s.lock === "bio" ? t("Passcode and biometrics") : s.lock === "passcode" ? t("Passcode") : t("Off");
     histRow.value.textContent = t(s.history);
     const connected = s.net === "ok" && !s.offline;

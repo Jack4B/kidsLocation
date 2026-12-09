@@ -254,6 +254,10 @@ class StarlingBridge(private val app: Context) {
     @JavascriptInterface
     fun setStillMode(on: Boolean) = LocationService.setStillMode(on)
 
+    // True while moving close to a saved place (e.g. Home) to request sharper GPS fixes.
+    @JavascriptInterface
+    fun setApproachMode(on: Boolean) = LocationService.setApproachMode(on)
+
     @JavascriptInterface
     fun stillSupported(): Boolean = LocationService.stillSupported(app)
 
@@ -331,6 +335,16 @@ class StarlingBridge(private val app: Context) {
 
     @JavascriptInterface
     fun isXiaomi(): Boolean = SystemKill.isXiaomi()
+
+    // "xiaomi", "realme", "samsung", "huawei", "vivo" or "other".
+    @JavascriptInterface
+    fun deviceVendor(): String = SystemKill.vendor()
+
+    @JavascriptInterface
+    fun versionCode(): Long = runCatching {
+        val info = app.packageManager.getPackageInfo(app.packageName, 0)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
+    }.getOrDefault(0L)
 
     // "autostart", "battery" or "app": the vendor screen, or Blisko's app settings when it is missing.
     @JavascriptInterface

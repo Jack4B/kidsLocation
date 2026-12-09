@@ -60,8 +60,8 @@ class MainActivity : FragmentActivity() {
         const val PREF_SHARE_CLOCK = "share_clock"
         const val PREF_SHARE_CHECKIN = "share_checkin"
         // --bg of each theme in css/tokens.css.
-        private const val BAR_LIGHT = 0xFFF4F6FB.toInt()
-        private const val BAR_DARK = 0xFF0A0D14.toInt()
+        private const val BAR_LIGHT = 0xFFF1F4F2.toInt()
+        private const val BAR_DARK = 0xFF12141C.toInt()
     }
 
     private lateinit var webView: WebView

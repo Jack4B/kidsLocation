@@ -54,6 +54,7 @@ function startNativeWatch(n, onFix, onError, { onSignal, afterEach } = {}) {
       acc: Number.isFinite(p.acc) ? Math.round(p.acc) : null,
       spd: Number.isFinite(p.spd) ? p.spd : null,
       hdg: Number.isFinite(p.hdg) ? p.hdg : null,
+      prov: typeof p.prov === "string" && p.prov ? p.prov : null,
       ts: Number.isFinite(p.ts) ? p.ts : Date.now(),
     });
   };

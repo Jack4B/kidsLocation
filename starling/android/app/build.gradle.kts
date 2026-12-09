@@ -33,8 +33,8 @@ android {
         applicationId = "app.kidslocation"
         minSdk = 28
         targetSdk = 36
-        versionCode = 2100 * 1000 + familyBuild
-        versionName = "0.21.0"
+        versionCode = 2200 * 10000 + familyBuild
+        versionName = "0.22.0"
         manifestPlaceholders["relayHost"] = relayHost
         buildConfigField("String", "RELAY_HOST", "\"$relayHost\"")
     }
