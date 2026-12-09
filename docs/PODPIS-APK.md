@@ -34,3 +34,18 @@ Repozytorium jest prywatne, więc Obtainium potrzebuje tokenu tylko do odczytu.
 
 Token daje dostęp do odczytu kodu, więc trzymaj go tylko na telefonach, którym ufasz.
 Dla dzieci prościej: aktualizację instaluje rodzic, pobierając APK z wydania.
+
+## Prostsze aktualizacje bez Obtainium (własny serwer CT8)
+
+Serwer rodziny serwuje już pliki statyczne z katalogu aplikacji. Możesz wrzucić podpisany plik `blisko-latest.apk` oraz plik `app-version.json` obok aplikacji:
+
+```json
+{
+  "versionCode": 21000042,
+  "versionName": "0.21.0 (42)",
+  "apkUrl": "/blisko-latest.apk"
+}
+```
+
+Wtedy na każdym telefonie w rodzinie wystarczy wejść w **Krąg → Gotowość telefonu → Sprawdź aktualizację aplikacji**. Aplikacja łączy się wyłącznie z domeną własnego serwera rodziny i odrzuca linki z innych domen.
+

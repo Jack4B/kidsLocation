@@ -6,6 +6,24 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-09, Gemini, F5-24: ochrona wielu marek OEM, kreator gotowości, QR i aktualizacje z własnego serwera
+
+- Zrobiono:
+  - Wielomarkowe wykrywanie zamykania aplikacji w tle (`SystemKill.kt`, `StarlingBridge.kt`, `sharehealth.js`):
+    - Rozpoznawanie marek `xiaomi` (Xiaomi/Redmi/POCO), `realme` (Realme/OPPO/OnePlus), `samsung`, `huawei` (Huawei/Honor), `vivo` (Vivo/iQOO) i `other`.
+    - Wykrywanie procesów czyszczących innych producentów (`OemCleaner`: athena/oplus/coloros/quickfreeze/mars/freecess/smartmanager/powergenie) oraz zamrożenia przez OS (`SystemFreeze`: `REASON_LOW_MEMORY`/`EXCESSIVE_RESOURCE_USAGE`/`FREEZER`), bez przechwytywania ręcznego Force Stop.
+    - Dedykowane skróty ustawień autostartu i baterii w `SystemKill.openHelp` (z bezpiecznym fallbackiem do ustawień aplikacji) oraz poradniki per marka w `openKillHelpSheet`.
+  - Kreator gotowości telefonu (`openReadinessSheet` w `ui.js`, podpięty w zakładce **Krąg** jako „Gotowość telefonu”): pokazuje na żywo status Lokalizacji w tle, Oszczędzania baterii oraz Ustawień producenta z przyciskami naprawczymi.
+  - Samodzielne sprawdzanie aktualizacji APK wyłącznie z własnego serwera rodziny (`GET <relay>/app-version.json` z walidacją tego samego originu, zero zapytań do GitHuba/sklepów); opis w `docs/PODPIS-APK.md`.
+  - Łatwiejsze dołączanie rodziny: przycisk **Skanuj kod** przeniesiony na górę okna dołączania w `promptPasteInvite` jako główna akcja.
+  - Tłumaczenia w `strings-pl/de/es/fr/pt.js`, style `.ready-*` w `app.css`, nowy test `test/oem-readiness.test.mjs`, service worker `starling-v64`.
+- Czego nie zrobiono / nie sprawdzono:
+  - Kompilacja Kotlina i intenty na prawdziwych telefonach Realme/Samsung/Huawei/Vivo (brak Android SDK w VM; kompilację sprawdzi CI).
+- Co sprawdzono:
+  - W `starling/`: `node --test test/oem-readiness.test.mjs test/system-kill.test.mjs test/i18n.test.mjs test/sharehealth.test.mjs test/redesign-nav.test.mjs test/sw-manifest.test.mjs test/family-build.test.mjs` -> 111/111 zaliczonych, 0 błędów.
+  - `bash tools/check-clean.sh` i `bash tools/check-notification-privacy.sh` -> czysto.
+- Następny krok: F3-10 (ADR-003 i prywatny czat 1-na-1 E2E na kluczach ECDH).
+
 ## 2026-12-09, Gemini, F5-23: geofencing odporny na nadajniki, zbliżanie do domu, poprawki błędów i D8
 
 - Zrobiono:

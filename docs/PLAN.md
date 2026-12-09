@@ -100,7 +100,7 @@ Nie rozpisujemy zadań szczegółowych, dopóki D3 jest otwarta. Opcje:
 | F5-4 | Instrukcja dla rodziny: instalacja, zaproszenie, co zrobić po zgubieniu telefonu (usunięcie członka, nowe klucze) | X | C | Jedna strona prostym językiem |
 | F5-5 | Polityka aktualizacji z upstreamu `munzzyy/starling`: jak często, jak scalać, co robić przy konflikcie z naszymi zmianami | C | G | Opis i pierwsze scalenie na próbę |
 | F5-23 | Geofencing odporny na przełączanie nadajników (potwierdzanie wyjścia, filtr w `StillClock`/`fixgate`), tryb zbliżania do domu (wysoka dokładność GPS, promień 50 m, alert podejścia), naprawa `Invalid LatLng (NaN, NaN)`, kolory pasków Androida i D8 | G | C | **Gotowe do recenzji (PR).** 1309 testów (1275 pass, 0 fail, 34 skip), `check-clean.sh` i prywatność powiadomień czyste |
-| F5-24 | Ochrona przed ubijaniem na wielu markach (Xiaomi, Realme/OPPO/OnePlus, Samsung, Huawei/Honor, Vivo), kreator gotowości telefonu, skanowanie QR zaproszeń i aktualizacje APK z własnego serwera | G | C | Do zrobienia |
+| F5-24 | Ochrona przed ubijaniem na wielu markach (Xiaomi, Realme/OPPO/OnePlus, Samsung, Huawei/Honor, Vivo), kreator gotowości telefonu, skanowanie QR zaproszeń i aktualizacje APK z własnego serwera | G | C | **Gotowe do recenzji (PR).** Testy celowane (111/111), `i18n`, `check-clean.sh` i prywatność powiadomień czyste |
 | F3-10 | Prywatny czat 1-na-1 z konkretnym członkiem rodziny (ECDH E2E na istniejących kluczach `epk`, ADR-003, lista wątków i przycisk Napisz) | G | C | Do zrobienia |
 | F2-12 | Nowoczesny redesign UI/UX (oba motywy, pływające karty, okrąg dokładności GPS, nawigacja „Prowadź”, kolorowanie trasy wg ruchu, cisza nocna) | G | C | Do zrobienia |
 

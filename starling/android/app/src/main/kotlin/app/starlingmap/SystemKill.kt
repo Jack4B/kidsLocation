@@ -35,9 +35,17 @@ object SystemKill {
 
     val CLEANERS = listOf("LockScreenClean", "SwipeUpClean", "OneKeyClean")
 
+    // Known background killers on Realme/OPPO/OnePlus, Samsung, Huawei/Honor and Vivo.
+    val OEM_MARKERS = listOf(
+        "athena", "oplus", "coloros", "quickfreeze", "heytap",
+        "mars", "freecess", "smartmanager", "ias", "pem", "powergenie",
+    )
+
     // ApplicationExitInfo.REASON_USER_REQUESTED and REASON_OTHER: HyperOS files
     // its cleaners under either, and names itself in the description.
     private val REASONS = setOf(10, 13)
+    // REASON_LOW_MEMORY (3), REASON_EXCESSIVE_RESOURCE_USAGE (9), REASON_FREEZER (14).
+    private val FREEZE_REASONS = setOf(3, 9, 14)
 
     // Late enough that a window being opened has made its page by then.
     private const val SETTLE_MS = 3_000L
@@ -49,10 +57,30 @@ object SystemKill {
         return CLEANERS.firstOrNull { d.contains(it) }
     }
 
-    fun isXiaomi(manufacturer: String = Build.MANUFACTURER, brand: String = Build.BRAND): Boolean {
-        val names = setOf("xiaomi", "redmi", "poco")
-        return manufacturer.lowercase() in names || brand.lowercase() in names
+    // Detects aggressive OEM killers and OS freezer kills on non-Xiaomi devices
+    // without catching a plain manual Force Stop by the user.
+    fun oemCleaner(reason: Int, description: String?): String? {
+        val lower = description?.lowercase() ?: ""
+        if (reason in REASONS && OEM_MARKERS.any { lower.contains(it) }) return "OemCleaner"
+        if (reason in FREEZE_REASONS) return "SystemFreeze"
+        return null
     }
+
+    fun vendor(manufacturer: String = Build.MANUFACTURER, brand: String = Build.BRAND): String {
+        val m = manufacturer.lowercase()
+        val b = brand.lowercase()
+        return when {
+            m in setOf("xiaomi", "redmi", "poco") || b in setOf("xiaomi", "redmi", "poco") -> "xiaomi"
+            m in setOf("realme", "oppo", "oneplus") || b in setOf("realme", "oppo", "oneplus") -> "realme"
+            m == "samsung" || b == "samsung" -> "samsung"
+            m in setOf("huawei", "honor") || b in setOf("huawei", "honor") -> "huawei"
+            m in setOf("vivo", "iqoo") || b in setOf("vivo", "iqoo") -> "vivo"
+            else -> "other"
+        }
+    }
+
+    fun isXiaomi(manufacturer: String = Build.MANUFACTURER, brand: String = Build.BRAND): Boolean =
+        vendor(manufacturer, brand) == "xiaomi"
 
     // From StarlingApp, on every process start (an open, a restart, an update, an alarm), off the main thread.
     fun onProcessStart(ctx: Context) {
@@ -66,7 +94,7 @@ object SystemKill {
         val p = prefs(app)
         if (exit.timestamp <= p.getLong(PREF_SEEN_AT, 0L)) return
         p.edit().putLong(PREF_SEEN_AT, exit.timestamp).apply()
-        val why = cleaner(exit.reason, exit.description) ?: return
+        val why = cleaner(exit.reason, exit.description) ?: oemCleaner(exit.reason, exit.description) ?: return
         if (!ShareResume.sharingWhenKilled(app, exit.timestamp)) return
         val now = System.currentTimeMillis()
         p.edit()
@@ -81,16 +109,19 @@ object SystemKill {
         Handler(Looper.getMainLooper()).postDelayed({ ShareResume.onKilled(app) }, SETTLE_MS)
     }
 
+    private val KNOWN_WHYS = CLEANERS + listOf("OemCleaner", "SystemFreeze")
+
     // For the sharing report and the page's notice. No position, no circle.
     fun record(ctx: Context): JSONObject? {
         val p = prefs(ctx)
-        val why = p.getString(PREF_WHY, null)?.takeIf { it in CLEANERS } ?: return null
+        val why = p.getString(PREF_WHY, null)?.takeIf { it in KNOWN_WHYS } ?: return null
         return JSONObject()
             .put("why", why)
             .put("at", p.getLong(PREF_AT, 0L))
             .put("gapMs", p.getLong(PREF_GAP, 0L))
             .put("notice", p.getBoolean(PREF_NOTICE, false))
             .put("xiaomi", isXiaomi())
+            .put("vendor", vendor())
     }
 
     fun noticeSeen(ctx: Context) {
@@ -118,18 +149,74 @@ object SystemKill {
         Build.VERSION.SDK_INT >= 31 && e.javaClass.name == "android.app.ForegroundServiceStartNotAllowedException"
 
     // The help screen's buttons. Every vendor screen may be missing or renamed
-    // on some HyperOS build, so each falls back to Blisko's own app settings.
+    // on some ROM build, so each tries known activities and falls back to
+    // Blisko's own app settings.
     fun openHelp(ctx: Context, which: String): Boolean {
-        val target = when (which) {
-            "autostart" -> Intent().setComponent(
-                ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
-            )
-            "battery" -> Intent().setComponent(
-                ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"),
-            ).putExtra("package_name", ctx.packageName).putExtra("package_label", ctx.getString(R.string.app_name))
-            else -> null
+        val v = vendor()
+        val targets: List<Intent> = when (which) {
+            "autostart" -> when (v) {
+                "xiaomi" -> listOf(
+                    Intent().setComponent(
+                        ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+                    ),
+                )
+                "realme" -> listOf(
+                    Intent().setComponent(
+                        ComponentName("com.oplus.battery", "com.oplus.powermanager.fuelgaue.PowerUsageModelActivity"),
+                    ),
+                    Intent().setComponent(
+                        ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
+                    ),
+                    Intent().setComponent(
+                        ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"),
+                    ),
+                    Intent().setComponent(
+                        ComponentName("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"),
+                    ),
+                )
+                "huawei" -> listOf(
+                    Intent().setComponent(
+                        ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+                    ),
+                    Intent().setComponent(
+                        ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"),
+                    ),
+                )
+                "vivo" -> listOf(
+                    Intent().setComponent(
+                        ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
+                    ),
+                    Intent().setComponent(
+                        ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"),
+                    ),
+                )
+                else -> emptyList()
+            }
+            "battery" -> when (v) {
+                "xiaomi" -> listOf(
+                    Intent().setComponent(
+                        ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"),
+                    ).putExtra("package_name", ctx.packageName).putExtra("package_label", ctx.getString(R.string.app_name)),
+                )
+                "realme" -> listOf(
+                    Intent().setComponent(
+                        ComponentName("com.oplus.battery", "com.oplus.powermanager.fuelgaue.PowerControlActivity"),
+                    ),
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                )
+                "samsung" -> listOf(
+                    Intent().setComponent(
+                        ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"),
+                    ),
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                )
+                else -> listOf(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+            else -> emptyList()
         }
-        if (target != null && start(ctx, target)) return true
+        for (target in targets) {
+            if (start(ctx, target)) return true
+        }
         return start(
             ctx,
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)),

@@ -3706,3 +3706,41 @@ button.you-info {
   font-weight: 700;
   letter-spacing: 0.06em;
 }
+
+.ready-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ready-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ready-title {
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+
+.ready-pill {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: var(--r-full);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.ready-pill-ok {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.ready-pill-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+

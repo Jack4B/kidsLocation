@@ -1950,6 +1950,7 @@ function circlePageApi(onClose) {
       precision: activePrecision(),
       people: people(),
       lock: state.lock?.enabled ? (state.lock?.bio ? "bio" : "passcode") : "off",
+      readiness: readinessSummary(),
       history: historyLabel(),
       server: isBundled() && state.relay ? hostOf(state.relay) : "",
       net: state.demo ? "ok" : state.netStatus,
@@ -1966,6 +1967,7 @@ function circlePageApi(onClose) {
       }
       openMembers();
     },
+    onReadiness: openReadiness,
     onLock: () => openSettings("lock"),
     onHistory: () => openSettings("keys"),
     onServer: () => openSettings("advanced"),
@@ -4731,6 +4733,24 @@ function joinFromScan(text, join = promptJoin) {
 async function promptPasteInvite() {
   if (shareGuard && !(await askGuardPin(t("Join with a link")))) return;
   const ov = ui.openOverlay({ title: "Join with a link", testid: "paste-sheet" });
+  // In the Android app, scanning the QR code is the fastest way to add family phones.
+  const canScan = api.canScanQr();
+  if (canScan) {
+    const scan = ui.el("button", "btn btn-primary", "Scan a code");
+    scan.type = "button";
+    scan.dataset.testid = "paste-scan";
+    scan.addEventListener("click", () => {
+      ov.close();
+      ui.openScanSheet({
+        api,
+        title: "Scan an invite code",
+        note: "Point the camera at the invite code on their screen.",
+        check: inviteScanProblem,
+        onResult: (text) => joinFromScan(text),
+      });
+    });
+    ov.body.append(scan);
+  }
   ov.body.append(
     ui.el("p", "ov-note", "Paste the invite link someone sent you. The circle secret stays in the link fragment and never touches a server."),
   );
@@ -4746,7 +4766,7 @@ async function promptPasteInvite() {
   err.id = "paste-invite-error";
   err.setAttribute("role", "alert");
   err.hidden = true;
-  const go = ui.el("button", "btn btn-primary", "Continue");
+  const go = ui.el("button", canScan ? "btn btn-secondary" : "btn btn-primary", "Continue");
   go.type = "button";
   go.addEventListener("click", () => {
     const invite = inviteFromText(input.value);
@@ -4758,23 +4778,6 @@ async function promptPasteInvite() {
     promptJoin(invite);
   });
   ov.body.append(field, err, go);
-  // The app only: the hosted site's headers deny the camera.
-  if (api.canScanQr()) {
-    const scan = ui.el("button", "btn btn-secondary", "Scan a code");
-    scan.type = "button";
-    scan.dataset.testid = "paste-scan";
-    scan.addEventListener("click", () => {
-      ov.close();
-      ui.openScanSheet({
-        api,
-        title: "Scan an invite code",
-        note: "Point the camera at the invite code on their screen.",
-        check: inviteScanProblem,
-        onResult: (text) => joinFromScan(text),
-      });
-    });
-    ov.body.append(scan);
-  }
   input.focus();
 }
 
@@ -6298,6 +6301,20 @@ async function measureClockSkew() {
 // A HyperOS cleaner force-stopped the app while it shared (SystemKill.kt).
 // The share itself is resumed by the usual rules; this tells the person why
 // their family lost them, and how to keep it from happening again.
+const AGGRESSIVE_VENDORS = new Set(["xiaomi", "realme", "huawei", "vivo"]);
+
+function deviceVendor() {
+  const n = native();
+  try {
+    const v = n?.deviceVendor?.();
+    if (typeof v === "string" && v) return v;
+    if (n?.isXiaomi?.()) return "xiaomi";
+  } catch {
+    // older wrapper
+  }
+  return "other";
+}
+
 function loadSystemKill() {
   let rec = null;
   try {
@@ -6307,9 +6324,10 @@ function loadSystemKill() {
     rec = null;
   }
   if (!rec || rec.notice !== true || state.demo) return;
-  state.killNotice = { why: String(rec.why || ""), gapMs: Number(rec.gapMs) || 0, xiaomi: rec.xiaomi === true };
+  const vendor = typeof rec.vendor === "string" && rec.vendor ? rec.vendor : rec.xiaomi === true ? "xiaomi" : deviceVendor();
+  state.killNotice = { why: String(rec.why || ""), gapMs: Number(rec.gapMs) || 0, xiaomi: rec.xiaomi === true, vendor };
   // Once the map is up, so the help never covers the lock screen.
-  if (state.killNotice.xiaomi) {
+  if (state.killNotice.xiaomi || AGGRESSIVE_VENDORS.has(vendor)) {
     setTimeout(() => {
       if (state.killNotice && !state.locked && state.screen === "map") openKillHelp();
     }, 1500);
@@ -6318,7 +6336,9 @@ function loadSystemKill() {
 
 function openKillHelp() {
   const n = native();
+  const vendor = state.killNotice?.vendor || deviceVendor();
   ui.openKillHelpSheet({
+    vendor,
     canOpen: typeof n?.openKillHelp === "function",
     onOpen: (which) => {
       try {
@@ -6336,6 +6356,76 @@ function openKillHelp() {
       }
       render();
     },
+  });
+}
+
+function readinessSummary() {
+  const n = native();
+  if (!n || typeof n.batteryState !== "function") return null;
+  let background = "notNeeded";
+  let battery = "optimized";
+  try {
+    if (typeof n.backgroundLocation === "function") background = n.backgroundLocation();
+    battery = n.batteryState();
+  } catch {
+    return null;
+  }
+  const bgOk = background === "granted" || background === "notNeeded";
+  const batOk = battery === "unrestricted";
+  return { background, battery, vendor: deviceVendor(), ok: bgOk && batOk };
+}
+
+// Checks only the family relay's own /app-version.json (never GitHub or any
+// third-party store). Rejects any download link outside the relay origin.
+async function checkSelfHostedUpdate() {
+  const base = shareUrlBase(state.relay);
+  if (!base || !base.startsWith("https://")) return { status: "none" };
+  const origin = new URL(base).origin;
+  const res = await fetch(`${origin}/app-version.json`, { cache: "no-store" });
+  if (res.status === 404) return { status: "none" };
+  if (!res.ok) return { status: "error" };
+  const data = await res.json();
+  const remoteCode = Number(data?.versionCode);
+  const apkUrl = typeof data?.apkUrl === "string" ? new URL(data.apkUrl, origin).href : "";
+  if (!Number.isSafeInteger(remoteCode) || remoteCode <= 0 || !apkUrl.startsWith(`${origin}/`)) {
+    return { status: "none" };
+  }
+  let localCode = 0;
+  try {
+    localCode = Number(native()?.versionCode?.()) || 0;
+  } catch {
+    localCode = 0;
+  }
+  if (localCode > 0 && remoteCode <= localCode) return { status: "current" };
+  return { status: "update", version: String(data.versionName || remoteCode).slice(0, 32), url: apkUrl };
+}
+
+function openReadiness() {
+  const n = native();
+  if (!n) return;
+  let sheetRef = null;
+  const refresh = () => sheetRef?.refresh?.();
+  sheetRef = ui.openReadinessSheet({
+    read: () => readinessSummary() || { background: "notNeeded", battery: "optimized", vendor: deviceVendor(), ok: false },
+    onFixBackground: () => {
+      try {
+        if (typeof n.openAppSettings === "function") n.openAppSettings();
+      } catch {
+        // ignore
+      }
+    },
+    onFixBattery: () => {
+      try {
+        if (typeof n.askBatteryExemption === "function") n.askBatteryExemption();
+        else if (typeof n.openBatterySettings === "function") n.openBatterySettings();
+      } catch {
+        // ignore
+      }
+      setTimeout(refresh, 1000);
+    },
+    onOpenKillHelp: () => openKillHelp(),
+    onCheckUpdate: relayConfigured(state.relay) ? checkSelfHostedUpdate : null,
+    onClose: () => render(),
   });
 }
 
