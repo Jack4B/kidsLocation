@@ -1027,4 +1027,11 @@ export const fr = {
   "Download update": "Télécharger la mise à jour",
   "No update info on this server.": "Aucune info de mise à jour sur ce serveur.",
   "Could not check for updates.": "Impossible de vérifier les mises à jour.",
+  "Conversations": "Conversations",
+  "Everyone": "Tout le monde",
+  "Private chat, only you two": "Discussion privée, rien que vous deux",
+  "Write privately to {name}": "Écrire en privé à {name}",
+  "Private message to {name}": "Message privé à {name}",
+  "Private message from {name}": "Message privé de {name}",
+  "Private messages are encrypted with keys known only to you and {name}. Other members of your circle cannot read them.": "Les messages privés sont chiffrés avec des clés connues uniquement de vous et de {name}. Les autres membres du cercle ne peuvent pas les lire.",
 };

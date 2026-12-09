@@ -9,6 +9,7 @@
 import { t, currentLocale } from "./i18n.js";
 import { fmtClock } from "./fmt.js";
 import { chatMeasure, gapCount, CHAT_SOFT_CHARS, QUICK_REPLIES } from "./chat.js";
+import { dmMeasure, DM_SOFT_CHARS } from "./dm.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const PAGE = 200;
@@ -86,6 +87,8 @@ function toggleRow({ label, note, value, onChange, testid }) {
 
 export function mountChat(container, deps) {
   const now = () => (deps.now ? deps.now() : Date.now());
+  const currentPeer = () => (deps.activePeer ? deps.activePeer() : null);
+  const measureText = (v) => (currentPeer() ? dmMeasure(v) : chatMeasure(v));
   container.classList.add("cht");
   container.replaceChildren();
 
@@ -104,7 +107,8 @@ export function mountChat(container, deps) {
   const title = el("h2", "cht-title");
   title.dataset.testid = "chat-title";
   const e2e = el("div", "cht-e2e");
-  e2e.append(icon(ICON_LOCK, 14, 2.2), el("span", null, t("End-to-end encrypted")));
+  const e2eText = el("span", null, t("End-to-end encrypted"));
+  e2e.append(icon(ICON_LOCK, 14, 2.2), e2eText);
   titles.append(title, e2e);
   const avas = el("div", "cht-avas");
   avas.setAttribute("aria-hidden", "true");
@@ -115,6 +119,13 @@ export function mountChat(container, deps) {
   infoBtn.dataset.testid = "chat-info";
   infoBtn.append(icon(ICON_INFO, 22, 1.8));
   head.append(titles, avas, infoBtn);
+
+  // --------------------------------------------------------- thread bar
+  const threads = el("div", "cht-threads");
+  threads.dataset.testid = "chat-threads";
+  threads.setAttribute("role", "tablist");
+  threads.setAttribute("aria-label", t("Conversations"));
+  threads.hidden = !deps.onSelectPeer;
 
   // ------------------------------------------------------------ info panel
   const info = el("div", "cht-info");
@@ -128,8 +139,13 @@ export function mountChat(container, deps) {
 
   function paintInfo() {
     info.replaceChildren();
+    const peer = currentPeer();
     const lines = [
-      t("Messages are end-to-end encrypted. The server sees only that something was sent."),
+      peer
+        ? t("Private messages are encrypted with keys known only to you and {name}. Other members of your circle cannot read them.", {
+            name: deps.nameOf(peer),
+          })
+        : t("Messages are end-to-end encrypted. The server sees only that something was sent."),
       t("The server keeps a message for at most 24 hours, and less when the sender is moving and posting often. A phone that was offline for longer than its history setting may miss messages. You see a note when that happens."),
       t("Sent means the server accepted the message. It does not mean anyone has read it."),
     ];
@@ -231,16 +247,25 @@ export function mountChat(container, deps) {
 
   const foot = el("div", "cht-foot");
   foot.append(chips, problem, form, off);
-  container.append(head, info, scroller, foot);
+  container.append(head, threads, info, scroller, foot);
 
   function problemText(m) {
     if (m.reason === "bytes") return t("This message is too long to send. Letters with accents and emoji take more space, so shorten it a little.");
-    if (m.reason === "chars") return t("A message can have at most {n} characters.", { n: CHAT_SOFT_CHARS });
+    if (m.reason === "chars") return t("A message can have at most {n} characters.", { n: currentPeer() ? DM_SOFT_CHARS : CHAT_SOFT_CHARS });
     return "";
   }
 
   function paintComposer() {
-    const m = chatMeasure(input.value);
+    const peer = currentPeer();
+    if (peer) {
+      const name = deps.nameOf(peer);
+      input.placeholder = t("Write privately to {name}", { name });
+      input.setAttribute("aria-label", t("Private message to {name}", { name }));
+    } else {
+      input.placeholder = t("Write to your circle");
+      input.setAttribute("aria-label", t("Message to your circle"));
+    }
+    const m = measureText(input.value);
     counter.textContent = `${m.chars} / ${Math.max(0, m.limit)}`;
     const over = m.reason === "bytes" || m.reason === "chars";
     counter.classList.toggle("cht-count-over", over);
@@ -255,9 +280,10 @@ export function mountChat(container, deps) {
   function send(text) {
     const avail = deps.available ? deps.available() : { ok: true };
     if (!avail.ok) return;
-    const res = deps.post(text);
+    const peer = currentPeer();
+    const res = deps.post(text, peer);
     if (res?.ok) {
-      if (text === input.value || chatMeasure(input.value).text === res.item?.x) input.value = "";
+      if (text === input.value || measureText(input.value).text === res.item?.x) input.value = "";
       paintComposer();
       stick = true;
       paint();
@@ -285,7 +311,7 @@ export function mountChat(container, deps) {
 
   scroller.addEventListener("scroll", () => {
     stick = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 48;
-    if (stick) deps.markRead?.();
+    if (stick) deps.markRead?.(currentPeer());
   });
 
   function bubbleNode(it, ctx) {
@@ -359,20 +385,80 @@ export function mountChat(container, deps) {
     return n;
   }
 
-  function paintHead() {
-    title.textContent = deps.circleName ? deps.circleName() : t("Chat");
-    avas.replaceChildren();
-    const people = deps.people ? deps.people() : [];
-    for (const p of people.slice(0, 4)) {
-      const a = el("span", "cht-ava", initial(p.name));
-      a.style.background = `hsl(${Number(p.hue) || 0} 70% 78%)`;
-      avas.append(a);
+  function paintThreads(people, peer) {
+    if (!deps.onSelectPeer) {
+      threads.hidden = true;
+      return;
     }
+    threads.hidden = people.length === 0 && !peer;
+    if (threads.hidden) return;
+    threads.replaceChildren();
+    const makePill = (id, label, hue, testid) => {
+      const btn = el("button", "cht-thread");
+      btn.type = "button";
+      btn.setAttribute("role", "tab");
+      btn.dataset.testid = testid;
+      if (id) btn.dataset.peerId = id;
+      const active = (peer || null) === (id || null);
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", String(active));
+      const face = el("span", "cht-thread-face");
+      if (id) {
+        const dot = el("span", "cht-thread-ava", initial(label));
+        dot.style.background = `hsl(${Number(hue) || 0} 70% 78%)`;
+        face.append(dot);
+      }
+      face.append(el("span", "cht-thread-name", label));
+      const unread = deps.unreadOf ? deps.unreadOf(id || null) : 0;
+      if (unread > 0) {
+        const b = el("span", "cht-thread-badge", unread > 9 ? "9+" : String(unread));
+        b.dataset.testid = "chat-thread-badge";
+        face.append(b);
+      }
+      btn.append(face);
+      btn.addEventListener("click", () => {
+        if ((currentPeer() || null) === (id || null)) return;
+        shown = PAGE;
+        stick = true;
+        deps.onSelectPeer(id || null);
+        paint();
+      });
+      return btn;
+    };
+    threads.append(makePill(null, t("Everyone"), 0, "chat-thread-all"));
+    for (const p of people) {
+      threads.append(makePill(p.id, p.name || deps.nameOf(p.id), p.hue, "chat-thread-peer"));
+    }
+  }
+
+  function paintHead() {
+    const peer = currentPeer();
+    const people = deps.people ? deps.people() : [];
+    if (peer) {
+      title.textContent = deps.nameOf(peer);
+      e2eText.textContent = t("Private chat, only you two");
+      avas.replaceChildren();
+      const match = people.find((p) => p.id === peer);
+      const a = el("span", "cht-ava", initial(match?.name || deps.nameOf(peer)));
+      a.style.background = `hsl(${Number(match?.hue) || 0} 70% 78%)`;
+      avas.append(a);
+    } else {
+      title.textContent = deps.circleName ? deps.circleName() : t("Chat");
+      e2eText.textContent = t("End-to-end encrypted");
+      avas.replaceChildren();
+      for (const p of people.slice(0, 4)) {
+        const a = el("span", "cht-ava", initial(p.name));
+        a.style.background = `hsl(${Number(p.hue) || 0} 70% 78%)`;
+        avas.append(a);
+      }
+    }
+    paintThreads(people, peer);
   }
 
   function paint({ keepScroll = false } = {}) {
     paintHead();
-    const all = deps.items();
+    const peer = currentPeer();
+    const all = deps.items(peer);
     const from = Math.max(0, all.length - shown);
     const items = all.slice(from);
     more.hidden = from === 0;
@@ -397,7 +483,7 @@ export function mountChat(container, deps) {
       }
       let node = nodes.get(it.id);
       if (it.kind === "msg") {
-        const showName = !(prev && prev.kind === "msg" && !prev.mine && prev.from === it.from && it.ts - prev.ts < 5 * 60 * 1000);
+        const showName = !peer && !(prev && prev.kind === "msg" && !prev.mine && prev.from === it.from && it.ts - prev.ts < 5 * 60 * 1000);
         const key = `${it.id}|${showName ? 1 : 0}`;
         if (!node || node.dataset.key !== key) {
           node = bubbleNode(it, { showName });
@@ -426,7 +512,7 @@ export function mountChat(container, deps) {
       scroller.scrollTop = prevTop + (scroller.scrollHeight - prevHeight);
     } else if (stick) {
       scroller.scrollTop = scroller.scrollHeight;
-      if (deps.isVisible ? deps.isVisible() : true) deps.markRead?.();
+      if (deps.isVisible ? deps.isVisible() : true) deps.markRead?.(peer);
     }
     const avail = deps.available ? deps.available() : { ok: true };
     off.hidden = avail.ok;
@@ -453,7 +539,7 @@ export function mountChat(container, deps) {
       container.classList.remove("cht");
     },
     // For tests and the lead's tab wiring: what the composer would send.
-    measure: () => chatMeasure(input.value),
+    measure: () => measureText(input.value),
     input,
   };
 }

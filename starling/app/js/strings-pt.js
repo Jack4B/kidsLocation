@@ -1027,4 +1027,11 @@ export const pt = {
   "Download update": "Baixar atualização",
   "No update info on this server.": "Sem informações de atualização neste servidor.",
   "Could not check for updates.": "Não foi possível verificar atualizações.",
+  "Conversations": "Conversas",
+  "Everyone": "Todos",
+  "Private chat, only you two": "Conversa privada, só entre vocês dois",
+  "Write privately to {name}": "Escreva em privado para {name}",
+  "Private message to {name}": "Mensagem privada para {name}",
+  "Private message from {name}": "Mensagem privada de {name}",
+  "Private messages are encrypted with keys known only to you and {name}. Other members of your circle cannot read them.": "As mensagens privadas são criptografadas com chaves conhecidas apenas por você e {name}. Outros membros do círculo não podem lê-las.",
 };

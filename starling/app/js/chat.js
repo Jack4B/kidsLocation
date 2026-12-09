@@ -17,6 +17,7 @@
 // - "Sent" means the relay accepted it, never that anyone read it.
 
 import { PAD_LEN, PAD_RESERVE, b64uEncode, cleanText } from "./wire.js";
+import { dmMeasure } from "./dm.js";
 
 const te = new TextEncoder();
 const jsonBytes = (v) => te.encode(JSON.stringify(v)).length;
@@ -121,7 +122,7 @@ export function readChat(obj) {
 // `peers` holds the highest message number seen per sender, `q` this
 // device's own last number, `read` when the person last looked.
 export function emptyLog() {
-  return { q: 0, read: 0, items: [], peers: {} };
+  return { q: 0, read: 0, items: [], peers: {}, dmQ: {}, reads: {}, dmPeers: {} };
 }
 
 let idSeq = 0;
@@ -139,15 +140,23 @@ function insert(log, item) {
   log.items.splice(i, 0, item);
 }
 
-function isDup(log, from, k, e, ts) {
-  return log.items.some((it) => it.kind === "msg" && it.from === from && (it.k === k || (it.e === e && it.ts === ts)));
+function isDup(log, from, k, e, ts, peer = null) {
+  const scope = peer || null;
+  return log.items.some(
+    (it) =>
+      it.kind === "msg" &&
+      (it.peer || null) === scope &&
+      it.from === from &&
+      (it.k === k || (it.e === e && it.ts === ts)),
+  );
 }
 
 // A number arrived that a gap was waiting for: shrink or split that gap.
-function fillGap(log, from, q) {
+function fillGap(log, from, q, peer = null) {
+  const scope = peer || null;
   for (let i = 0; i < log.items.length; i++) {
     const g = log.items[i];
-    if (g.kind !== "gap" || g.from !== from || q < g.lo || q > g.hi) continue;
+    if (g.kind !== "gap" || (g.peer || null) !== scope || g.from !== from || q < g.lo || q > g.hi) continue;
     if (g.lo === g.hi) {
       log.items.splice(i, 1);
     } else if (q === g.lo) {
@@ -175,7 +184,7 @@ export function ingestChat(log, { from, e, ts, obj }, now = Date.now()) {
   if (!ID_RE.test(from) || !Number.isSafeInteger(e) || !Number.isSafeInteger(ts)) return null;
   const msg = readChat(obj);
   if (!msg) return null;
-  if (isDup(log, from, msg.k, e, ts)) return null;
+  if (isDup(log, from, msg.k, e, ts, null)) return null;
   const peer = log.peers[from];
   if (!peer) {
     // First message from this sender on this phone: whatever came before it
@@ -186,11 +195,36 @@ export function ingestChat(log, { from, e, ts, obj }, now = Date.now()) {
     peer.hi = msg.q;
   } else if (msg.q === peer.hi + 1) {
     peer.hi = msg.q;
-  } else if (!fillGap(log, from, msg.q) && msg.q === 1) {
+  } else if (!fillGap(log, from, msg.q, null) && msg.q === 1) {
     // Numbering starts over: the sender reinstalled or cleared their data.
     peer.hi = 1;
   }
   const item = { kind: "msg", id: localId("m"), from, k: msg.k, q: msg.q, e, ts, x: msg.x, at: now, mine: false };
+  insert(log, item);
+  return item;
+}
+
+// Take in one decrypted private 1-on-1 message (`msg` comes from openDm).
+export function ingestDm(log, { from, e, ts, msg }, now = Date.now()) {
+  if (!ID_RE.test(from) || !Number.isSafeInteger(e) || !Number.isSafeInteger(ts)) return null;
+  if (!msg || typeof msg.k !== "string" || !KEY_RE.test(msg.k)) return null;
+  if (!Number.isSafeInteger(msg.q) || msg.q < 1) return null;
+  const x = normalizeChat(typeof msg.x === "string" ? msg.x.slice(0, RECV_MAX) : "");
+  if (!x) return null;
+  if (isDup(log, from, msg.k, e, ts, from)) return null;
+  if (!log.dmPeers) log.dmPeers = {};
+  const peer = log.dmPeers[from];
+  if (!peer) {
+    log.dmPeers[from] = { hi: msg.q };
+  } else if (msg.q > peer.hi + 1) {
+    insert(log, { kind: "gap", id: localId("g"), from, peer: from, lo: peer.hi + 1, hi: msg.q - 1, ts, at: now });
+    peer.hi = msg.q;
+  } else if (msg.q === peer.hi + 1) {
+    peer.hi = msg.q;
+  } else if (!fillGap(log, from, msg.q, from) && msg.q === 1) {
+    peer.hi = 1;
+  }
+  const item = { kind: "msg", id: localId("m"), from, peer: from, k: msg.k, q: msg.q, e, ts, x, at: now, mine: false };
   insert(log, item);
   return item;
 }
@@ -200,6 +234,15 @@ export function ingestChat(log, { from, e, ts, obj }, now = Date.now()) {
 export function addOwn(log, { from, x }, now = Date.now()) {
   log.q += 1;
   const item = { kind: "msg", id: localId("m"), from, k: newChatKey(), q: log.q, e: -1, ts: now, x, at: now, mine: true, st: "sending" };
+  insert(log, item);
+  return item;
+}
+
+export function addOwnDm(log, { from, peer, x }, now = Date.now()) {
+  if (!log.dmQ) log.dmQ = {};
+  const nextQ = (log.dmQ[peer] || 0) + 1;
+  log.dmQ[peer] = nextQ;
+  const item = { kind: "msg", id: localId("m"), from, peer, k: newChatKey(), q: nextQ, e: -1, ts: now, x, at: now, mine: true, st: "sending" };
   insert(log, item);
   return item;
 }
@@ -240,8 +283,22 @@ export function purgeLog(log, now = Date.now(), keepMs = CHAT_RETENTION_MS, max 
   return before - log.items.length;
 }
 
-export const unreadCount = (log) =>
-  log ? log.items.filter((it) => it.kind === "msg" && !it.mine && it.at > log.read).length : 0;
+export function unreadCount(log, peer = undefined) {
+  if (!log) return 0;
+  const reads = log.reads || {};
+  if (peer === undefined) {
+    return log.items.filter((it) => {
+      if (it.kind !== "msg" || it.mine) return false;
+      const seenAt = it.peer ? reads[it.peer] || 0 : log.read;
+      return it.at > seenAt;
+    }).length;
+  }
+  if (peer === null) {
+    return log.items.filter((it) => it.kind === "msg" && !it.mine && !it.peer && it.at > log.read).length;
+  }
+  const seenAt = reads[peer] || 0;
+  return log.items.filter((it) => it.kind === "msg" && !it.mine && it.peer === peer && it.at > seenAt).length;
+}
 
 // ------------------------------------------------------------ the archive
 
@@ -261,12 +318,19 @@ function sanitizeItem(it) {
   const from = str(it.from, 32);
   if (ts === null || !ID_RE.test(from)) return null;
   const id = str(it.id, 40) || localId("r");
+  let peer = null;
+  if (it.peer !== undefined && it.peer !== null) {
+    const p = str(it.peer, 32);
+    if (!ID_RE.test(p)) return null;
+    peer = p;
+  }
   if (it.kind === "msg") {
     const k = str(it.k, 11);
     const q = int(it.q);
     const x = normalizeChat(str(it.x, RECV_MAX));
     if (!KEY_RE.test(k) || q === null || q < 1 || !x) return null;
     const out = { kind: "msg", id, from, k, q, e: int(it.e) ?? -1, ts, x, at, mine: it.mine === true };
+    if (peer) out.peer = peer;
     if (out.mine) out.st = it.st === "sent" ? "sent" : "failed";
     return out;
   }
@@ -274,7 +338,9 @@ function sanitizeItem(it) {
     const lo = int(it.lo);
     const hi = int(it.hi);
     if (lo === null || hi === null || lo < 1 || hi < lo) return null;
-    return { kind: "gap", id, from, lo, hi, ts, at };
+    const out = { kind: "gap", id, from, lo, hi, ts, at };
+    if (peer) out.peer = peer;
+    return out;
   }
   if (it.kind === "sys") {
     const place = cleanText(str(it.place, 64), 64);
@@ -298,11 +364,32 @@ export function sanitizeLog(raw) {
     if (clean) log.items.push(clean);
   }
   log.items.sort(order);
-  for (const it of log.items) if (it.mine && it.q > log.q) log.q = it.q;
+  for (const it of log.items) {
+    if (it.mine && !it.peer && it.q > log.q) log.q = it.q;
+    if (it.mine && it.peer && it.q > (log.dmQ[it.peer] || 0)) log.dmQ[it.peer] = it.q;
+  }
   if (raw.peers && typeof raw.peers === "object") {
     for (const [id, p] of Object.entries(raw.peers)) {
       const hi = int(p?.hi);
       if (ID_RE.test(id) && hi !== null && hi >= 1) log.peers[id] = { hi };
+    }
+  }
+  if (raw.dmQ && typeof raw.dmQ === "object") {
+    for (const [id, q] of Object.entries(raw.dmQ)) {
+      const n = int(q);
+      if (ID_RE.test(id) && n !== null && n >= 0 && n > (log.dmQ[id] || 0)) log.dmQ[id] = n;
+    }
+  }
+  if (raw.reads && typeof raw.reads === "object") {
+    for (const [id, r] of Object.entries(raw.reads)) {
+      const n = int(r);
+      if (ID_RE.test(id) && n !== null && n >= 0) log.reads[id] = n;
+    }
+  }
+  if (raw.dmPeers && typeof raw.dmPeers === "object") {
+    for (const [id, p] of Object.entries(raw.dmPeers)) {
+      const hi = int(p?.hi);
+      if (ID_RE.test(id) && hi !== null && hi >= 1) log.dmPeers[id] = { hi };
     }
   }
   return log;
@@ -444,7 +531,7 @@ export function gapCount(it) {
 // One object main.js holds for the whole app's life. It owns the archive in
 // memory, the queue, and the bookkeeping; main.js decides when to load and
 // when to write, and hands in a send function bound to the live sender.
-export function createChatController({ send, save, onChange, onIncoming, now = () => Date.now(), backoff, maxTries } = {}) {
+export function createChatController({ send, sendDm, save, onChange, onIncoming, now = () => Date.now(), backoff, maxTries } = {}) {
   let archive = emptyArchive();
   let self = null;
   let loaded = false;
@@ -480,6 +567,10 @@ export function createChatController({ send, save, onChange, onIncoming, now = (
     maxTries,
     send: (job) => {
       if (job.self !== self) return Promise.reject(new Error("chat: circle changed"));
+      if (job.peer) {
+        if (!sendDm) return Promise.reject(new Error("chat: no dm sender"));
+        return sendDm(job);
+      }
       return send(chatFields(job));
     },
     onSent: (job, ts) => {
@@ -536,10 +627,33 @@ export function createChatController({ send, save, onChange, onIncoming, now = (
       changed();
       return item;
     },
-    post(raw) {
+    // From the roster: one decrypted private 1-on-1 message from a pinned member.
+    receiveDm(from, msg, e, ts) {
       const l = log(true);
-      const m = chatMeasure(raw);
+      if (!l || from === self) return null;
+      const item = ingestDm(l, { from, e, ts, msg }, now());
+      if (!item) return null;
+      persist();
+      onIncoming?.(item);
+      changed();
+      return item;
+    },
+    post(raw, peer = null) {
+      const l = log(true);
       if (!l) return { ok: false, reason: "no-circle" };
+      if (peer) {
+        if (typeof peer !== "string" || !ID_RE.test(peer) || peer === self) {
+          return { ok: false, reason: "bad-peer" };
+        }
+        const m = dmMeasure(raw);
+        if (!m.ok) return { ok: false, reason: m.reason, measure: m };
+        const item = addOwnDm(l, { from: self, peer, x: m.text }, now());
+        queue.enqueue({ id: item.id, self, peer, k: item.k, q: item.q, x: item.x });
+        persist();
+        changed();
+        return { ok: true, item };
+      }
+      const m = chatMeasure(raw);
       if (!m.ok) return { ok: false, reason: m.reason, measure: m };
       const item = addOwn(l, { from: self, x: m.text }, now());
       queue.enqueue({ id: item.id, self, k: item.k, q: item.q, x: item.x });
@@ -553,7 +667,7 @@ export function createChatController({ send, save, onChange, onIncoming, now = (
       const it = l?.items.find((i) => i.id === id && i.kind === "msg" && i.mine);
       if (!it || it.st === "sent" || queue.pending().includes(id)) return false;
       it.st = "sending";
-      queue.enqueue({ id: it.id, self, k: it.k, q: it.q, x: it.x });
+      queue.enqueue({ id: it.id, self, peer: it.peer || null, k: it.k, q: it.q, x: it.x });
       changed();
       return true;
     },
@@ -567,12 +681,23 @@ export function createChatController({ send, save, onChange, onIncoming, now = (
       }
       return item;
     },
-    items: () => [...(log()?.items || [])],
-    unread: () => unreadCount(log()),
-    markRead() {
+    items: (peer = null) => {
+      const all = log()?.items || [];
+      if (peer) return all.filter((it) => it.peer === peer);
+      return all.filter((it) => !it.peer);
+    },
+    unread: (peer = undefined) => unreadCount(log(), peer),
+    markRead(peer = null) {
       const l = log();
-      if (!l || !unreadCount(l)) return;
-      l.read = now();
+      if (!l) return;
+      if (peer) {
+        if (!unreadCount(l, peer)) return;
+        if (!l.reads) l.reads = {};
+        l.reads[peer] = now();
+      } else {
+        if (!unreadCount(l, null)) return;
+        l.read = now();
+      }
       persist();
       changed();
     },

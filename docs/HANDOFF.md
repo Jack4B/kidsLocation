@@ -6,6 +6,23 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-09, Gemini, F3-10: prywatny czat 1-na-1 E2E (ECDH + AES-256-GCM, ADR-003)
+
+- Zrobiono:
+  - `docs/adr/ADR-003-czat-prywatny.md`: opisano format `t: "dm"` (`{v, ts, t:"dm", to, k, q, ct}`), wyprowadzanie klucza parą P-256 ECDH + HKDF-SHA-256 + AES-256-GCM z kontekstem `(from, to, k, q)`, limity (`DM_SOFT_CHARS = 220`, budżet bajtów mieszczący się w `PAD_LEN - PAD_RESERVE = 488 B`) i zasady bezpieczeństwa. Żaden z plików zamrożonych (`crypto.js`, `wire.js`, `PROTOCOL.md`, relay) nie został zmieniony.
+  - `starling/app/js/dm.js`: czysty moduł WebCrypto (`dmMeasure`, `sealDm`, `readDmShape`, `openDm`). Pozostali członkowie kręgu widzą jedynie standardową kopertę 512 B z nieczytelnym `ct`; relay nie odróżnia wiadomości prywatnej od pozycji ani czatu grupowego.
+  - `starling/app/js/net.js`: dodano obsługę `obj.t === "dm"` obok `"chat"` i `"place"` (`onDm`), z tą samą deduplikacją i regułą `backlogFloor`, bez naruszania stanu pozycji/SOS.
+  - `starling/app/js/chat.js`: obsługa wątków per odbiorca (`peer`, `dmQ`, `reads`, `dmPeers`), izolacja wiadomości kręgu i wątków 1-na-1, oddzielne liczniki nieprzeczytanych per wątek + suma dla plakietki zakładki, zachowanie `peer` przy `retry`, zapis/odczyt w szyfrowanym archiwum i czyszczenie przy blokadzie / panic wipe.
+  - `starling/app/js/chatview.js` i `starling/app/css/chat.css`: poziomy pasek przełączania rozmów (`.cht-threads`: **Wszyscy** + pigułki per członek z awatarem i plakietką nieprzeczytanych, cele dotyku 48 dp), nagłówek z kłódką „Rozmowa prywatna, tylko między wami”, osobny licznik 220 znaków/bajtów dla DM i opis szyfrowania 1-na-1 w panelu informacji.
+  - `starling/app/js/main.js`: podpięcie `sealDm`/`openDm` na przypiętych kluczach `epk`, otwieranie prywatnej rozmowy bezpośrednio przyciskiem **Napisz** na karcie osoby (`openChatWith`), reset aktywnego wątku przy zmianie kręgu / blokadzie / panic wipe. Powiadomienia na ekranie blokady zachowują pełną politykę prywatności (`chatNotice` + `notifyDetail`).
+  - Tłumaczenia w `strings-pl/de/es/fr/pt.js`, precache `/js/dm.js` i `starling-v65` w `sw.js`, nowy test `starling/test/dm-chat.test.mjs`.
+- Czego nie zrobiono / nie sprawdzono:
+  - Test E2E w prawdziwej przeglądarce z dwoma telefonami w jednym kręgu (do sprawdzenia po wdrożeniu APK).
+- Co sprawdzono:
+  - W `starling/`: `node --test test/dm-chat.test.mjs test/chat.test.mjs test/chat-view.test.mjs test/chat-net.test.mjs test/chat-app.test.mjs test/chat-relay.test.mjs test/i18n.test.mjs test/sw-manifest.test.mjs test/notify-kinds.test.mjs test/redesign-nav.test.mjs` -> 138/138 zaliczonych, 0 błędów.
+  - `bash tools/check-clean.sh` i `bash tools/check-notification-privacy.sh` -> czysto.
+- Następny krok: F2-12 (nowoczesny redesign UI/UX, okrąg dokładności GPS, etykieta jakości sygnału, kolorowanie trasy wg aktywności, cisza nocna z wyjątkiem SOS).
+
 ## 2026-12-09, Gemini, F5-24: ochrona wielu marek OEM, kreator gotowości, QR i aktualizacje z własnego serwera
 
 - Zrobiono:
