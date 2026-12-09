@@ -6,6 +6,32 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-09, Gemini, F2-12: nowoczesny redesign UI/UX, okrąg dokładności GPS, kolorowanie trasy i cisza nocna
+
+- Zrobiono:
+  - Nowoczesna estetyka i głębia w obu motywach (`tokens.css`, `app.css`, `chat.css`):
+    - Dodano tokeny `--surface-glass` i `--shadow-card` oraz odświeżono warstwowe cienie w motywie jasnym i ciemnym przy zachowaniu kontrastu WCAG 4,5:1, celów dotyku ≥ 48 dp i `prefers-reduced-motion`.
+    - Pływające elementy nad mapą (pigułka kręgu, przyciski FAB, banery, przycisk powrotu na karcie osoby, etykiety znaczników i dolna nawigacja) otrzymały półprzezroczyste matowe tło (`backdrop-filter: blur`) i responsywną reakcję dotykową.
+    - Karty osób i dymki czatu zyskały subtelne obramowanie, cień oraz czytelniejszą plakietkę niskiej baterii (`.bat-low`).
+  - Okrąg dokładności GPS i kolorowanie trasy wg prędkości (`map.js`, `main.js`):
+    - `setAccuracyRing` / `clearAccuracyRing`: rysuje półprzezroczysty okrąg `.accuracy-ring` wokół skupionej osoby (dla odczytów `15 m < acc <= 2000 m`), czyszczony przy odznaczeniu osoby.
+    - `trailSegmentColor` i ulepszone `setTrail`: koloruje segmenty trasy wg szacowanej prędkości (pieszo/postój w kolorze osoby, rower/komunikacja na bursztynowo, jazda autem na niebiesko) z płynnym zanikaniem starszych punktów.
+  - Karta osoby (`ui.js`, `main.js`):
+    - Etykieta jakości sygnału na chipie `.fc-acc`: `GPS, {dist}` (zielony chip `.fc-chip-good` dla `acc <= 25 m`), `Dokładność {dist}` (`25–80 m`) oraz `Przybliżona, {dist}` (chip ostrzegawczy `.fc-chip-warn` dla `acc > 80 m`).
+    - Natywny link nawigacji `geo:lat,lon?q=lat,lon(imię)` w opakowaniu Android (otwiera zainstalowaną aplikację mapową na telefonie), przy zachowaniu adresu OpenStreetMap na webie / iOS.
+  - Cisza nocna z bezwzględnym wyjątkiem dla SOS (`fmt.js`, `ui.js`, `main.js`):
+    - Nowy przełącznik w Ustawieniach -> Powiadomienia: „Cisza nocna (22:00-07:00)” (`quietHours`).
+    - Wycisza w nocy rutynowe powiadomienia o miejscach, baterii i czacie; alarmy `kind === "sos"` przechodzą **zawsze**.
+  - Poprawiono pozostały napis „Starling” na „Blisko” na ekranie awaryjnym `#screen-oldweb` w `index.html`.
+  - Tłumaczenia w `strings-pl/de/es/fr/pt.js`, podbity service worker do `starling-v66`, nowy test `starling/test/modern-ui-and-quiet-hours.test.mjs`.
+- Czego nie zrobiono / nie sprawdzono:
+  - Wizualnego odbioru na ekranie prawdziwego telefonu z Androidem w obu motywach oraz działania intencji `geo:` z OsmAnd/Google Maps (do sprawdzenia po zbudowaniu APK).
+- Co sprawdzono:
+  - Pełny zestaw testów w `starling/`: `node --test test/*.test.mjs` -> **1324 testy, 1290 zaliczonych, 0 błędów, 34 pominięte**.
+  - `bash tools/check-clean.sh` i `bash tools/check-notification-privacy.sh` -> czysto.
+  - Zweryfikowano `git diff --name-only main` na plikach zamrożonych (`crypto.js`, `wire.js`, `PROTOCOL.md`, `relay/`) -> 0 zmian.
+- Następny krok: recenzja i scalenie po kolei PR-ów #41 -> #42 -> #43 -> #44, następnie budowa APK w CI i test na telefonach rodziny.
+
 ## 2026-12-09, Gemini, F3-10: prywatny czat 1-na-1 E2E (ECDH + AES-256-GCM, ADR-003)
 
 - Zrobiono:
