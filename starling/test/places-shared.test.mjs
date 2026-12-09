@@ -154,7 +154,7 @@ test("old tombstones are let go after a week", () => {
 
 test("main.js: places travel on the live sender and arrive through the roster", () => {
   const net = readFileSync(new URL("../app/js/net.js", import.meta.url), "utf8");
-  assert.match(net, /if \(obj\.t === "chat" \|\| obj\.t === "place"\)/, "a place is a message, never a position");
+  assert.match(net, /if \(obj\.t === "chat" \|\| obj\.t === "place" \|\| obj\.t === "dm"\)/, "a place is a message, never a position");
   const main = readFileSync(new URL("../app/js/main.js", import.meta.url), "utf8");
   assert.match(main, /onPlace: \(from, obj\) => onPlaceMsg\(from, obj\)/);
   assert.match(main, /await sender\.send\(place \? placeFields\(place\) : tombFields\(tomb\)\)/);
