@@ -3067,6 +3067,13 @@ export function openSettingsSheet({ api, values, demo, tor, keepSharing, guard =
       value: Number(values.settings.speedAlertKmh) || 0,
       onChange: (v) => onChange("speedAlertKmh", v),
     }),
+    switchRow({
+      label: "Quiet hours (22:00-07:00)",
+      note: "Silences routine arrival, battery and chat notifications at night. Emergency SOS alerts always come through.",
+      value: values.settings.quietHours === true,
+      testid: "settings-quiet-hours",
+      onChange: (v) => onChange("quietHours", v),
+    }),
   );
   if (typeof native()?.notifyDetail === "function") {
     gAlerts.append(
@@ -4177,11 +4184,26 @@ export function renderFocusCard(root, rec, ctx) {
   const accChip = $(".fc-acc", root);
   const coarse = rec.mode === "coarse";
   accChip.hidden = !coarse && !Number.isFinite(rec.acc);
-  $(".fc-chip-text", accChip).textContent = coarse
-    ? t("Neighborhood, about 1 km")
-    : Number.isFinite(rec.acc)
-      ? t("Accuracy {dist}", { dist: fmtDistance(rec.acc) })
-      : "";
+  let accLabel = "";
+  let accGood = false;
+  let accWeak = false;
+  if (coarse) {
+    accLabel = t("Neighborhood, about 1 km");
+  } else if (Number.isFinite(rec.acc)) {
+    const dist = fmtDistance(rec.acc);
+    if (rec.acc <= 25) {
+      accLabel = t("GPS, {dist}", { dist });
+      accGood = true;
+    } else if (rec.acc > 80) {
+      accLabel = t("Approximate, {dist}", { dist });
+      accWeak = true;
+    } else {
+      accLabel = t("Accuracy {dist}", { dist });
+    }
+  }
+  $(".fc-chip-text", accChip).textContent = accLabel;
+  accChip.classList.toggle("fc-chip-good", accGood);
+  accChip.classList.toggle("fc-chip-warn", accWeak);
   const actChip = $(".fc-act", root);
   const present = status === "live" || status === "checkin" || status === "sos";
   const doing = present ? activityWord(rec.act) : "";
@@ -4232,11 +4254,17 @@ export function renderFocusCard(root, rec, ctx) {
   const dir = $(".fc-directions", root);
   dir.setAttribute("aria-label", t("Directions to {who}", { who: rec.name || t("Member") }));
   if (hasPos) {
-    // An https maps URL works everywhere; geo: has no handler on iOS Safari
-    // or desktop browsers.
     const lat = rec.lat.toFixed(5);
     const lon = rec.lon.toFixed(5);
-    dir.href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
+    if (ctx.isAndroid) {
+      // On Android, geo: opens the phone's own navigation app (OsmAnd, Organic Maps, Google Maps).
+      dir.href = `geo:${lat},${lon}?q=${lat},${lon}(${encodeURIComponent(rec.name || "")})`;
+      dir.removeAttribute("target");
+    } else {
+      // An https maps URL works everywhere; geo: has no handler on iOS Safari or desktop browsers.
+      dir.href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
+      dir.target = "_blank";
+    }
     dir.classList.remove("disabled");
     dir.removeAttribute("aria-disabled");
     dir.removeAttribute("tabindex");

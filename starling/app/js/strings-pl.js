@@ -1008,4 +1008,8 @@ export const pl = {
   "Private message to {name}": "Prywatna wiadomość do {name}",
   "Private message from {name}": "Prywatna wiadomość od {name}",
   "Private messages are encrypted with keys known only to you and {name}. Other members of your circle cannot read them.": "Prywatne wiadomości są szyfrowane kluczami znanymi tylko tobie i {name}. Pozostali członkowie kręgu nie mogą ich odczytać.",
+  "Quiet hours (22:00-07:00)": "Cisza nocna (22:00-07:00)",
+  "Silences routine arrival, battery and chat notifications at night. Emergency SOS alerts always come through.": "Wycisza w nocy rutynowe powiadomienia o miejscach, baterii i czacie. Alarmy SOS przechodzą zawsze.",
+  "GPS, {dist}": "GPS, {dist}",
+  "Approximate, {dist}": "Przybliżona, {dist}",
 };

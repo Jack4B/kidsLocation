@@ -401,12 +401,13 @@
 .cht-theirs .cht-bubble {
   border-radius: 18px 18px 18px 6px;
   background: var(--c-surface);
-  box-shadow: 0 0 0 1px var(--c-line);
+  box-shadow: var(--shadow-card), 0 0 0 1px var(--c-line);
 }
 .cht-mine .cht-bubble {
   border-radius: 18px 18px 6px 18px;
   background: var(--c-accent);
   color: var(--c-accent-ink);
+  box-shadow: var(--shadow-card);
 }
 .cht-failed .cht-bubble {
   opacity: 0.7;

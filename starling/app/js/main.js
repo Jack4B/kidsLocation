@@ -150,7 +150,7 @@ import { mountChat } from "./chatview.js";
 import { buildDataExport } from "./export.js";
 import { startBeacon } from "./helpsession.js";
 import { startWatch, batteryLevel, activityFor, medianSpeed } from "./geo.js";
-import { haversineMeters, coarsePos, hueFromMemberId, fmtRelTime, fmtClock, resolveUnits, setUnits } from "./fmt.js";
+import { haversineMeters, coarsePos, hueFromMemberId, fmtRelTime, fmtClock, resolveUnits, setUnits, isQuietHours } from "./fmt.js";
 import { createFixGate } from "./fixgate.js";
 import { parseHealth, shareProblems, sentNote, noteAfter, sendErrorKind, shareReport } from "./sharehealth.js";
 import { VERSION } from "./version.js";
@@ -230,6 +230,7 @@ const state = {
     placeAlerts: true, // say when a member arrives at or leaves a saved place
     batAlerts: true, // say when a member's battery runs low
     speedAlertKmh: 0, // say when a member holds a speed over this (km/h); 0 is off
+    quietHours: false, // mute non-SOS routine notifications between 22:00 and 07:00
     // Blisko is a family app: a notice says who, where and what by default.
     // Each of these can still be turned off in settings.
     detailAlerts: true, // Android: event notifications name the person, the place and the time
@@ -1800,6 +1801,7 @@ function renderFocus(list, now) {
   const card = $("#focus-card");
   $("#screen-map").classList?.toggle?.("focusing", !!focusedId);
   if (!focusedId) {
+    mapView?.clearAccuracyRing?.();
     card.hidden = true;
     if (focusSaid) {
       focusSaid = "";
@@ -1812,6 +1814,7 @@ function renderFocus(list, now) {
     unfocus();
     return;
   }
+  mapView?.setAccuracyRing?.(rec.lat, rec.lon, rec.mode === "coarse" ? 0 : rec.acc);
   // The card repaints every few seconds; only who it is and their status are worth saying.
   const status = displayStatus(rec, now);
   if (focusSaid !== `${rec.id} ${status}`) {
@@ -1844,6 +1847,7 @@ function renderFocus(list, now) {
     }),
     // Napisz opens a private 1-on-1 chat with this member (or the circle chat in demo).
     onWrite: () => openChatWith(state.demo ? null : rec.id),
+    isAndroid: isWrapped() && !isIOSWrapped(),
     verified: state.demo ? true : !!state.pinned.get(rec.id)?.verified,
     keysChanged: state.keyChanges.has(rec.id),
     onVerify: state.demo ? null : openMembers,
@@ -2068,6 +2072,7 @@ function unfocus() {
     : null;
   focusByKeyboard = false;
   if (focusedId) mapView.clearTrail(focusedId);
+  mapView?.clearAccuracyRing?.();
   focusedId = null;
   card.hidden = true;
   card.dataset.member = "";
@@ -3543,6 +3548,7 @@ function onChatIncoming(item) {
 }
 
 function notifyChat(item, name) {
+  if (state.settings.quietHours === true && isQuietHours()) return;
   const n = native();
   if (typeof n?.notifyDetail !== "function") return;
   const note = chatNotice({
@@ -7922,9 +7928,10 @@ function notifyEvent(title, body, tag, kind = "other", detail = null) {
   // real notification tray, where nothing marks it as fiction.
   if (state.demo) return;
   if (pageShown()) return;
+  const urgent = kind === "sos";
+  if (!urgent && state.settings.quietHours === true && isQuietHours()) return;
   const n = native();
   if (!n?.notify) return;
-  const urgent = kind === "sos";
   try {
     // With words allowed, every circle event says who and what: the person's
     // name, the place, the battery level, the SOS. A tap opens that person.
