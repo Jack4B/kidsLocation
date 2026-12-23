@@ -8,6 +8,8 @@ jobs:
   shots:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,6 +22,7 @@ jobs:
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           S=$ANDROID_HOME/cmdline-tools/latest/bin
           yes | $S/sdkmanager --install "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64" >/dev/null 2>&1
+          mkdir -p $ANDROID_AVD_HOME; ls -l /dev/kvm; df -h / | tail -1
           echo no | $S/avdmanager create avd -n p -k "system-images;android-35;google_apis;x86_64" -d pixel_6
           sudo apt-get install -y --no-install-recommends imagemagick >/dev/null
       - name: Build
@@ -29,5 +32,6 @@ jobs:
         run: |
           export PATH=$PATH:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools
           (emulator -avd p -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect >/tmp/emu.log 2>&1 &)
-          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          sleep 15; pgrep -f qemu >/dev/null || { cat /tmp/emu.log; exit 1; }
+          timeout 240 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { cat /tmp/emu.log; exit 1; }
           bash starling/tools/podglad-tmp.sh
