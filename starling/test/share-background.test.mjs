@@ -233,10 +233,15 @@ test("with location switched off the last position is not resent as live, but an
     await settle();
     held.posts[0]();
     await settle();
-    const before = held.posts.length;
+    const quiet = held.posts.length;
     globalThis.__starlingFix(JSON.stringify({ paused: "location-off" }));
     await settle();
     assert.equal(internals.sendStatus().locationPaused, "location-off");
+    // One notice without a position tells the circle the switch is off (R2-6).
+    assert.equal(held.posts.length, quiet + 1, "one notice that location is off");
+    held.posts.at(-1)();
+    await settle();
+    const before = held.posts.length;
     const realNow = Date.now;
     Date.now = () => realNow() + 60_000;
     try {

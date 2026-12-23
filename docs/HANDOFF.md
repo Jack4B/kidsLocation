@@ -6,6 +6,14 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R2-6 część 2: wyłączona lokalizacja
+
+- Testy przed: 1346, 1312 ok, 0 błędów. Po: 1347, 1313 ok, 0 błędów, 34 pominięte.
+- Gdy dziecko wyłączy lokalizację, telefon wysyła raz wiadomość bez pozycji z dopiskiem „Lokalizacja wyłączona”. Kropka nie udaje wtedy aktualnej pozycji. Protokół bez zmian, starsze wersje pokażą sam dopisek.
+- U rodzica powiadomienie „{imię}: lokalizacja wyłączona”, tylko przy zmianie, którą widział. Znika, gdy dopisek zniknie.
+- Wyłączenie telefonu dalej sygnalizuje istniejący alert „Brak sygnału od…” i alert słabej baterii.
+- Na telefonie: dziecko udostępnia, wyłącza lokalizację w szybkich ustawieniach. U rodzica pojawia się powiadomienie.
+
 ## 2026-12-23, Claude, R2-6 część 1: wypadek i upadek
 
 - Testy przed: 1343, 1309 ok, 0 błędów, 34 pominięte. Po: 1346, 1312 ok, 0 błędów, 34 pominięte. Do tego `DangerLogicTest` (JVM, w CI).

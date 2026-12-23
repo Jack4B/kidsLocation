@@ -28,3 +28,12 @@ test("an unanswered alarm is an ordinary SOS with a caption, no new kind on the 
   assert.match(main, /if \(state\.sosActive && state\.dangerNote\) fields\.st = cleanText\(state\.dangerNote, 24\)/);
   assert.doesNotMatch(main, /sendMsg\("(crash|fall|danger)"/);
 });
+
+test("a location switch turned off is said once, without a position", () => {
+  const main = read("app/js/main.js");
+  assert.match(main, /return "Lokalizacja wyłączona";/);
+  assert.match(main, /!wasOff && locationPaused === "location-off" && state\.sharing && !state\.demo\) \{\s*sendMsg\("loc", \{ share: false \}\)/);
+  assert.match(main, /else if \(!share && type === "loc" && locationPaused === "location-off"\) fields\.st = locationOffNote\(\)/);
+  // The parent hears it only on a change it saw, never for a caption already there at start.
+  assert.match(main, /off && before === false && !muted && st !== "sos"/);
+});
