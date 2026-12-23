@@ -128,9 +128,28 @@ Uwagi: relay nadal nie odróżni miejsca od pozycji (ten sam rozmiar i szyfrowan
 miejsca przestają być tylko lokalne: zobaczy je każdy członek kręgu, także ten dodany
 później. Starsze klienty (do 0.17.1) mogą potraktować nieznany typ jak pozycję (F3-7).
 
+## Faza R2: przebudowa 2.0 (gałąź `wydanie/2.0`)
+
+Plan i przegląd: dokument „Blisko: przegląd i plan przebudowy” (2026-12-23). Wszystkie zadania
+trafiają do `wydanie/2.0`, do `main` tylko gotowe wydanie.
+
+| ID | Zadanie | Autor | Recenzja | Stan |
+|---|---|---|---|---|
+| R2-0 | Porządki: usunięcie plików po Starlingu niepotrzebnych Blisko (sklepy, Cloudflare, CI i szablony upstreamu), krótki README z wzmianką o Starlingu | C | Forge | Scalone (PR #46) |
+| R2-1 | Aktualizacja aplikacji z ustawień (pobranie, sprawdzenie podpisu, instalacja), źródło GitHub Releases | C | właściciel: bez recenzji | Scalone (PR #49) |
+| R2-2 | Nowy układ ustawień w sześciu grupach (ekran Compose) | C | właściciel: bez recenzji | Scalone (PR #48) |
+| R2-3 | Lokalna historia 30 dni na telefonie, ekran Historia w Compose | C | właściciel: bez recenzji | Scalone (PR #50) |
+| R2-4 | Warstwa silnika JS dla interfejsu natywnego (`engine.js`, `Engine.kt`) | C | właściciel: bez recenzji | Scalone (PR #47) |
+| R2-5 | Powłoka Compose: mapa, ustawienia, historia (decyzja: Compose z silnikiem JS w tle) | C | właściciel: bez recenzji | Ustawienia (#48), historia (#50), ekran główny (R2-7). Czat i miejsca: R2-8 (strony w WebView, nowy wygląd) |
+| R2-6 | Niebezpieczne zdarzenia (wypadek, upadek) i alerty dziecka bez zmiany protokołu | C | Forge | Zrobione (wypadek, upadek, wyłączona lokalizacja) |
+| R2-7 | Ekran główny i ustawienia według makiety wybranej przez właściciela, zrzuty ekranu za przełącznikiem | C | właściciel: bez recenzji | Scalone (PR #56) |
+| R2-8 | Nowy wygląd wszystkich ekranów, mapa OpenFreeMap, czat jako lista rozmów, miejsca | C | właściciel: bez recenzji | Scalone (PR #57) |
+| R2-9 | Chowany panel na mapie, prawdziwa mapa w historii tras | C | właściciel: bez recenzji | Scalone (PR #58) |
+| R2-10 | Wydanie `2.0.0` na `main` | C | właściciel: bez recenzji | PR otwarty |
+
 ## Co celowo jest poza zakresem
 
-- Wykrywanie wypadków i raporty jazdy w stylu płatnych funkcji Life360 (D5).
+- Raporty jazdy i rankingi w stylu płatnych funkcji Life360 (D5). Wykrywanie wypadków właściciel włączył do zakresu 2026-12-23 (R2-6).
 - Konta, numery telefonów, logowanie przez usługi zewnętrzne.
 - Długa historia pozycji po stronie serwera.
 - Wersja dla przeglądarki jako miejsce przechowywania kręgu (upstream świadomie to blokuje).

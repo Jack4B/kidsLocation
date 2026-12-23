@@ -141,6 +141,7 @@ try {
   }
   await a.click("tab-chat");
   await waitFor(() => a.page.evaluate(() => !document.querySelector('[data-testid="chat-screen"]').hidden), "A chat open");
+  await a.click("chat-thread-all");
   check(
     "A: the Chat tab is marked current",
     await a.page.evaluate(() => document.querySelector('[data-testid="tab-chat"]').getAttribute("aria-current") === "page"),
@@ -179,6 +180,7 @@ try {
   );
   await b.click("tab-chat");
   await waitFor(() => b.page.evaluate(() => !document.querySelector('[data-testid="chat-screen"]').hidden), "B chat open");
+  await b.click("chat-thread-all");
   const bSees = await b.page.evaluate(() => [...document.querySelectorAll('[data-testid="chat-theirs"]')].map((n) => n.innerText));
   check("B: reads A's message with A's name", bSees.length === 1 && bSees[0].includes("Marta") && bSees[0].includes("Jestem już w domu, obiad za 20 minut."), JSON.stringify(bSees));
   check(
@@ -249,6 +251,11 @@ try {
 
   // ---- the way back: the back arrow, and the Map tab
   await a.click("chat-close");
+  check("A: Back returns to the list of conversations", await a.page.isVisible('[data-testid="chat-thread-all"]'));
+  await shot(a, "czat-lista-jasny.png");
+  await a.page.evaluate(() => (document.documentElement.dataset.theme = "dark"));
+  await shot(a, "czat-lista-ciemny.png");
+  await a.click("tab-map");
   await waitFor(() => a.page.evaluate(() => document.querySelector('[data-testid="chat-screen"]').hidden), "A chat closed");
   check(
     "A: the Map tab is current again",

@@ -35,6 +35,21 @@ Repozytorium jest prywatne, więc Obtainium potrzebuje tokenu tylko do odczytu.
 Token daje dostęp do odczytu kodu, więc trzymaj go tylko na telefonach, którym ufasz.
 Dla dzieci prościej: aktualizację instaluje rodzic, pobierając APK z wydania.
 
+## Aktualizacja z ustawień (od 2.0)
+
+Ustawienia, O aplikacji, „Sprawdź aktualizację”. Aplikacja czyta `app-version.json` z ostatniego
+wydania na GitHubie (`releases/latest/download/`, repozytorium jest publiczne, bez tokenu), pobiera
+APK wskazane w polu `apk`, sprawdza sumę `sha256` i to, że APK jest tym samym pakietem podpisanym
+tym samym kluczem, a potem otwiera systemowe okno instalacji. Android zawsze pyta o potwierdzenie,
+a za pierwszym razem o zgodę „Instaluj nieznane aplikacje” dla Blisko.
+
+Świadomy wyjątek od zasady „bez żądań do firm trzecich”: telefon łączy się z GitHubem tylko po
+dotknięciu przycisku i nie wysyła żadnych danych rodziny (Obtainium robi to samo). Źródło zmienia
+zmienna `UPDATE_BASE` przy budowie (na przykład `https://<relay>/downloads/`); wtedy relay musi
+serwować `app-version.json` i APK pod tą ścieżką.
+
+Telefony z wersją 0.22 nie mają tego przycisku: pierwszą wersję 2.0 instalują przez Obtainium.
+
 ## Prostsze aktualizacje bez Obtainium (własny serwer CT8)
 
 Serwer rodziny serwuje już pliki statyczne z katalogu aplikacji. Możesz wrzucić podpisany plik `blisko-latest.apk` oraz plik `app-version.json` obok aplikacji:

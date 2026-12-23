@@ -2,7 +2,9 @@
 // ever touches globalThis.L. All marker DOM is built with createElement and
 // textContent, never markup strings: member names are not trusted.
 
-// One tile source: OpenStreetMap. Dark mode is a CSS filter on the tile pane
+// The street map is drawn from OpenFreeMap's vector tiles (mapstyle.js). Where
+// they cannot be drawn (no WebGL, the host does not answer) the picture tiles
+// of OpenStreetMap stand in; their dark mode is a CSS filter on the tile pane
 // only, so data colors (markers, trails, rings) stay untouched.
 const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
@@ -17,23 +19,50 @@ export const DEFAULT_VIEW = { lat: 52.07, lon: 19.48, zoom: 6 };
 // Close enough to read street names around a person.
 export const STREET_ZOOM = 16;
 const MOVE_MS = 400;
+const SPREAD_NEAR_PX = 48;
+const SPREAD_STEP_PX = 76;
 const easeOut = (t) => 1 - (1 - t) ** 3;
 
 // Warm DNS/TCP/TLS to the tile host, but only once a street basemap is actually
 // chosen. Off-grid and the demo pick no basemap and so still contact nothing.
-let tileHostWarmed = false;
-function warmTileHost() {
-  if (tileHostWarmed) return;
-  tileHostWarmed = true;
+const warmed = new Set();
+function warmTileHost(host) {
+  if (warmed.has(host)) return;
+  warmed.add(host);
   for (const rel of ["preconnect", "dns-prefetch"]) {
     const link = document.createElement("link");
     link.rel = rel;
-    link.href = "https://tile.openstreetmap.org";
+    link.href = host;
     document.head.appendChild(link);
   }
 }
 
 import { haversineMeters } from "./fmt.js";
+import { mapStyle, VECTOR_ATTRIB, VECTOR_HOST } from "./mapstyle.js";
+
+// The vector renderer is a megabyte, so it loads with the first street map and
+// not with the page.
+let vectorLib = null;
+function loadVectorLib() {
+  vectorLib ??= (async () => {
+    for (const src of ["vendor/maplibre/maplibre-gl.js", "vendor/maplibre/leaflet-maplibre-gl.js"]) {
+      await new Promise((resolve, reject) => {
+        const el = document.createElement("script");
+        el.src = src;
+        el.onload = resolve;
+        el.onerror = () => reject(new Error(src));
+        document.head.appendChild(el);
+      });
+    }
+    globalThis.maplibregl.setWorkerUrl(new URL("vendor/maplibre/maplibre-gl-worker.js", document.baseURI).href);
+  })();
+  vectorLib.catch(() => (vectorLib = null));
+  return vectorLib;
+}
+
+const VECTOR_WAIT_MS = 9000;
+const VECTOR_RETRY_MS = 10 * 60 * 1000;
+const canDrawVector = () => typeof globalThis.WebGL2RenderingContext === "function";
 
 // The first letter of a name, as a person would write it on a badge.
 export function initialOf(name) {
@@ -68,6 +97,8 @@ export function createMapView(container, { onMarkerTap } = {}) {
   let rings = [];
   let ringCenter = null;
   let basemap = "dark";
+  let drawNo = 0;
+  let vectorOffUntil = 0;
 
   const markers = new Map(); // id -> {marker, parts, cur, from, to, t0}
   const trails = new Map(); // id -> [polylines]
@@ -92,23 +123,61 @@ export function createMapView(container, { onMarkerTap } = {}) {
     }
   }
 
+  function drawPictures(kind) {
+    warmTileHost("https://tile.openstreetmap.org");
+    container.classList.toggle("tiles-dark", kind === "dark");
+    tiles = L.tileLayer(TILE_URL, {
+      maxZoom: 19,
+      attribution: ATTRIB,
+      // The app itself is no-referrer everywhere. OSM's tile policy requires
+      // a Referer, so tile images alone send the bare origin, nothing more.
+      referrerPolicy: "origin",
+    }).addTo(map);
+  }
+
+  // Every draw has its number: a slow one that finishes after the person chose
+  // another map must not put itself on top of it.
+  async function drawVector(kind) {
+    const mine = drawNo;
+    const fallBack = () => {
+      if (mine !== drawNo) return;
+      drawNo += 1;
+      vectorOffUntil = Date.now() + VECTOR_RETRY_MS;
+      tiles?.remove();
+      drawPictures(kind);
+    };
+    warmTileHost(VECTOR_HOST);
+    try {
+      await loadVectorLib();
+      if (mine !== drawNo) return;
+      const layer = L.maplibreGL({ style: mapStyle(kind === "dark"), attributionControl: { customAttribution: VECTOR_ATTRIB }, fadeDuration: 0 });
+      tiles = layer.addTo(map);
+      const gl = layer.getMaplibreMap();
+      const wait = setTimeout(fallBack, VECTOR_WAIT_MS);
+      gl.on("sourcedata", (e) => {
+        if (e.tile) clearTimeout(wait);
+      });
+      gl.on("remove", () => clearTimeout(wait));
+      // Reported by the wait above when nothing arrives at all; one missing tile is not worth a word.
+      gl.on("error", () => {});
+    } catch {
+      fallBack();
+    }
+  }
+
   function setBasemap(kind) {
     basemap = kind;
+    drawNo += 1;
     if (tiles) {
       tiles.remove();
       tiles = null;
     }
     container.classList.toggle("offgrid", kind === "none");
-    container.classList.toggle("tiles-dark", kind === "dark");
+    container.classList.remove("tiles-dark");
+    container.classList.toggle("land-dark", kind === "dark");
     if (kind === "dark" || kind === "light") {
-      warmTileHost();
-      tiles = L.tileLayer(TILE_URL, {
-        maxZoom: 19,
-        attribution: ATTRIB,
-        // The app itself is no-referrer everywhere. OSM's tile policy requires
-        // a Referer, so tile images alone send the bare origin, nothing more.
-        referrerPolicy: "origin",
-      }).addTo(map);
+      if (canDrawVector() && Date.now() >= vectorOffUntil) drawVector(kind);
+      else drawPictures(kind);
     }
     drawRings();
   }
@@ -136,6 +205,29 @@ export function createMapView(container, { onMarkerTap } = {}) {
     root.append(halo, ava, name);
     return { root, emoji, name };
   }
+
+  // People at one spot stand side by side instead of on top of each other. Only
+  // the drawing shifts; the position stays true, and zooming in lets them part.
+  function spread() {
+    if (typeof map.latLngToLayerPoint !== "function") return;
+    const list = [];
+    for (const m of markers.values()) {
+      const p = map.latLngToLayerPoint(m.to || m.cur);
+      if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) list.push({ m, p });
+    }
+    const groups = [];
+    for (const it of list) {
+      const near = groups.find((g) => Math.hypot(g[0].p.x - it.p.x, g[0].p.y - it.p.y) < SPREAD_NEAR_PX);
+      if (near) near.push(it);
+      else groups.push([it]);
+    }
+    for (const g of groups) {
+      g.forEach(({ m }, i) => {
+        m.parts.root.style.setProperty("--dx", `${(i - (g.length - 1) / 2) * SPREAD_STEP_PX}px`);
+      });
+    }
+  }
+  map.on("zoomend", spread);
 
   function tick(now) {
     let active = false;
@@ -208,7 +300,7 @@ export function createMapView(container, { onMarkerTap } = {}) {
       born = true;
     }
     const { root, emoji, name } = m.parts;
-    emoji.textContent = data.self ? "" : initialOf(data.name) || data.emoji || "";
+    emoji.textContent = data.self ? "" : data.emoji || initialOf(data.name) || "";
     name.textContent = data.caption || data.name || "";
     root.style.setProperty("--m-hue", String(data.hue ?? 0));
     root.classList.toggle("mk-self", !!data.self);
@@ -231,6 +323,7 @@ export function createMapView(container, { onMarkerTap } = {}) {
     if (Number.isFinite(data.ts)) m.lastTs = Math.max(m.lastTs, data.ts);
     m.marker.setZIndexOffset(data.status === "sos" ? 900 : data.self ? 500 : 0);
     moveMarker(m, data.lat, data.lon);
+    spread();
     if (data.self) setRingCenter(data.lat, data.lon);
   }
 
@@ -246,6 +339,7 @@ export function createMapView(container, { onMarkerTap } = {}) {
     if (!m) return;
     m.marker.remove();
     markers.delete(id);
+    spread();
     clearTrail(id);
   }
 
@@ -412,7 +506,7 @@ export function createMapView(container, { onMarkerTap } = {}) {
   // The padding keeps every framed marker out from under the floating
   // controls: the circle switcher on top, the button column on the right,
   // and the sheet with the SOS button at the bottom.
-  function fitAll(positions, { animate = false, maxZoom = STREET_ZOOM } = {}) {
+  function fitAll(positions, { animate = false, maxZoom = STREET_ZOOM, bottom = 300 } = {}) {
     const valid = (positions || []).filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
     if (!valid.length) return;
     const bounds = L.latLngBounds(valid.map((p) => [p.lat, p.lon]));
@@ -420,8 +514,9 @@ export function createMapView(container, { onMarkerTap } = {}) {
       // Keep every badge and its caption clear of the floating controls:
       // the circle pill and banners at the top, the round buttons on the
       // right, and the sheet with the SOS button at the bottom.
-      paddingTopLeft: [56, 150],
-      paddingBottomRight: [100, 300],
+      // The top one also holds a whole pin, which stands above its position.
+      paddingTopLeft: [56, 190],
+      paddingBottomRight: [100, bottom],
       maxZoom,
       animate: animate && !reduced.matches,
     });

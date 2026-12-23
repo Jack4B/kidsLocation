@@ -70,7 +70,7 @@ function isGitignored(relPath) {
 // explicitly below.
 function isServedVendorLeaflet(relPath) {
   return (
-    relPath.startsWith('app/vendor/leaflet/') && !relPath.endsWith('.map')
+    (relPath.startsWith('app/vendor/leaflet/') || relPath.startsWith('app/vendor/maplibre/')) && !relPath.endsWith('.map')
   );
 }
 

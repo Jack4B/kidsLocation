@@ -75,16 +75,18 @@ Orbota ukrywa twój adres IP także przed nią.</p>
 oraz na iOS, jeśli zbudujesz ją ze źródeł. Strona internetowa to tylko strona
 startowa i demo: nie utworzy ani nie otworzy kręgu. Demo działa w całości na
 twoim urządzeniu, na wymyślonych danych, i nie łączy się z siecią, chyba że
-poprosisz o prawdziwą mapę, która pobiera kafelki OpenStreetMap z okolic
-Central Parku. Dane zapisane tu przez starsze wersje aplikacji internetowej
+poprosisz o prawdziwą mapę, która pobiera kafelki OpenFreeMap (albo
+OpenStreetMap, gdy to się nie uda) z okolic Central Parku. Dane zapisane tu przez starsze wersje aplikacji internetowej
 zostają zaszyfrowane w pamięci przeglądarki, dopóki ich nie usuniesz ze
 strony.</p>
 
 <h2>Kafelki mapy</h2>
 <p>Gdy włączona jest mapa ulic, aplikacja pobiera kafelki z
-<code>tile.openstreetmap.org</code>, żeby narysować tło mapy. Takie zapytanie
-pokazuje serwerom kafelków OpenStreetMap twój adres IP i przybliżony obszar,
-który oglądasz, tak jak w każdej aplikacji używającej ich map. Przełącz
+<code>tiles.openfreemap.org</code>, żeby narysować tło mapy. Gdy ten serwer nie
+odpowiada albo telefon nie umie narysować takiej mapy, pobiera zwykłe obrazki z
+<code>tile.openstreetmap.org</code>. Takie zapytanie pokazuje serwerowi mapy
+twój adres IP i przybliżony obszar, który oglądasz, tak jak w każdej aplikacji
+z mapą. Nie zawiera pozycji ani imion nikogo z kręgu. Przełącz
 podkład mapy na Offline w ustawieniach, a aplikacja narysuje mapę lokalnie i
 nie pobierze żadnych kafelków.</p>
 

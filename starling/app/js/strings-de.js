@@ -4,6 +4,7 @@
 // with: node tools/extract-strings.mjs
 // Missing entries fall back to English by design.
 export const de = {
+  "Travel history": "Reiseverlauf",
   "Scan a code": "Code scannen",
   "Scan an invite code": "Einladungscode scannen",
   "Point the camera at the invite code on their screen.": "Richte die Kamera auf den Einladungscode auf dem anderen Bildschirm.",
@@ -421,7 +422,7 @@ export const de = {
   "Stop sharing with helpers": "Teilen mit Helfern beenden",
   "Stopped": "Gestoppt",
   "stops in {left}": "endet in {left}",
-  "Street maps load tiles from OpenStreetMap, which sees your map viewport. Off-grid loads nothing.": "Straßenkarten laden Kacheln von OpenStreetMap, das deinen Kartenausschnitt sieht. Die Grundkarte Ohne Netz lädt nichts.",
+  "Street maps load from OpenFreeMap (or OpenStreetMap when that fails), which sees your map viewport. Off-grid loads nothing.": "Straßenkarten laden Kacheln von OpenFreeMap (OpenStreetMap), das deinen Kartenausschnitt sieht. Die Grundkarte Ohne Netz lädt nichts.",
   "Switch circle": "Kreis wechseln",
   "Switched to {name}.": "Gewechselt zu {name}.",
   "Tap Keep sharing to let shares run while Starling is closed or locked. The lock then waits until the share ends.": "Tipp auf Weiter teilen, damit Freigaben laufen, während Starling geschlossen oder gesperrt ist. Die Sperre wartet dann, bis die Freigabe endet.",
@@ -1027,8 +1028,9 @@ export const de = {
   "Download update": "Update laden",
   "No update info on this server.": "Keine Update-Infos auf diesem Server.",
   "Could not check for updates.": "Update-Prüfung fehlgeschlagen.",
-  "Conversations": "Unterhaltungen",
-  "Everyone": "Alle",
+  "Back to conversations": "Zurück zu den Unterhaltungen",
+  "Whole family": "Ganze Familie",
+  "Just the two of you": "Nur ihr zwei",
   "Private chat, only you two": "Privater Chat, nur ihr zwei",
   "Write privately to {name}": "Privat an {name} schreiben",
   "Private message to {name}": "Private Nachricht an {name}",

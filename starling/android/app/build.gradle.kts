@@ -1,6 +1,8 @@
 plugins {
     // AGP 9 ships built-in Kotlin support; no separate Kotlin plugin wanted.
     id("com.android.application") version "9.3.0"
+    // Compose compiler; its version must match the Kotlin that AGP 9.3 brings (2.2.10).
+    id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
 }
 
 // Family build counter (the CI run number). Every CI build gets a higher
@@ -20,12 +22,26 @@ val relayOrigin: String = (System.getenv("RELAY_URL") ?: "").trim().trimEnd('/')
         "RELAY_URL must be a bare https origin, like https://relay.example.org"
     }
 }
+// Where in-app updates come from (Updater.kt): app-version.json and the APK
+// it names. GitHub Releases of this public repository unless a build sets
+// UPDATE_BASE, for example the family relay's https://<relay>/downloads/.
+val updateBase: String = (System.getenv("UPDATE_BASE") ?: "").trim().ifEmpty {
+    "https://github.com/Jack4B/kidsLocation/releases/latest/download/"
+}.let { if (it.endsWith("/")) it else "$it/" }.also {
+    require(it.startsWith("https://")) { "UPDATE_BASE must be https" }
+}
+
 val relayHost: String =
     if (relayOrigin.isEmpty()) "relay.invalid" else relayOrigin.removePrefix("https://").substringBefore(':')
 
 android {
     namespace = "app.starlingmap"
-    compileSdk = 36
+    // Compose 1.13 needs API 37.1 to compile against; targetSdk stays 36.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         // Own id: the family build installs next to upstream Starling, never over it,
@@ -34,13 +50,15 @@ android {
         minSdk = 28
         targetSdk = 36
         versionCode = 2200 * 10000 + familyBuild
-        versionName = "0.22.0"
+        versionName = "2.0.0"
         manifestPlaceholders["relayHost"] = relayHost
         buildConfigField("String", "RELAY_HOST", "\"$relayHost\"")
+        buildConfigField("String", "UPDATE_BASE", "\"$updateBase\"")
     }
 
     buildFeatures {
         buildConfig = true
+        compose = true
     }
 
     buildTypes {
@@ -106,5 +124,14 @@ dependencies {
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("info.guardianproject.panic:panic:1.0")
+    // Native screens (R2, Compose). Versions resolved once and pinned by gradle.lockfile.
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.11.0")
+    // Glass (blur) effect behind bars, from Maven Central.
+    implementation("dev.chrisbanes.haze:haze:1.7.3")
+    implementation("dev.chrisbanes.haze:haze-materials:1.7.3")
     testImplementation("junit:junit:4.13.2")
 }

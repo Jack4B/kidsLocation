@@ -136,7 +136,9 @@ test("the Android wrapper names no upstream host", () => {
   const files = [
     "android/app/src/main/AndroidManifest.xml",
     ...readdirSync(path.join(ROOT, "android/app/src/main/res/xml")).map((n) => `android/app/src/main/res/xml/${n}`),
-    ...readdirSync(path.join(ROOT, KT)).map((n) => `${KT}/${n}`),
+    ...readdirSync(path.join(ROOT, KT), { recursive: true })
+      .filter((n) => String(n).endsWith(".kt"))
+      .map((n) => `${KT}/${n}`),
   ];
   for (const f of files) {
     for (const line of read(f).split("\n")) if (/starlingmap\.app/.test(line)) hits.push(`${f}: ${line.trim()}`);

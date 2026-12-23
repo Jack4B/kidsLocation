@@ -1,0 +1,225 @@
+// End to end: the page under the native home panel (R2-7). Phone A runs with a
+// stand-in for the Android bridge; phone B is a plain browser sharing its spot.
+// Checks what the panel reads (the snapshot) and what its commands do.
+//   node test/e2e_native_home.mjs [screenshot-dir]
+// Port 8947. Everything started here is stopped before exit.
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PORT = 8947;
+const BASE = `http://127.0.0.1:${PORT}`;
+const SHOTS = path.resolve(process.argv[2] || path.join(ROOT, "test", "screenshots"));
+mkdirSync(SHOTS, { recursive: true });
+
+function loadPlaywright() {
+  const require = createRequire(import.meta.url);
+  for (const where of ["playwright", "/opt/node22/lib/node_modules/playwright", "/usr/lib/node_modules/playwright"]) {
+    try {
+      return require(where);
+    } catch {
+      // try the next place
+    }
+  }
+  throw new Error("playwright not found");
+}
+const { chromium } = loadPlaywright();
+
+const fails = [];
+function check(name, cond, detail = "") {
+  if (cond) console.log(`  ok   ${name}`);
+  else {
+    console.log(`  FAIL ${name} ${detail}`);
+    fails.push(name);
+  }
+}
+
+async function waitFor(fn, desc, { timeout = 30000, nudge } = {}) {
+  const t0 = Date.now();
+  let last;
+  while (Date.now() - t0 < timeout) {
+    last = await fn();
+    if (last) return last;
+    if (nudge) await nudge();
+    await sleep(300);
+  }
+  throw new Error(`timeout waiting for ${desc}; last: ${JSON.stringify(last)}`);
+}
+
+const server = spawn(process.execPath, [path.join(ROOT, "test", "serve_local.mjs"), String(PORT)], {
+  cwd: ROOT,
+  env: { ...process.env, STARLING_TEST: "1", RATE_POST_MIN: "100000", RATE_GET_MIN: "100000" },
+  stdio: "ignore",
+});
+
+let browser;
+let a;
+try {
+  await waitFor(async () => {
+    try {
+      return (await fetch(`${BASE}/api/v2/health`)).ok;
+    } catch {
+      return false;
+    }
+  }, "relay health");
+  console.log(`server up on ${BASE}`);
+
+  browser = await chromium.launch();
+  const phone = async (name, native = false) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: "dark", permissions: ["geolocation"], geolocation: { latitude: 52.0, longitude: 21.0 } });
+    const page = await ctx.newPage();
+    // A wrapped app has no relay of its own: give it one, answered by the local server.
+    await ctx.route("https://relay.example.org/**", async (route) => {
+      const r = await route.fetch({ url: route.request().url().replace("https://relay.example.org", BASE) });
+      await route.fulfill({ response: r, headers: { ...r.headers(), "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
+    });
+    if (native) {
+      await page.addInitScript(() => {
+        globalThis.__home = [];
+        globalThis.__snap = null;
+        globalThis.StarlingNative = {
+          nativeHome: () => true,
+          setHome: (on) => globalThis.__home.push(on),
+          onEngineState: (json) => (globalThis.__snap = JSON.parse(json)),
+        };
+      });
+    }
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    page.on("console", (m) => {
+      if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(`console: ${m.text()}`);
+    });
+    const state = () => page.evaluate(() => window.__starlingState?.() ?? null);
+    const nudge = () => page.evaluate(() => window.dispatchEvent(new Event("online")));
+    const click = (testid) => page.evaluate((id) => document.querySelector(`[data-testid="${id}"]`).click(), testid);
+    return { name, ctx, page, errors, state, nudge, click };
+  };
+
+  a = await phone("A", true);
+  const b = await phone("B");
+  globalThis.phones = [a, b];
+
+  // ---- A creates the circle
+  await a.page.goto(`${BASE}/`);
+  await waitFor(async () => (await a.state())?.screen === "onboarding", "A onboarding");
+  await a.page.fill('[data-testid="start-relay-input"]', "https://relay.example.org");
+  await a.click("start-relay-save");
+  await waitFor(() => a.page.evaluate(() => !document.querySelector(".ov-wrap")), "relay saved");
+  await a.click("onboarding-create");
+  await a.page.fill(`[data-testid="identity-name"]`, "Marta", { timeout: 8000 });
+  await a.click("identity-save");
+  const invite = await waitFor(
+    () => a.page.evaluate(() => {
+      const el = document.querySelector('[data-testid="invite-link"]');
+      return el && el.textContent.includes("#j=") ? el.textContent : null;
+    }),
+    "A invite link",
+  );
+  await a.page.keyboard.press("Escape");
+  await waitFor(() => a.page.evaluate(() => !document.querySelector(".ov-wrap")), "A sheet closed");
+  console.log("A created the circle");
+
+  // ---- B asks to join, A checks the number and accepts
+  await b.page.goto(`${BASE}/${invite.slice(invite.indexOf("#"))}`);
+  await waitFor(() => b.page.evaluate(() => !!document.querySelector('[data-testid="join-sheet"]')), "B join sheet");
+  await b.page.fill('[data-testid="identity-name"]', "Kuba");
+  await b.click("join-confirm");
+  const bSafety = await waitFor(
+    () => b.page.evaluate(() => {
+      const e = document.querySelector('[data-testid="join-waiting-safety"]');
+      return e && /\d{5}/.test(e.textContent) ? e.textContent.trim() : null;
+    }),
+    "B safety number",
+  );
+  await waitFor(async () => ((await a.state())?.joinRequests || 0) > 0, "A sees the request", { timeout: 60000, nudge: a.nudge });
+  await a.click("alert-review");
+  await waitFor(() => a.page.evaluate(() => !!document.querySelector('[data-testid="join-review"]')), "A review");
+  const aSafety = await a.page.evaluate(() => document.querySelector('[data-testid="join-safety"]').textContent.trim());
+  check("safety numbers match", aSafety === bSafety, `${aSafety} vs ${bSafety}`);
+  await a.click("join-accept");
+  await waitFor(async () => (await a.state())?.pinned === 1, "A pinned B", { timeout: 40000 });
+  await waitFor(async () => (await b.state())?.pinned === 1, "B admitted", { timeout: 60000, nudge: b.nudge });
+  await waitFor(async () => (await a.state())?.channel === (await b.state())?.channel, "same channel", { timeout: 30000, nudge: a.nudge });
+  for (const p of [a, b]) {
+    await p.page.keyboard.press("Escape").catch(() => {});
+    await waitFor(() => p.page.evaluate(() => !document.querySelector(".ov-wrap")), `${p.name} no sheet`);
+  }
+  console.log("B joined; both on one channel");
+
+
+  const home = () => a.page.evaluate(() => globalThis.__home.at(-1) === true && document.body.classList.contains("native-home"));
+  const snap = () => a.page.evaluate(() => globalThis.__snap);
+  const command = (name, args = {}) => a.page.evaluate(([n, x]) => globalThis.__bliskoEngine.command(n, JSON.stringify(x)), [name, args]);
+  const shown = (sel) => a.page.evaluate((q) => getComputedStyle(document.querySelector(q)).display !== "none", sel);
+
+  await waitFor(home, "the native panel is on");
+  check("the web sheet and tab bar are gone", !(await shown("#sheet")) && !(await shown("#tabbar")));
+
+  // A tap during the last step of joining is ignored by design, so wait for it to settle.
+  await sleep(2500);
+  await b.click("share-toggle");
+  await waitFor(async () => (await b.state())?.sharing === true, "B shares").catch(async (e) => {
+    await b.page.screenshot({ path: path.join(SHOTS, "native-b.png") });
+    throw e;
+  });
+  const kuba = await waitFor(async () => (await snap())?.members?.find((m) => m.name === "Kuba" && m.status === "live"), "A sees Kuba", { timeout: 40000, nudge: a.nudge });
+  check("the snapshot says the number was checked or not", typeof kuba.verified === "boolean");
+
+  await command("member.focus", { id: kuba.id });
+  await waitFor(async () => (await snap()).focus === kuba.id, "the person is open");
+  check("the panel stays, the web card does not show", (await home()) && !(await shown("#focus-card")));
+  check("the person can be asked", (await snap()).ask === "ready", String((await snap()).ask));
+  await a.page.screenshot({ path: path.join(SHOTS, "native-map.png") });
+  await command("home.more");
+  await waitFor(async () => !(await home()) && (await shown("#focus-card")), "the full web card");
+  await command("member.unfocus");
+  await waitFor(async () => (await home()) && (await snap()).focus === null, "back to the list");
+
+  await command("member.ask", { id: kuba.id });
+  await sleep(1500);
+  await command("member.focus", { id: kuba.id });
+  await waitFor(async () => (await snap()).ask !== "ready" && (await snap()).ask !== null, "asked");
+  await command("member.unfocus");
+
+  await command("map.style");
+  await waitFor(() => a.page.evaluate(() => !!document.querySelector(".ov-wrap")), "the map style sheet");
+  check("a dialog takes the screen from the panel", !(await home()));
+  await a.page.keyboard.press("Escape");
+  await waitFor(home, "the panel after the dialog");
+
+  await command("home.more");
+  await waitFor(async () => !(await home()) && (await shown("#sheet")), "the web sheet");
+  await a.page.screenshot({ path: path.join(SHOTS, "native-more.png") });
+  await command("tab.open", { tab: "chat" });
+  await waitFor(async () => (await a.state()) && !(await a.page.evaluate(() => document.querySelector('[data-testid="chat-screen"]').hidden)), "chat");
+  await a.page.evaluate(() => globalThis.__starlingBack());
+  await command("tab.open", { tab: "places" });
+  await sleep(500);
+  check("the web bar has Settings, not Circle", (await shown('[data-testid="tab-settings"]')) && !(await shown('[data-testid="tab-circle"]')));
+  await a.page.screenshot({ path: path.join(SHOTS, "native-places.png") });
+  await a.click("tab-map");
+  await waitFor(home, "Map brings the panel back");
+  await command("tab.open", { tab: "circle" });
+  await waitFor(async () => !(await home()), "the circle page");
+  await sleep(500);
+  await a.page.screenshot({ path: path.join(SHOTS, "native-circle.png") });
+  await a.click("tab-map");
+  await waitFor(home, "Map again");
+
+  for (const p of [a, b]) check(`${p.name}: no page errors`, p.errors.length === 0, p.errors.join(" | "));
+} catch (e) {
+  console.log(`  FAIL ${e.message}`);
+  await a?.page.screenshot({ path: path.join(SHOTS, "native-fail.png") });
+  // what the page itself complained about
+  for (const p of globalThis.phones || []) console.log(p.errors.join("\n"));
+  fails.push(e.message);
+} finally {
+  await browser?.close();
+  server.kill();
+}
+console.log(fails.length ? `${fails.length} failed` : "all passed");
+process.exit(fails.length ? 1 : 0);

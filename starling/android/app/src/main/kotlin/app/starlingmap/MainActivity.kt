@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.view.WindowManager
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import android.webkit.WebView
@@ -19,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
+import app.starlingmap.ui.HomeDock
 
 // One screen: the bundled web app in a WebView on the fixed asset origin.
 // Everything the page cannot do itself (foreground location, Keystore
@@ -60,8 +60,8 @@ class MainActivity : FragmentActivity() {
         const val PREF_SHARE_CLOCK = "share_clock"
         const val PREF_SHARE_CHECKIN = "share_checkin"
         // --bg of each theme in css/tokens.css.
-        private const val BAR_LIGHT = 0xFFF1F4F2.toInt()
-        private const val BAR_DARK = 0xFF12141C.toInt()
+        private const val BAR_LIGHT = 0xFFEEF3F1.toInt()
+        private const val BAR_DARK = 0xFF0F131D.toInt()
     }
 
     private lateinit var webView: WebView
@@ -149,12 +149,10 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // The screen holds a live map of the circle and, in the app switcher,
-        // the OS otherwise thumbnails whatever was on screen. Not a setting:
-        // someone at risk who needs this app is exactly the person who cannot
-        // afford a shoulder-surfed or screen-recorded location, so it is on
-        // for everybody, unconditionally.
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        // The screen holds a live map of the circle, and the app switcher
+        // thumbnails whatever was on screen. Blocked unless the person allows
+        // screenshots in Settings (owner's decision, 2026-12-23).
+        Screens.apply(this)
         if (!PageHost.alive && SystemCheck.blockIfWebViewTooOld(this)) return
 
         applyTorPref()
@@ -168,7 +166,11 @@ class MainActivity : FragmentActivity() {
         val booted = PageHost.alive
         webView = PageHost.attach(this)
         ShareResume.windowOpened()
-        setContentView(webView)
+        // R2-5b: the native dock sits over the map; it shows only when the page hands it the screen.
+        val root = android.widget.FrameLayout(this)
+        root.addView(webView, android.widget.FrameLayout.LayoutParams(-1, -1))
+        root.addView(HomeDock.view(this), android.widget.FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
         PageHost.barsLight?.let { setBarsLight(it) }
 
         val fragment = intent?.takeIf { it.data?.host == APP_HOST }?.data?.fragment
@@ -183,6 +185,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Screens.apply(this)
         PageHost.setShown(this, true)
         // The phone may have switched dark mode while this window was gone.
         PageHost.schemeChanged()

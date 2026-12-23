@@ -112,3 +112,12 @@ Status: **zamknięta (F5-23)**. Zgłoszone przez właściciela 2026-10-25.
 
 Rozwiązanie: mnożnik rozszerzony z `1000` na `10000` (`versionCode = 2100 * 10000 + FAMILY_BUILD` w `starling/android/app/build.gradle.kts`). Numer jest ściśle większy od poprzednich (`21000xxx` -> `210000xx`), więc aktualizacja nadpisuje istniejące instalacje bez utraty danych, a każda wersja upstreamu ma zapas 10 000 buildów CI (daleko poniżej limitu Androida 2 100 000 000).
 
+## D9. Skąd mapa ulic
+
+Status: **zamknięta**. Właściciel 2026-12-23: „Nowa, czysta mapa”.
+
+Tło mapy rysuje telefon z danych OpenFreeMap (`tiles.openfreemap.org`, dane OpenStreetMap),
+we własnych kolorach aplikacji (`starling/app/js/mapstyle.js`, MapLibre GL). Gdy serwer nie
+odpowiada albo WebView nie ma WebGL2, wracają obrazki z `tile.openstreetmap.org`. OpenFreeMap
+widzi to samo co wcześniej OpenStreetMap: adres IP i przybliżony obszar mapy. Bez klucza i konta.
+Koszt: biblioteka około 1 MB w APK.

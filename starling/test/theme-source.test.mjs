@@ -46,6 +46,6 @@ test("the bar icons follow the page's theme, on a window opened later too", () =
   const activity = kt("MainActivity.kt");
   assert.match(activity, /isAppearanceLightStatusBars = light/);
   assert.match(activity, /isAppearanceLightNavigationBars = light/);
-  assert.match(activity, /setContentView\(webView\)\s*PageHost\.barsLight\?\.let \{ setBarsLight\(it\) \}/);
+  assert.match(activity, /setContentView\((webView|root)\)\s*PageHost\.barsLight\?\.let \{ setBarsLight\(it\) \}/);
   assert.match(kt("StarlingBridge.kt"), /fun setBarsLight\(light: Boolean\) \{\s*barsLight = light\s*ui \{ it\.setBarsLight\(light\) \}/);
 });

@@ -143,6 +143,8 @@ import * as ui from "./ui.js";
 import { createMapView } from "./map.js";
 import { buildTimeline, peakKmh } from "./timeline.js";
 import { createPoller, createRoster, createSender, statusOf, displayStatus, sortMembers, staleAfter, SILENT_MS } from "./net.js";
+import { buildSnapshot, runCommand } from "./engine.js";
+import { addPoint, pointsOf, dayKey, dayStart, isDayKey, expiredDays, daySummary, mergeBuckets, HISTORY_DEFAULT_DAYS } from "./history.js";
 import { createOutbox } from "./outbox.js";
 import { createChatController, chatNotice } from "./chat.js";
 import { sealDm, openDm } from "./dm.js";
@@ -239,6 +241,7 @@ const state = {
     chatOnLock: true, // Android: name the sender in a notification, which a locked screen shows too
     shareReminder: 0, // ms after a stop you chose before the phone says sharing is off; 0 is never
     units: "auto", // "metric", "imperial", or the region in the phone's language
+    historyDays: HISTORY_DEFAULT_DAYS, // days of travel history kept on this phone: 1, 7 or 30
   },
   // Named spots that live only on this device; never sent anywhere. Loaded by
   // loadPlaces() under the same at-rest rule as the chain key.
@@ -603,7 +606,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = t;
   // Match the browser chrome (status bar, address bar) to the active theme.
   const bar = document.querySelector('meta[name="theme-color"]');
-  if (bar) bar.setAttribute("content", t === "light" ? "#f1f4f2" : "#12141c");
+  if (bar) bar.setAttribute("content", t === "light" ? "#eef3f1" : "#0f131d");
   // The wrapper has no theme-color; its bar icons have to be told.
   try {
     native()?.setBarsLight?.(t === "light");
@@ -692,6 +695,13 @@ if (debugHooks()) window.__starlingState = () => {
   };
 };
 
+// The room the native panel takes at the bottom, or the web sheet's own.
+function dockRoom() {
+  if (!document.body.classList?.contains?.("native-home")) return 300;
+  const dock = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--native-dock"), 10);
+  return Number.isFinite(dock) ? dock + 60 : 300;
+}
+
 // Frames everyone with a position, you included: the same set renderMarkers draws.
 function fitEveryone({ animate = true } = {}) {
   if (!mapView) return false;
@@ -699,7 +709,7 @@ function fitEveryone({ animate = true } = {}) {
   const pts = members().filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lon));
   if (state.me && Number.isFinite(state.me.lat) && Number.isFinite(state.me.lon)) pts.push({ lat: state.me.lat, lon: state.me.lon });
   if (!pts.length) return false;
-  mapView.fitAll(pts, { animate });
+  mapView.fitAll(pts, { animate, bottom: dockRoom() });
   return true;
 }
 
@@ -796,7 +806,12 @@ function ensureMapUI() {
   // loadPlaces first); the freshly built map has to catch up on them.
   mapView.setPlaces(state.places);
   openingView();
-  sheet = ui.createSheet($("#sheet"), $("#sheet-drag"), $("#sheet-body"));
+  sheet = ui.createSheet($("#sheet"), $("#sheet-drag"), $("#sheet-body"), {
+    onSnap: (name) => {
+      if (name === "min" || name === "peek") homeMoreDone();
+    },
+  });
+  ui.onOverlayChange(() => applyNativeHome());
 
   byTestid("share-toggle").addEventListener("click", onShareToggle);
   const winBtns = [...document.querySelectorAll(".share-window-btn")];
@@ -823,6 +838,7 @@ function ensureMapUI() {
   byTestid("circle-open").addEventListener("click", openCircles);
   $("#fab-locate").addEventListener("click", locateMe);
   $("#fab-fit").addEventListener("click", () => fitEveryone());
+  byTestid("tab-settings").addEventListener("click", () => openSettings());
   $("#fab-style").addEventListener("click", openMapStyle);
   $("#sos-cancel").addEventListener("click", () => doCheckin());
   for (const tab of ["map", "chat", "places", "circle"]) {
@@ -858,6 +874,9 @@ function ensureMapUI() {
 // ------------------------------------------------------------- rendering
 
 function render() {
+  scheduleEngineState();
+  applyNativeHome();
+  historyTick();
   renderOnboarding();
   for (const s of liveSheets) {
     try {
@@ -898,12 +917,32 @@ function quietMembers(list) {
     .map(([id, r]) => ({ id, name: r.nick || r.name || "", hue: hueFromMemberId(id) }));
 }
 
+// Up to three people as overlapping discs in front of the circle's name.
+let facesSig = "";
+function paintFaces(host) {
+  if (!host) return;
+  const list = members().slice(0, 3);
+  const sig = JSON.stringify(list.map((r) => [r.id, r.emoji, r.name, r.hue]));
+  if (sig === facesSig) return;
+  facesSig = sig;
+  host.replaceChildren(
+    ...list.map((r) => {
+      const n = document.createElement("span");
+      n.className = "face";
+      n.style.setProperty("--m-hue", String(r.hue ?? hueFromMemberId(r.id)));
+      n.textContent = r.emoji || (Array.from(String(r.name || "").trim())[0] || "").toUpperCase();
+      return n;
+    }),
+  );
+}
+
 function renderChrome() {
   const circleName = state.demo ? t("Demo circle") : ui.circleLabel(state.circleName);
   $("#pill-name").textContent = circleName;
   $("#sheet-title").textContent = circleName;
   // You plus everyone this phone knows of, live or quiet.
   const people = 1 + (state.demo ? demoMembers.length : new Set([...members().map((r) => r.id), ...quietMembers(members()).map((r) => r.id)]).size);
+  paintFaces($("#pill-faces"));
   $("#pill-count").textContent = t(people === 1 ? "{n} person" : "{n} people", { n: people });
   byTestid("circle-open")?.setAttribute?.("aria-label", t("Switch circle: {name}, {n} people", { name: circleName, n: people }));
   const dotState = state.demo ? "ok" : state.netStatus;
@@ -987,6 +1026,9 @@ function renderYou() {
   else if (owed.includes("checkin")) sub = t("Check-in queued. Starling keeps trying...");
   else if (owed.includes("bye")) sub = `${t("Not sharing")} · ${t("telling your circle...")}`;
   $("#you-sub").textContent = sub;
+  // The native panel says "the family sees you" only when nothing here disagrees.
+  const unsure = state.sharing && (locationPaused || !hasFix || sent?.stale || state.clockError || state.foreground);
+  state.shareNote = unsure || owed.length ? sub : "";
   const toggle = byTestid("share-toggle");
   toggle.classList.toggle("on", state.sharing);
   toggle.setAttribute("aria-pressed", String(state.sharing));
@@ -1073,9 +1115,10 @@ function alertItems() {
       kind: "sos",
       title: t("SOS from {who}", { who }),
       text:
-        statusOf(rec, now) === "stale"
+        (dangerOf(rec) ? `${dangerOf(rec)}. ` : "") +
+        (statusOf(rec, now) === "stale"
           ? t("{who}'s phone stopped sending {ago} ago. The last position it sent is on the map.", { who, ago: fmtRelTime(now - rec.ts) })
-          : t("Their live position is on the map. It stays here until they check in."),
+          : t("Their live position is on the map. It stays here until they check in.")),
       toasted: true,
       actions: [
         { label: "Show on map", variant: "btn-primary", testid: "alert-sos-show", onClick: () => focusMember(rec.id) },
@@ -1585,11 +1628,14 @@ function alertItems() {
 }
 
 let announcedAlerts = new Set();
+let alertCount = 0;
 
 function renderAlerts() {
   // A card built while nobody looks would never be heard, so it waits for the first look.
   if (basemapHeld()) return;
   const items = alertItems();
+  alertCount = items.length;
+  applyNativeHome();
   ui.updateAlerts($("#alerts"), items);
   // The alert cards live in the sheet body, which is aria-hidden and inert
   // while the sheet sits at peek, so their role=alert never reaches a screen
@@ -1744,7 +1790,7 @@ function renderMarkers(list, now) {
       lat: rec.lat,
       lon: rec.lon,
       name: rec.name || t("Member"),
-      caption: ui.markerCaption(rec, now, displayStatus(rec, now), placeTracker.placeFor(rec.id)?.name || null),
+      caption: memberCaption(rec, now),
       emoji: rec.emoji || "",
       hue: rec.hue ?? hueFromMemberId(rec.id),
       // map.js draws sos, live and stale; a missed check-in keeps its wire look there.
@@ -1797,6 +1843,15 @@ function renderMarkers(list, now) {
   }
 }
 
+// Beside the native panel, which says where everyone is, a live person inside a
+// place needs only their name on the map: "Ola, Dom" read like two names.
+function memberCaption(rec, now) {
+  const status = displayStatus(rec, now);
+  const place = placeTracker.placeFor(rec.id)?.name || null;
+  if (homeWanted && place && rec.name && (status === "live" || status === "checkin")) return rec.name;
+  return ui.markerCaption(rec, now, status, place);
+}
+
 function renderFocus(list, now) {
   const card = $("#focus-card");
   $("#screen-map").classList?.toggle?.("focusing", !!focusedId);
@@ -1847,6 +1902,8 @@ function renderFocus(list, now) {
     }),
     // Napisz opens a private 1-on-1 chat with this member (or the circle chat in demo).
     onWrite: () => openChatWith(state.demo ? null : rec.id),
+    // Android 2.0: the 30-day history is a native screen.
+    onHistory: !state.demo && typeof native()?.openHistory === "function" ? () => native().openHistory(rec.id) : null,
     isAndroid: isWrapped() && !isIOSWrapped(),
     verified: state.demo ? true : !!state.pinned.get(rec.id)?.verified,
     keysChanged: state.keyChanges.has(rec.id),
@@ -1881,7 +1938,11 @@ function openTab(name) {
     unfocus();
     return;
   }
-  if (name === activeTab && tabPage) return;
+  if (name === "map") homeMoreDone();
+  if (name === activeTab && tabPage) {
+    if (name === "chat") chatView?.showList();
+    return;
+  }
   if (name !== "map" && focusedId) unfocus();
   closeTabPage();
   ui.closeAllOverlays();
@@ -1931,6 +1992,7 @@ function renderTabs() {
   const changed = state.demo ? 0 : state.keyChanges.size;
   badge.hidden = !changed;
   badge.textContent = changed ? "!" : "";
+  applyNativeHome();
   byTestid("tab-circle")?.setAttribute?.("aria-label", changed ? t("Circle, keys changed") : t("Circle"));
 }
 
@@ -2040,6 +2102,8 @@ function focusMember(id, { keyboard = false } = {}) {
 // Moving or tapping the map folds what covers it: a person's card to its first
 // row, the circle sheet to its peek.
 function makeRoomForMap() {
+  // The native panel has its own way back; there is no web card to fold.
+  if (homeOn) return;
   const card = $("#focus-card");
   if (focusedId && !card.hidden) ui.setFocusCardMin(card, true);
   else if (sheet && sheet.getSnap() !== "min") sheet.snapTo("min");
@@ -2074,6 +2138,7 @@ function unfocus() {
   if (focusedId) mapView.clearTrail(focusedId);
   mapView?.clearAccuracyRing?.();
   focusedId = null;
+  homeMore = false;
   card.hidden = true;
   card.dataset.member = "";
   render();
@@ -2130,6 +2195,8 @@ async function enterCircle() {
   if (!state.gen) return;
   await loadPlaces();
   await loadChat().catch((e) => window.__starlingErrors.push(`chat: ${String(e)}`));
+  await loadHistory().catch((e) => window.__starlingErrors.push(`history: ${String(e)}`));
+  takeDanger();
   // A watch-only member is exactly who an SOS notification exists for, and
   // they may never touch the share toggle that used to be the only thing
   // that asked. Ask when a circle becomes real instead. Android silently
@@ -3524,7 +3591,8 @@ async function forgetChat(memberId) {
   }
 }
 
-const chatVisible = () => !!chatLayer && !chatLayer.hidden && pageShown();
+// Only an open conversation counts: on the list nothing is read yet.
+const chatVisible = () => !!chatLayer && !chatLayer.hidden && !!chatView && !chatView.listing() && pageShown();
 
 // A message from someone else just landed. On screen in the chat it is
 // simply read; elsewhere in the app a toast names who wrote; with the app in
@@ -3586,7 +3654,8 @@ function chatDeps() {
     people: () =>
       [...state.pinned.keys()]
         .filter((id) => id !== state.identity?.memberId)
-        .map((id) => ({ id, name: displayName(id, ""), hue: hueFromMemberId(id) })),
+        .map((id) => ({ id, name: displayName(id, ""), hue: hueFromMemberId(id), emoji: members().find((r) => r.id === id)?.emoji || "" })),
+    onView: (view) => document.body.classList.toggle("chat-talk", view === "talk" && !!chatLayer && !chatLayer.hidden),
     circleName: () => ui.circleLabel(state.circleName),
     post: (text, peer = null) => chat.post(text, peer),
     retry: (id) => chat.retry(id),
@@ -3615,8 +3684,8 @@ function openChat() {
 }
 
 function openChatWith(peerId) {
-  activeChatPeer = peerId && state.pinned.has(peerId) ? peerId : null;
   openTab("chat");
+  if (chatView && chatLayer && !chatLayer.hidden) chatView.openTalk(peerId && state.pinned.has(peerId) ? peerId : null);
 }
 
 function showChatLayer() {
@@ -3633,9 +3702,7 @@ function showChatLayer() {
   ui.closeAllOverlays();
   if (activeChatPeer && !state.pinned.has(activeChatPeer)) activeChatPeer = null;
   chatLayer.hidden = false;
-  chatView.scrollToEnd();
-  chatView.update();
-  chat.markRead(activeChatPeer);
+  if (!chatView.showList()) chatView.update();
   renderChatBadge();
   return { close: closeChat };
 }
@@ -3643,6 +3710,7 @@ function showChatLayer() {
 function closeChat() {
   if (!chatLayer || chatLayer.hidden) return;
   chatLayer.hidden = true;
+  document.body.classList.remove("chat-talk");
   renderChatBadge();
   if (activeTab === "chat") {
     tabPage = null;
@@ -4224,6 +4292,7 @@ function lockNow() {
   closeChat();
   activeChatPeer = null;
   chat.reset();
+  resetHistory();
   // Before the pollers, for the same reason the vault key goes: a generation
   // being held open for a re-key race is chain keys, and a locked device holds
   // none.
@@ -5915,11 +5984,19 @@ async function openInvite() {
 // -------------------------------------------------------------- settings
 
 // `focus` opens Settings at one group: "lock", "keys", "rekey", "advanced" or "panic".
-async function openSettings(focus = null) {
+async function openSettings(focus = null, { web = false } = {}) {
   if (typeof focus !== "string") focus = null;
   // Child mode keeps the keys, the relay, the wipe and the circle itself out
   // of a child's reach: every one of them can drop the phone out of the circle.
   if (shareGuard && !(await askGuardPin(t("Settings")))) return;
+  // Android 2.0: the plain settings are a native screen (SettingsActivity),
+  // opened only past the same PIN. Its rows for keys, lock and advanced come
+  // back here with web set, to the sheet below.
+  if (!web && !focus && !state.demo && typeof native()?.openNativeSettings === "function") {
+    scheduleEngineState();
+    native().openNativeSettings();
+    return;
+  }
   const bioOk = await bioAvailable();
   const n = native();
   let tor = null;
@@ -7198,8 +7275,13 @@ function onShareSignal(sig) {
   } else if (sig.checkin) {
     checkInFromNotification();
   } else if ("paused" in sig) {
+    const wasOff = locationPaused === "location-off";
     locationPaused = sig.paused || null;
     healthAt = 0;
+    // Tell the circle once, without a position, so the dot does not look live (R2-6).
+    if (!wasOff && locationPaused === "location-off" && state.sharing && !state.demo) {
+      sendMsg("loc", { share: false }).catch(() => {});
+    }
   } else if ("still" in sig && state.sharing && phoneStill !== sig.still) {
     const before = cadenceS();
     phoneStill = sig.still;
@@ -7605,6 +7687,11 @@ async function sendMsg(type, { share = true } = {}) {
     // plaintext as everything else; empty string means no caption.
     st: cleanText(state.profile?.st, 24),
   };
+  // A possible crash or fall rides on the caption of the SOS (R2-6), and so
+  // does a location switch turned off: the one post that says so has no position.
+  if (state.sosActive && state.dangerNote) fields.st = cleanText(state.dangerNote, 24);
+  else if (!share && type === "loc" && locationPaused === "location-off") fields.st = locationOffNote();
+
   const due = timerDue();
   if (due) fields.due = due;
   const ask = liveAsk();
@@ -7767,7 +7854,40 @@ async function checkInFromNotification() {
   report(await doCheckin({ share: true }));
 }
 
-async function fireSos() {
+// R2-6: the phone asked "Czy wszystko w porządku?" after a possible crash or
+// fall and nobody answered. An ordinary SOS whose caption says why: no new
+// field on the wire, every phone in the circle already shows it.
+// The caption a phone sends once when its location switch goes off (R2-6).
+function locationOffNote() {
+  return "Lokalizacja wyłączona";
+}
+
+// A function, not a const: alerts can render before this line of the module runs.
+function dangerNotes() {
+  return { crash: "Możliwy wypadek", fall: "Możliwy upadek" };
+}
+
+function takeDanger() {
+  if (state.demo || !state.gen) return;
+  let kind = "";
+  try {
+    kind = String(native()?.takeDanger?.() ?? "");
+  } catch {
+    return;
+  }
+  const note = Object.hasOwn(dangerNotes(), kind) ? dangerNotes()[kind] : "";
+  if (!note) return;
+  fireSos({ note }).catch((e) => window.__starlingErrors.push(`danger: ${String(e)}`));
+}
+globalThis.__bliskoDanger = takeDanger;
+
+// Only the two fixed notes, never a free caption, go into an SOS notification.
+function dangerOf(rec) {
+  return Object.values(dangerNotes()).includes(rec?.st) ? rec.st : "";
+}
+
+async function fireSos({ note = "" } = {}) {
+  state.dangerNote = note;
   navigator.vibrate?.([120, 60, 120]);
   if (!state.sosActive) sosSince = Date.now();
   state.sosActive = true;
@@ -8225,6 +8345,8 @@ let placeSeq = 0;
 // Members heard within SILENT_MS by this page, and those already announced as silent.
 const heardLive = new Set();
 const silentTold = new Set();
+// R2-6: last caption seen per member, to tell when their location switch went off.
+const locOffSeen = new Map();
 
 function checkAlerts() {
   const now = Date.now();
@@ -8246,7 +8368,13 @@ function checkAlerts() {
       sosCardHidden.delete(rec.id);
       ui.toast(t("SOS from {who}", { who: rec.name || t("a member") }), "sos");
       navigator.vibrate?.([160, 80, 160, 80, 240]);
-      notifyEvent(t("SOS from {who}", { who }), t("Open Starling to see their live position."), `sos-${rec.id}`, "sos");
+      const danger = dangerOf(rec);
+      notifyEvent(
+        t("SOS from {who}", { who }),
+        danger ? `${danger}. ${t("Open Starling to see their live position.")}` : t("Open Starling to see their live position."),
+        `sos-${rec.id}`,
+        "sos",
+      );
     } else if (st === "checkin" && prev === "sos") {
       ui.toast(t("{who} checked in", { who }));
       cancelEventNotification(`sos-${rec.id}`);
@@ -8319,6 +8447,20 @@ function checkAlerts() {
           ui.toast(msg, "warn");
           notifyEvent(msg, t("Their phone may have closed Blisko. The last position is on the map."), `silent-${rec.id}`, "other");
         }
+      }
+    }
+
+    // The child turned the location switch off: their phone says so once (R2-6).
+    if (rec.id !== state.identity?.memberId) {
+      const off = rec.st === locationOffNote();
+      const before = locOffSeen.get(rec.id);
+      locOffSeen.set(rec.id, off);
+      if (off && before === false && !muted && st !== "sos") {
+        const msg = `${who}: ${locationOffNote().toLowerCase()}`;
+        ui.toast(msg, "warn");
+        notifyEvent(msg, t("Their last position is on the map."), `locoff-${rec.id}`, "other");
+      } else if (!off && before === true) {
+        cancelEventNotification(`locoff-${rec.id}`);
       }
     }
 
@@ -8589,6 +8731,312 @@ const api = {
   addBeaconViewer,
   revokeBeaconViewer,
 };
+// ------------------------------------------------------------ travel history (R2-3)
+
+// Up to 30 days of what this phone saw, one stored blob per circle and day,
+// under the same at-rest rule as the chat archive: sealed under the vault key
+// while app lock is on, plain in the app's own storage otherwise. Never sent.
+const HIST_SAVE_MS = 60 * 1000;
+const histAdded = new Map(); // day -> bucket of points not yet written
+const histSeen = new Map(); // memberId -> newest ts recorded this session
+let histCircle = null;
+let histTimer = null;
+const histKey = (circle, day) => `hist:${circle}:${day}`;
+const histIndexKey = (circle) => `histIndex:${circle}`;
+const historyKeep = () => ([1, 7, 30].includes(state.settings.historyDays) ? state.settings.historyDays : HISTORY_DEFAULT_DAYS);
+
+async function histRead(key, form) {
+  const blob = await dbGet(key);
+  if (!blob || typeof blob !== "object") return { value: null, plain: false };
+  if (blob.s === 1) {
+    if (!form.sealed) return { value: null, plain: false };
+    const bytes = await openUnderVault(form.vaultKey, blob.b);
+    if (!bytes) return { value: null, plain: false };
+    try {
+      return { value: JSON.parse(new TextDecoder().decode(bytes)), plain: false };
+    } catch {
+      return { value: null, plain: false };
+    }
+  }
+  return { value: blob.d ?? null, plain: true };
+}
+
+async function histWrite(key, value, form) {
+  if (form.sealed) await dbSet(key, { s: 1, b: await sealUnderVault(form.vaultKey, te.encode(JSON.stringify(value))) });
+  else await dbSet(key, { s: 0, d: JSON.parse(JSON.stringify(value)) });
+}
+
+async function histDropCircle(circle, form) {
+  const { value: days } = await histRead(histIndexKey(circle), form);
+  for (const d of Array.isArray(days) ? days : []) if (isDayKey(d)) await dbDel(histKey(circle, d));
+  await dbDel(histIndexKey(circle));
+}
+
+// Once per unlock: sweep circles that are gone and days past the limit, and
+// seal plain days if app lock came on since they were written.
+async function loadHistory() {
+  if (!state.identity || state.demo) return;
+  const form = atRestForm(lockCtx());
+  if (!form.ok) return;
+  const circle = state.identity.memberId;
+  const live = chatCircleIds();
+  const known = (await dbGet("histCircles")) || [];
+  for (const c of Array.isArray(known) ? known : []) if (!live.has(c)) await histDropCircle(c, form);
+  await dbSet("histCircles", [...live]);
+  const { value: days, plain } = await histRead(histIndexKey(circle), form);
+  let list = Array.isArray(days) ? days.filter(isDayKey) : [];
+  const gone = expiredDays(list, Date.now(), historyKeep());
+  for (const d of gone) await dbDel(histKey(circle, d));
+  list = list.filter((d) => !gone.includes(d));
+  if (form.sealed) {
+    for (const d of list) {
+      const r = await histRead(histKey(circle, d), form);
+      if (r.plain && r.value) await histWrite(histKey(circle, d), r.value, form);
+    }
+  }
+  if (plain || gone.length || form.sealed) await histWrite(histIndexKey(circle), list, form);
+  histCircle = circle;
+}
+
+function resetHistory() {
+  histAdded.clear();
+  histSeen.clear();
+  histCircle = null;
+  clearTimeout(histTimer);
+  histTimer = null;
+}
+
+function histAdd(id, p) {
+  const day = dayKey(p.ts);
+  if (!histAdded.has(day)) histAdded.set(day, {});
+  if (addPoint(histAdded.get(day), id, p)) histSeen.set(id, p.ts);
+}
+
+// Called on every render: copies points this phone has not recorded yet.
+function historyTick() {
+  if (!histCircle || state.locked || state.demo || histCircle !== state.identity?.memberId) return;
+  const horizon = Date.now() - historyKeep() * 24 * 60 * 60 * 1000;
+  for (const rec of members()) {
+    const seen = Math.max(histSeen.get(rec.id) || 0, horizon);
+    for (const p of rec.trail || []) if (p.ts > seen) histAdd(rec.id, p);
+  }
+  const me = state.me;
+  if (me && Number.isFinite(me.ts) && me.ts > (histSeen.get(histCircle) || 0)) histAdd(histCircle, me);
+  if (histAdded.size && !histTimer) histTimer = setTimeout(() => saveHistory().catch((e) => window.__starlingErrors.push(`history save: ${String(e)}`)), HIST_SAVE_MS);
+}
+
+async function saveHistory() {
+  histTimer = null;
+  const circle = histCircle;
+  if (!circle || !histAdded.size) return;
+  const form = atRestForm(lockCtx());
+  if (!form.ok) return;
+  const { value: days } = await histRead(histIndexKey(circle), form);
+  const list = new Set(Array.isArray(days) ? days.filter(isDayKey) : []);
+  for (const [day, added] of [...histAdded]) {
+    histAdded.delete(day);
+    const { value } = await histRead(histKey(circle, day), form);
+    await histWrite(histKey(circle, day), mergeBuckets(value, added), form);
+    list.add(day);
+  }
+  await histWrite(histIndexKey(circle), [...list].sort(), form);
+}
+
+async function clearHistory() {
+  const form = atRestForm(lockCtx());
+  if (!form.ok || !state.identity) return;
+  histAdded.clear();
+  await histDropCircle(state.identity.memberId, form);
+}
+
+// Read side for native screens: the list of days, and one day in full.
+async function historyQuery(name, args) {
+  const circle = histCircle;
+  const form = atRestForm(lockCtx());
+  if (!circle || !form.ok || state.locked) return { ok: false, error: "locked" };
+  await saveHistory();
+  if (name === "history.days") {
+    const { value: days } = await histRead(histIndexKey(circle), form);
+    return { ok: true, days: (Array.isArray(days) ? days.filter(isDayKey) : []).sort().reverse(), keep: historyKeep() };
+  }
+  if (name === "history.day" && isDayKey(args?.day)) {
+    const { value } = await histRead(histKey(circle, args.day), form);
+    const bucket = value || {};
+    const start = dayStart(args.day);
+    const out = {};
+    for (const id of Object.keys(bucket)) {
+      const pts = pointsOf(bucket, id);
+      out[id] = {
+        name: id === circle ? state.profile?.name || "" : displayName(id, ""),
+        points: pts,
+        timeline: buildTimeline(pts, { now: start + 24 * 60 * 60 * 1000 - 1, windowMs: 24 * 60 * 60 * 1000, places: state.places, max: 200 }),
+      };
+    }
+    return { ok: true, day: args.day, summary: daySummary(bucket), members: out, basemap: basemapFor(), theme: resolvedTheme() };
+  }
+  return { ok: false, error: "unknown query" };
+}
+
+// ------------------------------------------------------------ engine surface (R2-4)
+
+// What a native screen shows: a plain snapshot, never keys, links or chat
+// text (engine.js decides the fields). Pushed to the wrapper after renders,
+// at most four times a second and only when it changed.
+function engineSnapshot() {
+  const now = Date.now();
+  return buildSnapshot({
+    now,
+    sharing: state.sharing,
+    sosActive: state.sosActive,
+    locked: state.locked,
+    demo: state.demo,
+    circleName: state.circleName,
+    me:
+      state.identity || state.demo
+        ? { id: state.identity?.memberId || "demo", name: state.profile?.name || "", lat: state.me?.lat, lon: state.me?.lon, acc: state.me?.acc }
+        : null,
+    members: state.locked ? [] : sortMembers(members(), now),
+    settings: state.settings,
+    unread: state.locked ? 0 : chat.unread(),
+    statusOf: (r) => displayStatus(r, now),
+    placeOf: (id) => placeTracker.placeFor(id)?.name || null,
+    unreadOf: (id) => (state.locked ? 0 : chat.unread(id)),
+    verifiedOf: (id) => !!state.pinned.get(id)?.verified && !state.keyChanges.has(id),
+    focus: state.locked ? null : focusedId,
+    ask: focusedId && !state.locked ? askState(focusedId) : null,
+    note: state.shareNote || "",
+  });
+}
+
+// ------------------------------------------------------- native home (R2-5b)
+
+// Inside the Android app the map screen drops its own sheet
+// and tab bar and the wrapper draws a native dock over the map instead. Any
+// moment that needs the web flows (an alert card, an SOS, a dialog, another
+// tab, the lock) brings the web sheet back at once.
+let homeMore = false;
+let homeOn = null;
+let homeAskedAt = 0;
+let homeWanted = false;
+
+function nativeHomeWanted() {
+  const n = native();
+  if (typeof n?.nativeHome !== "function") return false;
+  if (Date.now() - homeAskedAt > 2000) {
+    homeAskedAt = Date.now();
+    try {
+      homeWanted = n.nativeHome() === true;
+    } catch {
+      homeWanted = false;
+    }
+  }
+  return homeWanted;
+}
+
+function nativeHomeActive() {
+  return (
+    nativeHomeWanted() &&
+    !homeMore &&
+    state.screen === "map" &&
+    !state.locked &&
+    !state.demo &&
+    !state.sosActive &&
+    activeTab === "map" &&
+    $("#geo-warn").hidden !== false &&
+    alertCount === 0 &&
+    !ui.overlaysOpen()
+  );
+}
+
+function applyNativeHome() {
+  // The dock is not opaque: the map runs under it to the bottom edge for as
+  // long as the setting is on, so it does not jump when the dock comes and goes.
+  const wanted = nativeHomeWanted();
+  if (document.body.classList.contains("native-shell") !== wanted) {
+    document.body.classList.toggle("native-shell", wanted);
+    mapView?.invalidate();
+  }
+  const on = nativeHomeActive();
+  if (on === homeOn) return;
+  homeOn = on;
+  document.body.classList.toggle("native-home", on);
+  try {
+    native()?.setHome?.(on);
+  } catch {
+    // an older wrapper
+  }
+}
+
+function homeMoreOpen() {
+  homeMore = true;
+  applyNativeHome();
+  // With a person open it is their full card that comes back, not the sheet.
+  if (focusedId) ui.setFocusCardMin($("#focus-card"), false);
+  else if (sheet && ["peek", "min"].includes(sheet.getSnap())) sheet.snapTo("half");
+}
+
+// The web sheet back down to its smallest: the native dock may come back.
+function homeMoreDone() {
+  if (!homeMore) return;
+  homeMore = false;
+  applyNativeHome();
+}
+
+let engineTimer = null;
+let engineLast = "";
+function scheduleEngineState() {
+  if (engineTimer || typeof native()?.onEngineState !== "function") return;
+  engineTimer = setTimeout(() => {
+    engineTimer = null;
+    try {
+      const json = JSON.stringify(engineSnapshot());
+      if (json === engineLast) return;
+      engineLast = json;
+      native().onEngineState(json);
+    } catch (e) {
+      window.__starlingErrors.push(`engine: ${String(e)}`);
+    }
+  }, 250);
+}
+
+const engineHandlers = {
+  "share.toggle": () => onShareToggle(),
+  "sos.fire": () => fireSos(),
+  "sos.cancel": () => (state.sosActive ? doCheckin() : undefined),
+  checkin: () => doCheckin(),
+  "member.focus": ({ id }) => focusMember(id),
+  "tab.open": ({ tab }) => openTab(tab),
+  "home.more": () => homeMoreOpen(),
+  "member.unfocus": () => unfocus(),
+  "member.ask": ({ id }) => askToCheckIn(id),
+  "map.style": () => openMapStyle(),
+  "chat.open": ({ id }) => (id ? openChatWith(id) : openChat()),
+  "settings.set": async ({ key, value }) => {
+    await onSettingChange(key, value);
+    if (key === "historyDays") await loadHistory();
+  },
+  "settings.open": () => openSettings(),
+  "settings.web": ({ focus }) => openSettings(focus || null, { web: true }),
+  "history.clear": () => clearHistory(),
+};
+
+globalThis.__bliskoEngine = {
+  snapshot: () => JSON.stringify(engineSnapshot()),
+  command: (name, args) => runCommand(engineHandlers, String(name), args).then((r) => JSON.stringify(r)),
+  // A read that answers later: the result goes to StarlingNative.onEngineReply(token, json).
+  query: (token, name, args) => {
+    let a = {};
+    try {
+      a = typeof args === "string" && args ? JSON.parse(args) : {};
+    } catch {
+      a = {};
+    }
+    historyQuery(String(name), a)
+      .catch(() => ({ ok: false, error: "failed" }))
+      .then((r) => native()?.onEngineReply?.(String(token).slice(0, 64), JSON.stringify(r)));
+  },
+};
+
 if (debugHooks()) window.__starlingApi = api;
 
 // The internals the automated checks drive directly, because the alternative
@@ -8722,6 +9170,7 @@ if (debugHooks()) window.__starlingInternals = {
   writeChatAtRest,
   forgetChat,
   openChat,
+  openChatWith,
   closeChat,
   chatDeps,
   notifyChat,
@@ -8817,6 +9266,7 @@ window.addEventListener("hashchange", () => {
 function stepBack() {
   if (ui.closeTopOverlay()) return true;
   if (chatLayer && !chatLayer.hidden) {
+    if (chatView.showList()) return true;
     closeChat();
     return true;
   }

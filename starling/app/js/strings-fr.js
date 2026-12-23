@@ -4,6 +4,7 @@
 // node tools/extract-strings.mjs
 // Missing entries fall back to English by design.
 export const fr = {
+  "Travel history": "Historique des trajets",
   "Scan a code": "Scanner un code",
   "Scan an invite code": "Scanner un code d'invitation",
   "Point the camera at the invite code on their screen.": "Pointez la caméra vers le code d'invitation sur son écran.",
@@ -313,7 +314,7 @@ export const fr = {
   "Still about {n} minutes out.": "L'horloge est toujours décalée d'environ {n} minutes.",
   "Stop sharing with helpers": "Arrêter le partage hors du cercle",
   "Stopped": "Arrêté",
-  "Street maps load tiles from OpenStreetMap, which sees your map viewport. Off-grid loads nothing.": "La vraie carte charge ses tuiles depuis OpenStreetMap, qui voit la zone affichée de votre carte. Hors réseau ne charge rien.",
+  "Street maps load from OpenFreeMap (or OpenStreetMap when that fails), which sees your map viewport. Off-grid loads nothing.": "La vraie carte charge ses tuiles depuis OpenFreeMap (OpenStreetMap), qui voit la zone affichée de votre carte. Hors réseau ne charge rien.",
   "Switch circle": "Changer de cercle",
   "Switched to {name}.": "Cercle actuel : {name}.",
   "Tap the map where {name} is.": "Appuyez sur la carte là où se trouve {name}.",
@@ -1027,8 +1028,9 @@ export const fr = {
   "Download update": "Télécharger la mise à jour",
   "No update info on this server.": "Aucune info de mise à jour sur ce serveur.",
   "Could not check for updates.": "Impossible de vérifier les mises à jour.",
-  "Conversations": "Conversations",
-  "Everyone": "Tout le monde",
+  "Back to conversations": "Retour aux conversations",
+  "Whole family": "Toute la famille",
+  "Just the two of you": "Juste vous deux",
   "Private chat, only you two": "Discussion privée, rien que vous deux",
   "Write privately to {name}": "Écrire en privé à {name}",
   "Private message to {name}": "Message privé à {name}",

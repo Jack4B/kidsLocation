@@ -6,6 +6,138 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R2-10: wydanie 2.0.0 na main
+
+- Testy przed: 1354, 1320 ok, 0 błędów. Po: 1354, 1320 ok, 0 błędów, 34 pominięte.
+- Właściciel po wersji testowej 115: „Jest ok, możemy wypchnąć tą wersję na Main”. Całe `wydanie/2.0` (PR #46 do #58) idzie na `main` z numerem `2.0.0`.
+- Zmienione tylko: numer wersji, `sw.js`, plan i instrukcja dla rodziny (nowe miejsca ustawień).
+- Protokół, szyfrowanie i serwer bez zmian, więc telefony z 0.22 i 2.0 działają w jednym kręgu. Serwera nie trzeba aktualizować.
+- Następne zadania: nowy branch od `main`. `wydanie/2.0` trzeba najpierw zrównać z `main`, jeśli ma znowu dawać wersje testowe.
+- Na telefonie: w Obtainium odśwież Blisko, zainstaluj 2.0.0, sprawdź, że krąg i czat zostały, potem Ustawienia, Aplikacja, Sprawdź aktualizację.
+
+## 2026-12-23, Claude, R2-9: chowany panel i mapa w historii tras
+
+- Testy przed: 1351, 1317 ok, 0 błędów. Po: 1354, 1320 ok, 0 błędów, 34 pominięte.
+- Właściciel po wersji 112: „za dużo miejsca zajmuje dolny panel, może trzeba zrobić chowany? Historia tras nie ma mapy”.
+- Panel (`ui/HomeDock.kt`) startuje zwinięty: osoby w jednym rzędzie, SOS i pasek zakładek. Przeciągnięcie w górę albo dotknięcie uchwytu rozwija go, w dół zwija. Telefon pamięta wybór. Kłopot z udostępnianiem widać też w zwiniętym.
+- Rozwinięty ma przycisk „Więcej” (minutnik, danie znaku). Panel osoby jest niższy, szczegóły pokazuje po rozwinięciu, wraca się krzyżykiem.
+- Historia: prawdziwa mapa (`ui/RouteMap.kt`, `app/route.html`, `app/js/routeview.js`). Kolor trasy według prędkości, przerywana linia to cisza ponad 10 minut, postoje mają numery. Dotknięcie postoju albo drogi przybliża je na mapie. Osobny WebView bez mostka do silnika dostaje tylko punkty osoby na ekranie. Styl „Offline” nie pobiera niczego.
+- „Pokaż wszystkich” zostawia miejsce na całą pinezkę pod górnym paskiem i liczy wysokość panelu.
+- Na telefonie: zwiń i rozwiń panel, dotknij osoby, Trasa, dotknij postoju, przesuń mapę.
+
+## 2026-12-23, Claude, R2-8: nowy wygląd wszystkich ekranów, nowa mapa, czat jako lista
+
+- Testy przed: 1351, 1317 ok, 0 błędów. Po: 1351, 1317 ok, 0 błędów, 34 pominięte. Do tego e2e: ekran główny, czat, arkusz, karta osoby, tryb dziecka, wspólne miejsca.
+- Właściciel po teście wersji 110: „interfejs nadal mało atrakcyjny” i „mapa też”. Wybrał z makiet „Nowa, czysta mapa” i czat „Lista rozmów”.
+- Mapa: `mapstyle.js` i MapLibre GL rysują dane OpenFreeMap we własnych kolorach, jasnych i ciemnych. Gdy to się nie uda (brak WebGL2, 9 s bez kafelka), wracają obrazki OpenStreetMap. Decyzja D9, opis w `app/privacy.html`.
+- Osoby na mapie to pinezki z emoji. Osoby w jednym miejscu stoją obok siebie zamiast na sobie.
+- Compose: nowe kolory i gradienty (`BliskoTheme.kt`, obiekt `Look`), pływający panel z kartami osób i pierścieniem baterii, panel osoby, ustawienia z kolorowymi ikonami, historia, pasek zakładek.
+- Czat (`chatview.js`): najpierw lista rozmów (cała rodzina, tylko we dwoje), potem rozmowa na cały ekran. Cofanie wraca do listy. Na liście nic nie jest oznaczane jako przeczytane.
+- Miejsca: jedno otwarte miejsce zajmuje całą stronę, cofanie wraca do listy.
+- Przyciski wyboru w ustawieniach webowych nie ucinają już słów.
+- Czat, miejsca, krąg, alarm i „Zaawansowane” są nadal stronami w WebView, ale w tym samym wyglądzie.
+- Sprawdzone zrzutami: emulator Androida (jasny, ciemny, duża czcionka) i mapa z prawdziwymi kafelkami. Niesprawdzone: prawdziwy telefon, zużycie baterii przez nową mapę.
+- Na telefonie: otwórz mapę w jasnym i ciemnym motywie, dotknij osoby, otwórz Czat i jedną rozmowę, cofnij, otwórz Miejsca i jedno miejsce, potem Ustawienia i Historię.
+
+## 2026-12-23, Claude, R2-7: ekran główny i ustawienia według wybranej makiety
+
+- Testy przed: 1350, 1316 ok, 0 błędów. Po: 1351, 1317 ok, 0 błędów, 34 pominięte.
+- Właściciel wybrał z makiet wariant „Panel z listą osób”. Ekran główny (`ui/HomeDock.kt`) jest teraz stały, bez przełącznika próbnego: wiersze osób (imię, pod nim miejsce z ikoną, bateria), przełącznik „Rodzina Cię widzi”, SOS (przytrzymaj 1,5 s), pasek Mapa, Czat, Miejsca, Ustawienia. Dotknięcie osoby otwiera jej panel: Napisz, Zapytaj, czy OK, Trasa.
+- Gdy lokalizacja jest wyłączona albo nic nie dociera do rodziny, panel mówi to zamiast „Rodzina Cię widzi” (`note` w migawce silnika).
+- Ustawienia (`ui/SettingsActivity.kt`): krótkie menu i osobny ekran dla każdej z siedmiu kategorii, cofanie wraca do menu.
+- „Zezwalaj na zrzuty ekranu” w Bezpieczeństwie (`Screens.kt`), domyślnie wyłączone. Historia i ustawienia też są teraz chronione przed zrzutami.
+- Osobna lista rodziny (`FamilyActivity`) usunięta, zastępuje ją panel.
+- Wypadek i upadek: gdy powiadomienia są wyłączone, telefon nie może zapytać, więc nie wysyła SOS (wcześniej wysłałby bez pytania).
+- Fonty Figtree i Bricolage Grotesque (OFL, licencje w `app/vendor/fonts`) w `res/font`.
+- Nowe komendy silnika: `member.unfocus`, `member.ask`, `map.style`. Protokół bez zmian.
+- Sprawdzone zrzutami z emulatora w CI (jasny, ciemny, duża czcionka) na zmyślonych danych. Niesprawdzone: prawdziwy telefon z prawdziwym kręgiem, wykrywanie upadku przy zgaszonym ekranie.
+- Czat, miejsca, alarm i krąg są nadal ekranami webowymi.
+- Na telefonie: otwórz aplikację, dotknij osoby, „Wróć do mapy”, potem Ustawienia i każda kategoria.
+
+## 2026-12-23, Claude: wersje testowe 2.0 jako pre-release
+
+- Testy bez zmian (zmiana tylko w CI): 1350, 1316 ok, 0 błędów.
+- Każdy push do `wydanie/2.0` publikuje podpisany APK jako pre-release `test-apk-…` (bez „latest”). Obtainium domyślnie i przycisk aktualizacji w aplikacji pomijają pre-release, więc telefony rodziny go nie dostaną.
+- Plik zawiera to samo co zwykłe wydania (APK), bez `app-version.json`.
+
+## 2026-12-23, Claude, R2-5b: nowy ekran główny (próbny)
+
+- Testy przed: 1349, 1315 ok, 0 błędów. Po: 1350, 1316 ok, 0 błędów, 34 pominięte.
+- `ui/HomeDock.kt`: szklany panel Compose nad mapą: nazwa kręgu, stan udostępniania, SOS (przytrzymaj 1,5 s), awatary osób (dotknięcie pokazuje osobę na mapie), przyciski Rodzina, Czat, Miejsca, Więcej.
+- Strona chowa wtedy swój arkusz i pasek kart (`body.native-home`). Wraca do nich sama przy każdej karcie alertu, SOS, oknie, wybranej osobie, innej karcie i blokadzie. „Więcej” pokazuje webowy arkusz do czasu, aż zsuniesz go w dół.
+- Za przełącznikiem w ustawieniach: Wygląd, „Nowy ekran główny (próbny)”, domyślnie wyłączony. Domyślnie włączę go po teście na telefonie.
+- Nowe komendy silnika: `tab.open` (map, chat, places, circle), `home.more`.
+- Na telefonie: włącz przełącznik, wróć do mapy. Panel na dole, przytrzymanie SOS wysyła SOS i panel znika, pokazuje się karta SOS.
+
+## 2026-12-23, Claude, R2-5a: lista rodziny w Compose
+
+- Testy przed: 1347, 1313 ok, 0 błędów. Po: 1349, 1315 ok, 0 błędów, 34 pominięte.
+- `ui/FamilyActivity.kt`: karty osób (status, miejsce, kiedy, bateria, dopisek), przyciski Mapa, Historia, Czat. SOS na górze listy w czerwonej karcie. Na górze karta udostępniania.
+- Wejście: nowy przycisk na mapie (ikona osób) i „Lista rodziny” w ustawieniach.
+- Podział reszty R2-5: (b) ekran główny Compose z mapą Leaflet w WebView pod spodem i szklanym panelem zamiast webowego arkusza, za przełącznikiem „Nowy ekran główny”; (c) czat i miejsca w Compose. Mapa natywna (MapLibre) dopiero po testach na telefonie, bo zmienia źródło kafelków.
+- Na telefonie: na mapie dotknij ikony osób, sprawdź listę, „Mapa” wraca do mapy na tej osobie.
+
+## 2026-12-23, Claude, R2-6 część 2: wyłączona lokalizacja
+
+- Testy przed: 1346, 1312 ok, 0 błędów. Po: 1347, 1313 ok, 0 błędów, 34 pominięte.
+- Gdy dziecko wyłączy lokalizację, telefon wysyła raz wiadomość bez pozycji z dopiskiem „Lokalizacja wyłączona”. Kropka nie udaje wtedy aktualnej pozycji. Protokół bez zmian, starsze wersje pokażą sam dopisek.
+- U rodzica powiadomienie „{imię}: lokalizacja wyłączona”, tylko przy zmianie, którą widział. Znika, gdy dopisek zniknie.
+- Wyłączenie telefonu dalej sygnalizuje istniejący alert „Brak sygnału od…” i alert słabej baterii.
+- Na telefonie: dziecko udostępnia, wyłącza lokalizację w szybkich ustawieniach. U rodzica pojawia się powiadomienie.
+
+## 2026-12-23, Claude, R2-6 część 1: wypadek i upadek
+
+- Testy przed: 1343, 1309 ok, 0 błędów, 34 pominięte. Po: 1346, 1312 ok, 0 błędów, 34 pominięte. Do tego `DangerLogicTest` (JVM, w CI).
+- `Danger.kt`: akcelerometr tylko gdy telefon udostępnia lokalizację. Wypadek: uderzenie od 4 g przy prędkości od 25 km/h i zatrzymanie w 20 s. Upadek (domyślnie wyłączony): spadek, uderzenie, 10 s bezruchu.
+- Najpierw powiadomienie z odliczaniem 30 s i przyciskiem „Nic mi nie jest”. Bez odpowiedzi strona wysyła zwykłe SOS z dopiskiem `st` „Możliwy wypadek” lub „Możliwy upadek”. Bez nowego rodzaju wiadomości i bez zmiany protokołu.
+- U rodzica dopisek trafia do karty SOS i powiadomienia (tylko te dwa stałe teksty, nigdy dowolny dopisek).
+- Ustawienia: grupa „Wypadek i upadek”.
+- Na telefonie: włącz udostępnianie, w ustawieniach włącz „Wykrywaj upadek”, upuść telefon na łóżko i zostaw go 10 s. Powinno pojawić się pytanie. „Nic mi nie jest” je zamyka, brak odpowiedzi wysyła SOS.
+
+## 2026-12-23, Claude, R2-3: historia podróży do 30 dni
+
+- Gdzie: tylko na telefonie. Relay obcina ślad do 240 punktów na osobę (`TRAIL_CAP`), a ratchet kasuje klucze starszych okien, więc z serwera nie da się odczytać 30 dni. Każdy telefon zapisuje to, co sam odebrał (i swoje pozycje), bez zmian w protokole.
+- Zrobiono: `app/js/history.js` (czyste funkcje: dzień według lokalnego kalendarza, przerzedzanie: punkt co 25 m albo co 5 min, limit 3000 punktów na osobę i dzień, łączenie, wygasanie po 1, 7 albo 30 dniach). `main.js`: zapis per krąg i dzień (`hist:<krąg>:<dzień>`, indeks `histIndex:<krąg>`), co minutę, z tą samą zasadą co archiwum czatu: przy blokadzie aplikacji szyfrowane kluczem skarbca (`sealUnderVault`), bez blokady w prywatnej pamięci aplikacji. Przy blokadzie dane wychodzą z pamięci; przy odblokowaniu sprzątane są dni po terminie i kręgi, których już nie ma, a jawne dni są szyfrowane, jeśli blokada doszła później. Ustawienie `historyDays` (domyślnie 30). Polecenie `history.clear`, zapytania `history.days` i `history.day` przez `__bliskoEngine.query` i `StarlingNative.onEngineReply`. `timeline.js`: parametr `max`.
+- Android: `ui/HistoryActivity.kt` (Compose, szklany pasek): wybór dnia i osoby, szkic trasy (Canvas, bez kafelków mapy), lista postojów i przejazdów (czas, km, maks. km/h). W ustawieniach grupa „Historia podróży” (pokaż, ile dni pamiętać, wyczyść dwoma dotknięciami). Na karcie osoby w WebView przycisk „Historia podróży”.
+- Ograniczenia, mówione też w interfejsie: telefon wyłączony dłużej niż okno historii kręgu (ustawienie Historia, domyślnie 1 godzina) ma dziurę; do 60 s punktów może przepaść przy zablokowaniu aplikacji. Bez blokady aplikacji historia nie ma własnego szyfrowania (chroni ją szyfrowanie Androida), tak jak dziś czat.
+- Testy przed zmianą: 1336, 1302 zaliczone, 0 błędów, 34 pominięte. Po zmianie: 1343, 1309 zaliczone, 0 błędów, 34 pominięte (nowy `test/history.test.mjs`). Kotlin sprawdzi CI.
+- Następny krok: R2-6 niebezpieczne zdarzenia i alerty dziecka; potem mapa w Compose (MapLibre).
+
+## 2026-12-23, Claude, R2-1: aktualizacja aplikacji z ustawień
+
+- Źródło: GitHub Releases (wybór koordynatora wg rekomendacji z przeglądu, właściciel jeszcze nie potwierdził). Sprawdzone: `releases/latest/download/app-version.json` pobiera się bez tokenu (HTTP 200, repo publiczne). Zmiana źródła: zmienna `UPDATE_BASE` przy budowie (`build.gradle.kts`, `BuildConfig.UPDATE_BASE`).
+- Zrobiono: `Updater.kt` (sprawdzenie wersji, pobranie, SHA-256, ten sam pakiet i ten sam certyfikat, `PackageInstaller` z `USER_ACTION_REQUIRED`), `UpdateReceiver` (nieeksportowany, otwiera systemowe potwierdzenie). Uprawnienie `REQUEST_INSTALL_PACKAGES` (dopisane do listy w CI). Wiersz „Sprawdź aktualizację” w ekranie ustawień Compose, z paskiem postępu i przejściem do zgody „Instaluj nieznane aplikacje”. CI dopisuje do `app-version.json` pola `apk` i `sha256`; `apkUrl` zostaje dla telefonów 0.22. Opis w `docs/PODPIS-APK.md`, z wyjątkiem od zasady prywatności.
+- Czego nie zrobiono: sprawdzania w tle i powiadomienia o nowej wersji. Nie sprawdzone na telefonie: działa dopiero, gdy na GitHubie jest wydanie nowsze niż zainstalowane i z polami `apk`/`sha256`, czyli od pierwszego wydania 2.0.
+- Testy przed zmianą: 1332, 1298 zaliczone, 0 błędów, 34 pominięte. Po zmianie: 1336, 1302 zaliczone, 0 błędów, 34 pominięte (nowy `test/updater-source.test.mjs`).
+- Następny krok: R2-3 historia 30 dni.
+
+## 2026-12-23, Claude, R2-5 i R2-2: pierwszy ekran Compose (ustawienia)
+
+- Zrobiono: Compose w Androidzie (wtyczka `org.jetbrains.kotlin.plugin.compose` 2.2.10, czyli Kotlin, który niesie AGP 9.3; BOM Compose, Material 3, `activity-compose`, Haze do efektu szkła). `compileSdk` 37.1, bo wymagają tego Compose 1.13 i Haze 1.7; `targetSdk` zostaje 36. Nowy `ui/SettingsActivity.kt` (Compose) i `ui/BliskoTheme.kt` (kolory z `tokens.css`): ustawienia w grupach Udostępnianie, Powiadomienia i alerty, Rodzina, Bezpieczeństwo, Wygląd, O aplikacji (wersja, wzmianka o Starlingu i licencji), pasek u góry ze szkłem. Zmiany idą przez `Engine.command("settings.set")`, więc `engine.js` dalej pilnuje dozwolonych kluczy i wartości. Rodzina, blokada i Zaawansowane otwierają stary arkusz w WebView na danej grupie (`settings.web`).
+- `main.js`: `openSettings` na Androidzie z nowym mostkiem otwiera ekran natywny, ale dopiero po PIN-ie trybu dziecka (test w `engine.test.mjs`). Demo i otwarcie z `focus` dalej idą do arkusza WebView.
+- `test/family-build.test.mjs` czyta teraz też podkatalogi Kotlina (wcześniej padał na `ui/`).
+- Lockfile Gradle wygenerowany w CI (`--write-locks`), bo z sesji Claude nie ma dostępu do Google Maven.
+- Czego nie zrobiono: mapa, karta osoby, czat i historia dalej w WebView. Brak zrzutów ekranu z telefonu (nie mam emulatora); do sprawdzenia na telefonie: Krąg, Ustawienia, przełączniki, motyw, powrót.
+- Testy przed zmianą: 1330, 1296 zaliczone, 0 błędów, 34 pominięte. Po zmianie: 1332, 1298 zaliczone, 0 błędów, 34 pominięte. Android CI (assembleRelease, lint, testy JVM) zielone.
+- Następny krok: R2-1 aktualizacja z ustawień, R2-3 historia 30 dni, potem mapa w Compose.
+
+## 2026-12-23, Claude, R2-4: warstwa silnika pod interfejs Compose
+
+- Decyzja właściciela (2026-12-23): Compose z silnikiem JS w tle; logika, klucze i protokół zostają w JS. Właściciel: „Nie czekamy na żadne recenzje, działaj Sam”, więc PR-y do `wydanie/2.0` scalam bez [Forge]; do `main` dopiero gotowe 2.0, po pytaniu do właściciela.
+- Zrobiono: `starling/app/js/engine.js` (czyste funkcje): `buildSnapshot` buduje prosty stan dla ekranów natywnych (krąg, osoby, pozycje, bateria, status, miejsce, nieprzeczytane, wybrane ustawienia), bez kluczy, linków, adresu relaya i treści czatu. `runCommand` przyjmuje tylko nazwane polecenia (`share.toggle`, `sos.fire`, `sos.cancel`, `checkin`, `member.focus`, `chat.open`, `settings.set`, `settings.open`) i sprawdza argumenty (id 32 hex, lista dozwolonych ustawień z wartościami). `main.js`: `engineSnapshot()`, wysyłka do opakowania po `render()` (najwyżej 4 razy na sekundę, tylko po zmianie) przez `StarlingNative.onEngineState`, `globalThis.__bliskoEngine` z `snapshot()` i `command()`. Android: `Engine.kt` trzyma ostatni stan i słuchaczy, `Engine.command()` woła stronę przez `PageHost.eval` z `JSONObject.quote`. `StarlingBridge.onEngineState`. `sw.js` v67 z `/js/engine.js`.
+- Czego nie zrobiono: żadnego ekranu Compose (następny krok R2-2/R2-5). Kotlin nie kompilowany lokalnie (brak Android SDK), sprawdzi CI.
+- Testy przed zmianą: 1324, 1290 zaliczone, 0 błędów, 34 pominięte. Po zmianie: 1330, 1296 zaliczone, 0 błędów, 34 pominięte (nowy `test/engine.test.mjs`, 6 testów). `check-clean.sh` i `check-notification-privacy.sh` czyste. Na telefonie nic się nie zmienia w wyglądzie.
+- Następny krok: R2-5 powłoka Compose (zależności Compose, MainActivity z ekranem ustawień R2-2 w Compose, reszta w WebView).
+
+## 2026-12-23, Claude, R2-0: porządki po Starlingu (gałąź `wydanie/2.0`)
+
+- Zrobiono: usunięto pliki niepotrzebne Blisko: `starling/fastlane/` (opisy sklepów), `starling/docs/fdroid/`, `starling/docs/play-listing.md`, wdrożenie Cloudflare (`relay/deploy.sh`, `relay/wrangler.toml`, skrypt `deploy` w `package.json`), nieaktywne CI i szablony upstreamu (`starling/.github/`), `CONTRIBUTING.md` i `SECURITY.md` upstreamu. `starling/README.md` (419 linii po angielsku) zastąpiony krótkim polskim opisem z wzmianką, że Blisko bazuje na Starlingu (GPL-3.0-or-later). `LICENSE`, `CHANGELOG.md` i noty w plikach zostają. `relay/d1sqlite.mjs` zostaje, bo używa go `relay/server.mjs` na CT8.
+- Nowa faza R2 w `docs/PLAN.md`; D5 w „poza zakresem” poprawione (wykrywanie wypadków jest teraz w zakresie, R2-6).
+- Czego nie zrobiono: Tor, kod pod przymusem, Panic, krąg demo, strona startowa w przeglądarce i katalogi de/es/fr/pt czekają na odpowiedź właściciela (pytania w dokumencie przeglądu).
+- Testy przed zmianą: 1324, 1290 zaliczone, 0 błędów, 34 pominięte. Po zmianie: 1324, 1290 zaliczone, 0 błędów, 34 pominięte. `check-clean.sh` czysty. Zmiana nie dotyka kodu aplikacji, więc na telefonie nic się nie zmienia.
+- CI: `test (22)` padał na 6 testach `qr.test.mjs` (automatyczny wybór maski). Przyczyna: CI instaluje najnowszy `qrcode` z PyPI, a wersja 8.3.1 wybiera maskę inaczej niż 8.2. Lokalnie: z 8.2 36/36, z 8.3.1 30/36. Nie jest to błąd naszego `qr.js`; przypięto `qrcode==8.2` w `.github/workflows/aplikacja.yml`. Bez tego padłby też `main`.
+- Następny krok: R2-2 nowy układ ustawień, R2-1 aktualizacja z ustawień po wyborze źródła.
+
 ## 2026-12-09, Gemini, F5-25 / F5-4 / F5-1: wydanie 0.22.0, automatyczny `app-version.json` w CI, instrukcja dla rodziny i audyt bezpieczeństwa
 
 - Zrobiono:
