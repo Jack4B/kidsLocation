@@ -27,7 +27,7 @@ val relayHost: String =
 
 android {
     namespace = "app.starlingmap"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         // Own id: the family build installs next to upstream Starling, never over it,
