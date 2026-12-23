@@ -36,6 +36,8 @@ Po dołączeniu wejdź w **Krąg → Gotowość telefonu**. Zobaczysz 3 zielone/
 - **Prywatny czat 1-na-1:** dotknij osoby na mapie i naciśnij **Napisz** (albo otwórz **Czat** i wybierz ją z listy rozmów). Wiadomości 1-na-1 są szyfrowane kluczami znanymi tylko wam dwojgu — reszta kręgu ich nie widzi.
 - **Prowadź do osoby:** na karcie osoby kliknij ikonę strzałki — na Androidzie otworzy się Twoja aplikacja nawigacyjna.
 - **Cisza nocna:** w **Ustawienia → Powiadomienia** możesz włączyć **Ciszę nocną (22:00-07:00)**. Wycisza ona w nocy rutynowe alerty miejsc, baterii i czatu, ale **alarmy SOS przechodzą zawsze**.
+- **Alert „nie na czas”:** w **Miejsca** otwórz miejsce i włącz **Powiadom, gdy kogoś nie ma na czas**. Wybierz osobę, godzinę i dni. Działa, gdy Twój telefon też udostępnia lokalizację w tle.
+- **Widżet:** **Ustawienia → Wygląd → Dodaj widżet z rodziną**.
 - **Historia tras:** dotknij osoby i naciśnij **Trasa**. Historia (do 30 dni) jest tylko na Twoim telefonie.
 - **Wypadek i upadek:** w **Ustawienia → Bezpieczeństwo**. Telefon pyta przez 30 s, czy wszystko w porządku, a bez odpowiedzi wysyła SOS. To pomoc, nie gwarancja: może nie wykryć zdarzenia.
 - **SOS:** przytrzymaj czerwony przycisk **SOS** na mapie (pojedyncze dotknięcie nic nie wysyła).

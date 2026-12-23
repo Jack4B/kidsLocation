@@ -145,7 +145,11 @@ trafiają do `wydanie/2.0`, do `main` tylko gotowe wydanie.
 | R2-7 | Ekran główny i ustawienia według makiety wybranej przez właściciela, zrzuty ekranu za przełącznikiem | C | właściciel: bez recenzji | Scalone (PR #56) |
 | R2-8 | Nowy wygląd wszystkich ekranów, mapa OpenFreeMap, czat jako lista rozmów, miejsca | C | właściciel: bez recenzji | Scalone (PR #57) |
 | R2-9 | Chowany panel na mapie, prawdziwa mapa w historii tras | C | właściciel: bez recenzji | Scalone (PR #58) |
-| R2-10 | Wydanie `2.0.0` na `main` | C | właściciel: bez recenzji | PR otwarty |
+| R2-10 | Wydanie `2.0.0` na `main` | C | właściciel: bez recenzji | Scalone (PR #59) |
+| R3-1 | Alert, gdy kogoś nie ma w miejscu na czas | C | właściciel: bez recenzji | PR otwarty |
+| R3-2 | Zaawansowane podzielone na krótkie ekrany, bez kodu pod przymusem | C | właściciel: bez recenzji | PR otwarty |
+| R3-3 | Widżet rodziny na ekran telefonu | C | właściciel: bez recenzji | PR otwarty |
+| R3-4 | Mniejsze APK (R8) | C | właściciel: bez recenzji | PR otwarty |
 
 ## Co celowo jest poza zakresem
 
