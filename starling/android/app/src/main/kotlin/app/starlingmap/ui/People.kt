@@ -110,11 +110,14 @@ internal fun whereText(p: Person): String = when (p.status) {
 }
 
 @Composable
-internal fun Avatar(p: Person, size: Dp) {
+internal fun Avatar(p: Person, size: Dp) = Face(p.emoji, p.name, p.hue, size)
+
+@Composable
+internal fun Face(emoji: String, name: String, hue: Int, size: Dp) {
     Box(
-        Modifier.size(size).clip(CircleShape).background(Look.face(p.hue)),
+        Modifier.size(size).clip(CircleShape).background(Look.face(hue)),
         contentAlignment = Alignment.Center,
-    ) { Text(p.emoji.ifEmpty { p.name.take(1) }, fontSize = (size.value * 0.5f).sp, color = Color(0xFF14201C)) }
+    ) { Text(emoji.ifEmpty { name.take(1) }, fontSize = (size.value * 0.5f).sp, color = Color(0xFF14201C)) }
 }
 
 // Home and school get their own picture, any other place the pin.

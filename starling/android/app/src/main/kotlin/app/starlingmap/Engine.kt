@@ -31,7 +31,7 @@ object Engine {
     // To the page. Name and args travel only as JSONObject.quote'd strings;
     // engine.js refuses unknown names and checks the args itself.
     fun command(name: String, args: JSONObject = JSONObject()) {
-        PageHost.eval(
+        PageHost.evalAwake(
             "globalThis.__bliskoEngine && __bliskoEngine.command(" +
                 JSONObject.quote(name) + "," + JSONObject.quote(args.toString()) + ")",
         )
@@ -46,7 +46,7 @@ object Engine {
         val token = "q" + seq.incrementAndGet()
         if (pending.size > 32) pending.clear()
         pending[token] = reply
-        PageHost.eval(
+        PageHost.evalAwake(
             "globalThis.__bliskoEngine && __bliskoEngine.query(" + JSONObject.quote(token) + "," +
                 JSONObject.quote(name) + "," + JSONObject.quote(args.toString()) + ")",
         )

@@ -9,7 +9,11 @@ import { cleanText } from "./wire.js";
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
 // A ring that arrives later than this is no longer looked for.
-export const RING_KEEP_MS = 10 * MIN;
+export const RING_KEEP_MS = 30 * MIN;
+// A ring nobody answered is said so on the sender's screen for a while.
+const RING_MISSED_MS = HOUR;
+// The phone rings for 3 minutes; "ringing" older than this lost its ending on the way.
+const RING_SHOWN_MS = 4 * MIN;
 // An order waits for a phone that is off: the relay forgets after a day, so it is sent again.
 export const ORDER_RESEND_MS = 3 * HOUR;
 export const ORDER_KEEP_MS = 14 * 24 * HOUR;
@@ -25,7 +29,7 @@ const TEXT_BYTES = 280;
 
 export const OPS = Object.freeze(["ring", "quiet", "lost", "found"]);
 // Worst first: the first one is what the circle is told.
-export const PROBLEMS = Object.freeze(["location-off", "restricted", "killed", "saver", "coarse", "optimized"]);
+export const PROBLEMS = Object.freeze(["location-off", "restricted", "killed", "autostart", "saver", "coarse", "optimized"]);
 export const VENDORS = Object.freeze(["xiaomi", "realme", "samsung", "huawei", "vivo", "other"]);
 
 const ID_RE = /^[0-9a-f]{32}$/;
@@ -124,7 +128,7 @@ export function addOrder(orders, order, now = Date.now()) {
 export function settleOrders(orders, { self, stateOf, now = Date.now() }) {
   return orders.filter((o) => {
     if (o.c !== self) return now - o.w < ORDER_KEEP_MS;
-    if (now - o.w >= (topicOf(o.op) === "ring" ? RING_KEEP_MS : ORDER_KEEP_MS)) return false;
+    if (now - o.w >= (topicOf(o.op) === "ring" ? RING_KEEP_MS + (o.op === "ring" ? RING_MISSED_MS : 0) : ORDER_KEEP_MS)) return false;
     const s = stateOf(o.to);
     return !s || (topicOf(o.op) === "ring" ? s.rc : s.lc) < o.w;
   });
@@ -134,7 +138,7 @@ export const dropReplaced = (orders, self, msg) =>
   orders.filter((o) => !(o.c === self && o.to === msg.to && topicOf(o.op) === topicOf(msg.op) && msg.w > o.w));
 
 export const dueOrders = (orders, self, now = Date.now()) =>
-  orders.filter((o) => o.c === self && (o.at === 0 || (topicOf(o.op) === "lost" && now - o.at >= ORDER_RESEND_MS)));
+  orders.filter((o) => o.c === self && ((o.at === 0 && (topicOf(o.op) === "lost" || now - o.w < RING_KEEP_MS)) || (topicOf(o.op) === "lost" && now - o.at >= ORDER_RESEND_MS)));
 
 // What a phone says is wrong with it, from its own health and the last kill.
 export function ownProblems(shareProblems, kill, now = Date.now()) {
@@ -144,13 +148,16 @@ export function ownProblems(shareProblems, kill, now = Date.now()) {
 
 // What a screen shows about one person's phone.
 //   why:  the likely reason it is quiet or may go quiet, or null
-//   ring: null, "sent", "on" (ringing), "off" (heard and silenced)
-//   lost: null, "sent", "on" (on its lock screen), "ending"
-export function phoneView({ status, bat, state, orders, self, id }) {
+//   ring: null, "sending" (not on the relay yet), "sent", "on" (ringing), "missed"
+//   lost: null, "sending", "sent", "on" (on its lock screen), "ending"
+export function phoneView({ status, bat, state, orders, self, id, now = Date.now() }) {
   const quiet = status === "stale";
   const pending = (topic) => orders.find((o) => o.c === self && o.to === id && topicOf(o.op) === topic);
   const ring = pending("ring");
   const lost = pending("lost");
+  const sent = (o) => (o.at === 0 ? "sending" : "sent");
+  const ringing = state?.ring && now - state.ts < RING_SHOWN_MS;
+  const called = (o) => (o.op !== "ring" ? null : now - o.w >= RING_KEEP_MS ? "missed" : sent(o));
   let why = null;
   if (quiet && Number.isFinite(bat) && bat <= 0.05) why = "battery";
   else if (state?.p.length) why = state.p[0];
@@ -159,7 +166,7 @@ export function phoneView({ status, bat, state, orders, self, id }) {
     can: !!state,
     why,
     vendor: state?.m || "other",
-    ring: ring ? (ring.op === "ring" ? "sent" : null) : state?.ring ? "on" : null,
-    lost: lost ? (lost.op === "lost" ? "sent" : "ending") : state?.lost ? "on" : null,
+    ring: ring ? called(ring) : ringing ? "on" : null,
+    lost: lost ? (lost.op === "lost" ? sent(lost) : "ending") : state?.lost ? "on" : null,
   };
 }

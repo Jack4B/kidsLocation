@@ -70,6 +70,14 @@ object PageHost {
     var windowShown = false
         private set
 
+    // Another of the app's own screens is up (settings, someone's phone, the ring). Those read
+    // the page's answers, so the page has to run although its own window is gone.
+    @Volatile
+    var screenOpen = false
+        private set
+    private var screens = 0
+    private var held = false
+
     val alive: Boolean get() = webView != null
 
     val barsLight: Boolean? get() = bridge?.barsLight
@@ -281,13 +289,46 @@ object PageHost {
             // Mid-nudge the page already reads visible, so coming back would fire no
             // visibilitychange and its on-return work would never run. Hide it, then
             // hand it the window's real state; a window not back yet sends VISIBLE later.
-            if (nudging) {
+            if (nudging || held) {
                 nudging = false
+                held = false
                 webView?.let { v ->
                     v.dispatchWindowVisibilityChanged(View.GONE)
                     v.dispatchWindowVisibilityChanged(v.windowVisibility)
                 }
             }
+        }
+    }
+
+    // Main thread, from StarlingApp. Without this the page froze within a minute behind the
+    // phone screen: orders were not sent and the screen never changed.
+    fun onScreen(open: Boolean) {
+        screens = (screens + if (open) 1 else -1).coerceAtLeast(0)
+        val now = screens > 0
+        if (now == screenOpen) return
+        screenOpen = now
+        main.removeCallbacks(keepUp)
+        if (now) {
+            keepUp.run()
+            eval("globalThis.__bliskoListen && __bliskoListen()")
+        } else if (held) {
+            held = false
+            if (!windowShown) webView?.dispatchWindowVisibilityChanged(View.GONE)
+        }
+    }
+
+    // Said again every second: the window under this screen hides itself a moment after it opens.
+    private val keepUp = object : Runnable {
+        override fun run() {
+            if (!screenOpen) return
+            val v = webView
+            if (v != null && !windowShown && v.isAttachedToWindow) {
+                held = true
+                frozenNow = false
+                main.removeCallbacks(listenNudge)
+                v.dispatchWindowVisibilityChanged(View.VISIBLE)
+            }
+            main.postDelayed(this, NUDGE_MS)
         }
     }
 
@@ -375,6 +416,12 @@ object PageHost {
     fun eval(script: String) {
         val v = webView ?: return
         main.post { if (webView === v) v.evaluateJavascript(script, null) }
+    }
+
+    // For an order from a notification or another screen: a frozen page would only queue it.
+    fun evalAwake(script: String) {
+        eval(script)
+        main.post { if (frozenNow) nudge() }
     }
 
     fun deliverFix(json: String) {
@@ -489,7 +536,7 @@ object PageHost {
     // Nothing draws, the real window is still hidden. False with no window.
     private fun nudge(): Boolean {
         val v = webView ?: return false
-        if (windowShown) return true
+        if (windowShown || screenOpen) return true
         if (!v.isAttachedToWindow) return false
         val now = SystemClock.elapsedRealtime()
         if (nudging || now - lastNudgeAt < NUDGE_GAP_MS) return true
@@ -501,7 +548,7 @@ object PageHost {
         v.dispatchWindowVisibilityChanged(View.VISIBLE)
         main.postDelayed({
             nudging = false
-            if (webView === v && !windowShown) v.dispatchWindowVisibilityChanged(View.GONE)
+            if (webView === v && !windowShown && !screenOpen) v.dispatchWindowVisibilityChanged(View.GONE)
         }, NUDGE_MS)
         return true
     }

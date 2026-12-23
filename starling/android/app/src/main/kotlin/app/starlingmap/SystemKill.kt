@@ -33,6 +33,8 @@ object SystemKill {
     private const val PREF_FGS_DENIED = "fgs_denied"
     private const val PREF_FGS_DENIED_AT = "fgs_denied_at"
 
+    private const val FORCE_STOP = "ForceStop"
+
     val CLEANERS = listOf("LockScreenClean", "SwipeUpClean", "OneKeyClean")
 
     // Known background killers on Realme/OPPO/OnePlus, Samsung, Huawei/Honor and Vivo.
@@ -66,6 +68,16 @@ object SystemKill {
         return null
     }
 
+    // Android 15 and up say it outright: this start came out of a force stop. On a brand
+    // whose own cleaner does that, a killer with a name we do not know is still caught.
+    private fun forceStop(ctx: Context): String? {
+        if (Build.VERSION.SDK_INT < 35 || vendor() == "other") return null
+        val start = runCatching {
+            ctx.getSystemService(ActivityManager::class.java).getHistoricalProcessStartReasons(1).firstOrNull()
+        }.getOrNull()
+        return if (start?.wasForceStopped() == true) FORCE_STOP else null
+    }
+
     fun vendor(manufacturer: String = Build.MANUFACTURER, brand: String = Build.BRAND): String {
         val m = manufacturer.lowercase()
         val b = brand.lowercase()
@@ -94,7 +106,7 @@ object SystemKill {
         val p = prefs(app)
         if (exit.timestamp <= p.getLong(PREF_SEEN_AT, 0L)) return
         p.edit().putLong(PREF_SEEN_AT, exit.timestamp).apply()
-        val why = cleaner(exit.reason, exit.description) ?: oemCleaner(exit.reason, exit.description) ?: return
+        val why = cleaner(exit.reason, exit.description) ?: oemCleaner(exit.reason, exit.description) ?: forceStop(app) ?: return
         if (!ShareResume.sharingWhenKilled(app, exit.timestamp)) return
         val now = System.currentTimeMillis()
         p.edit()
@@ -109,7 +121,7 @@ object SystemKill {
         Handler(Looper.getMainLooper()).postDelayed({ ShareResume.onKilled(app) }, SETTLE_MS)
     }
 
-    private val KNOWN_WHYS = CLEANERS + listOf("OemCleaner", "SystemFreeze")
+    private val KNOWN_WHYS = CLEANERS + listOf("OemCleaner", "SystemFreeze", FORCE_STOP)
 
     // For the sharing report and the page's notice. No position, no circle.
     fun record(ctx: Context): JSONObject? {
@@ -245,7 +257,25 @@ class StarlingApp : android.app.Application() {
         runCatching { ShareResume.settleDefaults(this) }
         runCatching { FamilyWidget.follow(this) }
         runCatching { Find.restore(this) }
+        registerActivityLifecycleCallbacks(Windows)
         // The exit history is an IPC call; it waits for nothing that comes after it.
         appScope.launch { runCatching { SystemKill.onProcessStart(this@StarlingApp) } }
     }
+}
+
+// Tells the page's host when a screen other than the map is up.
+private object Windows : android.app.Application.ActivityLifecycleCallbacks {
+    override fun onActivityStarted(a: android.app.Activity) {
+        if (a !is MainActivity) PageHost.onScreen(true)
+    }
+
+    override fun onActivityStopped(a: android.app.Activity) {
+        if (a !is MainActivity) PageHost.onScreen(false)
+    }
+
+    override fun onActivityCreated(a: android.app.Activity, state: android.os.Bundle?) = Unit
+    override fun onActivityResumed(a: android.app.Activity) = Unit
+    override fun onActivityPaused(a: android.app.Activity) = Unit
+    override fun onActivitySaveInstanceState(a: android.app.Activity, state: android.os.Bundle) = Unit
+    override fun onActivityDestroyed(a: android.app.Activity) = Unit
 }

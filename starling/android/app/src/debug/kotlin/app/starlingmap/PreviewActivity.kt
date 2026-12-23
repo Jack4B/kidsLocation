@@ -33,7 +33,7 @@ class PreviewActivity : ComponentActivity() {
                 .put("eta", if (n == "Franek") JSONObject().put("place", "Dom").put("min", 12) else JSONObject.NULL)
         val focus = intent.getStringExtra("focus")
         Engine.publish(
-            JSONObject().put("circleName", "Przykład").put("sharing", true).put("unread", 2).put("ask", "ready")
+            JSONObject().put("circleName", "Przykład").put("sharing", true).put("profile", JSONObject().put("name", "Mama").put("emoji", "🦊").put("st", "W pracy").put("hue", 330)).put("unread", 2).put("ask", "ready")
                 .put("note", intent.getStringExtra("note") ?: "").put("focus", if (focus == "c") c else if (focus != null) a else JSONObject.NULL)
                 .put("members", JSONArray().put(m(a, "Zosia", "\uD83E\uDD8A", 30, "live", 2, .81, "Szkoła", null, true))
                     .put(m(b, "Franek", "\uD83D\uDC3B", 210, "live", 0, .16, null, "d", false))
@@ -56,6 +56,21 @@ class PreviewActivity : ComponentActivity() {
                     box.addView(host.createView(applicationContext, id, mgr.getAppWidgetInfo(id)), android.widget.LinearLayout.LayoutParams((w * d).toInt(), (h * d).toInt()).apply { bottomMargin = 50 })
                 }
                 setContentView(box); host.startListening(); return
+            }
+            "alive" -> {
+                val h = android.os.Handler(mainLooper); val app = applicationContext
+                fun go(c: Class<*>) = app.startActivity(Intent(app, c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                fun probe(tag: String) {
+                    val t = android.os.SystemClock.elapsedRealtime()
+                    PageHost.eval("setTimeout(()=>StarlingNative.pulse(0),300)")
+                    h.postDelayed({ android.util.Log.i("PV", "PV alive $tag answered=${PageHost.lastPulseAt > t} freezes=${PageHost.freezes} open=${PageHost.screenOpen}") }, 4000)
+                }
+                go(MainActivity::class.java)
+                h.postDelayed({ go(app.starlingmap.ui.PhoneActivity::class.java) }, 12000)
+                h.postDelayed({ probe("new") }, 110000)
+                h.postDelayed({ PageHost.onScreen(false) }, 116000)
+                h.postDelayed({ probe("old") }, 215000)
+                return
             }
             "phone" -> { startActivity(Intent(this, app.starlingmap.ui.PhoneActivity::class.java).putExtra("member", if (focus == "c") c else a)); finish(); return }
             "ring" -> { android.os.Handler(mainLooper).postDelayed({ Find.ring(this, "Mama") }, 5000); return }

@@ -68,7 +68,7 @@ class PhoneActivity : ComponentActivity() {
 internal class Trouble(val title: String, val fix: String?)
 
 private fun autostart(vendor: String) = when (vendor) {
-    "xiaomi" -> "Na tym telefonie: Ustawienia, Aplikacje, Blisko. Włącz „Autostart”, a w „Oszczędzanie baterii” wybierz „Brak ograniczeń”. Na liście ostatnich aplikacji przytrzymaj Blisko i kliknij kłódkę."
+    "xiaomi" -> "Na tym telefonie: Ustawienia, Aplikacje, Blisko. Włącz „Autostart”, a w „Oszczędzanie baterii” wybierz „Brak ograniczeń”. Na liście ostatnich aplikacji przytrzymaj Blisko i kliknij kłódkę, jeśli ją widać."
     "samsung" -> "Na tym telefonie: Ustawienia, Bateria, Limity użycia w tle. Dodaj Blisko do aplikacji, które nigdy nie są usypiane."
     "huawei" -> "Na tym telefonie: Ustawienia, Bateria, Uruchamianie aplikacji. Przy Blisko wyłącz zarządzanie automatyczne i zezwól na wszystko."
     "realme" -> "Na tym telefonie: Ustawienia, Bateria, Blisko. Zezwól na działanie w tle i automatyczne uruchamianie."
@@ -83,6 +83,7 @@ internal fun trouble(p: Person): Trouble? = when (p.phone?.why) {
     "killed" -> Trouble("Telefon niedawno zamknął Blisko", autostart(p.phone?.vendor ?: "other"))
     "saver" -> Trouble("Oszczędzanie baterii wyłącza lokalizację", "Na tym telefonie wyłącz tryb oszczędzania baterii.")
     "coarse" -> Trouble("Widać tylko przybliżoną pozycję", "Na tym telefonie: Ustawienia, Aplikacje, Blisko, Uprawnienia, Lokalizacja. Włącz „Użyj dokładnej lokalizacji”.")
+    "autostart" -> Trouble("Blisko nie wstanie samo po zamknięciu", autostart(p.phone?.vendor ?: "other"))
     "optimized" -> Trouble("Telefon może usypiać Blisko", autostart(p.phone?.vendor ?: "other"))
     "silent" -> Trouble("Telefon milczy", "Może nie mieć zasięgu, być wyłączony albo zamknąć Blisko. Najprościej otworzyć na nim Blisko.")
     else -> null
@@ -110,7 +111,7 @@ private fun PhoneScreen(p: Person?, back: () -> Unit) {
                 Note("Głośne wezwanie i wiadomość dla znalazcy działają, gdy na tym telefonie jest Blisko 2.2 lub nowsze, a aplikacja działa.")
                 return@Column
             }
-            RingCard(p.id, phone)
+            RingCard(p.id, phone, p.ts)
             LostCard(p.id, phone)
         }
     }
@@ -134,20 +135,26 @@ private fun StateCard(p: Person) {
 private fun order(name: String, id: String, args: JSONObject = JSONObject()) = Engine.command(name, args.put("id", id))
 
 @Composable
-private fun RingCard(id: String, phone: PhoneInfo) {
+private fun RingCard(id: String, phone: PhoneInfo, ts: Long) {
     Group("Głośne wezwanie") {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(
                 when (phone.ring) {
                     "on" -> "Telefon teraz dzwoni."
-                    "sent" -> "Wysłane. Zadzwoni, gdy telefon to odbierze, najdłużej przez 10 minut."
+                    "sending" -> "Wysyłam. Sprawdź internet w swoim telefonie, jeśli to trwa."
+                    "sent" -> "Wysłane. Zwykle dzwoni w ciągu 2 minut. Ostatni sygnał z tego telefonu: ${ago(System.currentTimeMillis(), ts)}."
+                    "missed" -> "Telefon nie odebrał wezwania przez 30 minut. Pewnie jest wyłączony, bez internetu albo zamknął Blisko."
                     else -> "Zadzwoni na cały głos przez 3 minuty, nawet gdy jest wyciszony."
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(bottom = 14.dp),
             )
-            if (phone.ring == null) MainButton("Zadzwoń głośno", Modifier.fillMaxWidth()) { order("phone.ring", id) }
-            else MainButton("Przestań dzwonić", Modifier.fillMaxWidth()) { order("phone.quiet", id) }
+            when (phone.ring) {
+                null -> MainButton("Zadzwoń głośno", Modifier.fillMaxWidth()) { order("phone.ring", id) }
+                "missed" -> MainButton("Zadzwoń jeszcze raz", Modifier.fillMaxWidth()) { order("phone.ring", id) }
+                "on" -> MainButton("Przestań dzwonić", Modifier.fillMaxWidth()) { order("phone.quiet", id) }
+                else -> MainButton("Anuluj wezwanie", Modifier.fillMaxWidth()) { order("phone.quiet", id) }
+            }
         }
     }
 }
@@ -164,10 +171,11 @@ private fun LostCard(id: String, phone: PhoneInfo) {
     var bad by remember { mutableStateOf(false) }
     Group("Telefon się zgubił") {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            val on = phone.lost == "on" || phone.lost == "sent"
+            val on = phone.lost == "on" || phone.lost == "sent" || phone.lost == "sending"
             Text(
                 when (phone.lost) {
                     "on" -> "Wiadomość jest na zablokowanym ekranie tego telefonu."
+                    "sending" -> "Wysyłam. Sprawdź internet w swoim telefonie, jeśli to trwa."
                     "sent" -> "Wysłane. Pokaże się, gdy telefon będzie miał internet."
                     "ending" -> "Zdejmuję wiadomość z tamtego ekranu."
                     else -> "Pokaż znalazcy numer i prośbę o kontakt na zablokowanym ekranie."
@@ -176,7 +184,7 @@ private fun LostCard(id: String, phone: PhoneInfo) {
                 modifier = Modifier.padding(bottom = 14.dp),
             )
             if (on) {
-                MainButton("Znalazł się, zdejmij wiadomość", Modifier.fillMaxWidth()) { order("phone.found", id) }
+                MainButton(if (phone.lost == "on") "Znalazł się, zdejmij wiadomość" else "Anuluj wiadomość", Modifier.fillMaxWidth()) { order("phone.found", id) }
             } else {
                 OutlinedTextField(
                     value = tel,

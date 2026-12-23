@@ -412,6 +412,18 @@ class StarlingBridge(private val app: Context) {
     }.getOrDefault(0L)
 
     // "autostart", "battery" or "app": the vendor screen, or Blisko's app settings when it is missing.
+    // One of the app's own screens is over the page and waits for its answers.
+    @JavascriptInterface
+    fun screenOpen(): Boolean = PageHost.screenOpen
+
+    // "Ochrona przed zamknięciem" in the native settings. False when there is no window to open it from.
+    @JavascriptInterface
+    fun openProtection(): Boolean {
+        if (!PageHost.windowShown) return false
+        ui { SettingsActivity.openProtection(it) }
+        return true
+    }
+
     @JavascriptInterface
     fun openKillHelp(which: String): Boolean = SystemKill.openHelp(app, which)
 

@@ -37,6 +37,8 @@ export function shareProblems(h) {
   if (h.fine === false && h.coarse === true) out.push("coarse");
   if (h.powerSave === true && SAVER_CUTS_LOCATION.has(h.saverLocationMode)) out.push("saver");
   if (h.battery === "optimized") out.push("optimized");
+  // Only a clear "off": most phones do not tell.
+  if (h.autostart === "off") out.push("autostart");
   return out;
 }
 
@@ -142,7 +144,7 @@ function exitLines(h) {
 }
 
 const CLEANERS = new Set(["LockScreenClean", "SwipeUpClean", "OneKeyClean"]);
-const OEM_CLEANERS = new Set(["OemCleaner", "SystemFreeze"]);
+const OEM_CLEANERS = new Set(["OemCleaner", "SystemFreeze", "ForceStop"]);
 const VENDORS = new Set(["xiaomi", "realme", "samsung", "huawei", "vivo", "other"]);
 const SKIP_WORDS = { keepSharing: "keep sharing off", background: "no location all the time", notifications: "notifications off" };
 
