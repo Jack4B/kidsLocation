@@ -6,6 +6,12 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude: wersje testowe 2.0 jako pre-release
+
+- Testy bez zmian (zmiana tylko w CI): 1350, 1316 ok, 0 błędów.
+- Każdy push do `wydanie/2.0` publikuje podpisany APK jako pre-release `test-apk-…` (bez „latest”). Obtainium domyślnie i przycisk aktualizacji w aplikacji pomijają pre-release, więc telefony rodziny go nie dostaną.
+- Plik zawiera to samo co zwykłe wydania (APK), bez `app-version.json`.
+
 ## 2026-12-23, Claude, R2-5b: nowy ekran główny (próbny)
 
 - Testy przed: 1349, 1315 ok, 0 błędów. Po: 1350, 1316 ok, 0 błędów, 34 pominięte.

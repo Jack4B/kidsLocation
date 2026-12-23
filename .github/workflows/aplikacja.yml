@@ -7,7 +7,7 @@ name: Aplikacja CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, wydanie/2.0]
     paths: ['starling/**', '.github/workflows/aplikacja.yml']
   pull_request:
     paths: ['starling/**', '.github/workflows/aplikacja.yml']
@@ -149,6 +149,18 @@ jobs:
           path: |
             ${{ steps.sign.outputs.apk }}
             ${{ steps.sign.outputs.meta }}
+      # Test builds of the 2.0 branch: a prerelease with a plain download link.
+      # GitHub's releases/latest skips prereleases, so neither Obtainium (by
+      # default) nor the in-app updater offers it to the family's phones.
+      - name: Publish a test prerelease (wydanie/2.0 push)
+        if: steps.sign.outputs.apk != '' && github.event_name == 'push' && github.ref == 'refs/heads/wydanie/2.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "test-${{ steps.sign.outputs.tag }}" \
+            "$GITHUB_WORKSPACE/${{ steps.sign.outputs.apk }}" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Test 2.0 (${{ steps.sign.outputs.tag }})" --notes "Wersja testowa z gałęzi wydanie/2.0, $GITHUB_SHA. Nie dla wszystkich telefonów."
       - name: Publish the signed APK as a release (main, on push or manual run; for Obtainium)
         if: steps.sign.outputs.apk != '' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
