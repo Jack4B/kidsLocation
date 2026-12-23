@@ -6,6 +6,14 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R2-0: porządki po Starlingu (gałąź `wydanie/2.0`)
+
+- Zrobiono: usunięto pliki niepotrzebne Blisko: `starling/fastlane/` (opisy sklepów), `starling/docs/fdroid/`, `starling/docs/play-listing.md`, wdrożenie Cloudflare (`relay/deploy.sh`, `relay/wrangler.toml`, skrypt `deploy` w `package.json`), nieaktywne CI i szablony upstreamu (`starling/.github/`), `CONTRIBUTING.md` i `SECURITY.md` upstreamu. `starling/README.md` (419 linii po angielsku) zastąpiony krótkim polskim opisem z wzmianką, że Blisko bazuje na Starlingu (GPL-3.0-or-later). `LICENSE`, `CHANGELOG.md` i noty w plikach zostają. `relay/d1sqlite.mjs` zostaje, bo używa go `relay/server.mjs` na CT8.
+- Nowa faza R2 w `docs/PLAN.md`; D5 w „poza zakresem” poprawione (wykrywanie wypadków jest teraz w zakresie, R2-6).
+- Czego nie zrobiono: Tor, kod pod przymusem, Panic, krąg demo, strona startowa w przeglądarce i katalogi de/es/fr/pt czekają na odpowiedź właściciela (pytania w dokumencie przeglądu).
+- Testy przed zmianą: 1324, 1290 zaliczone, 0 błędów, 34 pominięte. Po zmianie: 1324, 1290 zaliczone, 0 błędów, 34 pominięte. `check-clean.sh` czysty. Zmiana nie dotyka kodu aplikacji, więc na telefonie nic się nie zmienia.
+- Następny krok: R2-2 nowy układ ustawień, R2-1 aktualizacja z ustawień po wyborze źródła.
+
 ## 2026-12-09, Gemini, F5-25 / F5-4 / F5-1: wydanie 0.22.0, automatyczny `app-version.json` w CI, instrukcja dla rodziny i audyt bezpieczeństwa
 
 - Zrobiono:

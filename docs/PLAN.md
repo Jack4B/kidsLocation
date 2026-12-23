@@ -128,9 +128,24 @@ Uwagi: relay nadal nie odróżni miejsca od pozycji (ten sam rozmiar i szyfrowan
 miejsca przestają być tylko lokalne: zobaczy je każdy członek kręgu, także ten dodany
 później. Starsze klienty (do 0.17.1) mogą potraktować nieznany typ jak pozycję (F3-7).
 
+## Faza R2: przebudowa 2.0 (gałąź `wydanie/2.0`)
+
+Plan i przegląd: dokument „Blisko: przegląd i plan przebudowy” (2026-12-23). Wszystkie zadania
+trafiają do `wydanie/2.0`, do `main` tylko gotowe wydanie.
+
+| ID | Zadanie | Autor | Recenzja | Stan |
+|---|---|---|---|---|
+| R2-0 | Porządki: usunięcie plików po Starlingu niepotrzebnych Blisko (sklepy, Cloudflare, CI i szablony upstreamu), krótki README z wzmianką o Starlingu | C | Forge | PR otwarty |
+| R2-1 | Aktualizacja aplikacji z ustawień (pobranie, sprawdzenie podpisu, instalacja) | C | Forge | Czeka na wybór źródła |
+| R2-2 | Nowy układ ustawień w sześciu grupach | C | Forge | Do zrobienia |
+| R2-3 | Lokalna historia 30 dni (zaszyfrowana na telefonie) | C | Forge | Do zrobienia |
+| R2-4 | Warstwa silnika JS dla interfejsu natywnego | C | Forge | Czeka na decyzję o Compose |
+| R2-5 | Powłoka Compose: mapa, ustawienia, historia | C | Forge | Czeka na decyzję o Compose |
+| R2-6 | Niebezpieczne zdarzenia (wypadek, upadek) i alerty dziecka bez zmiany protokołu | C | Forge | Do zrobienia |
+
 ## Co celowo jest poza zakresem
 
-- Wykrywanie wypadków i raporty jazdy w stylu płatnych funkcji Life360 (D5).
+- Raporty jazdy i rankingi w stylu płatnych funkcji Life360 (D5). Wykrywanie wypadków właściciel włączył do zakresu 2026-12-23 (R2-6).
 - Konta, numery telefonów, logowanie przez usługi zewnętrzne.
 - Długa historia pozycji po stronie serwera.
 - Wersja dla przeglądarki jako miejsce przechowywania kręgu (upstream świadomie to blokuje).
