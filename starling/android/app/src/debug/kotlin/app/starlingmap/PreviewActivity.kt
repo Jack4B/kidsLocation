@@ -79,7 +79,7 @@ class PreviewActivity : ComponentActivity() {
                     .put("timeline", JSONArray().put(e("stay", 400, 330, "Dom", 0)).put(e("move", 330, 315, null, 1700)).put(e("stay", 315, 20, "Szkoła", 0)).put(e("move", 20, 2, null, 1700)))))
                     .put("summary", JSONObject().put(a, JSONObject().put("meters", 3400)))
                 thread {
-                    repeat(40) {
+                    repeat(200) {
                         Thread.sleep(250)
                         val week = JSONObject().put("ok", true).put("members", JSONObject().put(a, JSONObject().put("name", "Zosia").put("days", 6).put("meters", 48200).put("awayMs", 151200000L).put("maxKmh", 74)
                             .put("places", JSONArray().put(JSONObject().put("name", "Szkoła").put("visits", 5).put("ms", 108000000L)).put(JSONObject().put("name", "Basen").put("visits", 2).put("ms", 9000000L)).put(JSONObject().put("name", "Babcia").put("visits", 1).put("ms", 2700000L)))))
