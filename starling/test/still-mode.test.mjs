@@ -306,7 +306,7 @@ function settingsWith(still, settings) {
     still,
     background: null,
     forward: null,
-    lock: { enabled: false, hasBio: false, hasDuress: false, bioAvailable: false, autolockMs: 60000 },
+    lock: { enabled: false, hasBio: false, bioAvailable: false, autolockMs: 60000 },
     lockActions: {},
     onChange() {},
     onClose() {},

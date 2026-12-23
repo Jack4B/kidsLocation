@@ -3918,3 +3918,24 @@ body.native-shell #screen-map::before {
   pointer-events: none;
   background: linear-gradient(var(--surface-glass), transparent);
 }
+
+/* Places: "not there on time" */
+.place-late {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.late-pick .seg-cell {
+  flex: 1 1 auto;
+}
+
+.place-sum-late {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* One settings group opened on its own from the native settings. */
+.set-only .set-group > .set-title {
+  display: none;
+}

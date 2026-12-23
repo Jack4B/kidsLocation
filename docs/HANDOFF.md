@@ -6,6 +6,27 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R3-1 do R3-4: alert o spóźnieniu, zaawansowane, widżet, mniejsze APK (2.1.0)
+
+- Testy przed: 1354, 1320 ok, 0 błędów. Po: 1356, 1322 ok, 0 błędów, 34 pominięte. E2E `native_home` rozszerzone i zielone.
+- Właściciel: „Rób wszystkie 4”, a o kodzie pod przymusem: „Usuń”.
+- Alert o spóźnieniu (`late.js`): w edycji miejsca włącza się „Powiadom, gdy kogoś nie ma na czas”, wybiera osoby, godzinę i dni. O tej godzinie telefon sprawdza ostatnie pozycje. Osoba gdzie indziej to „nie jest w miejscu”, brak świeżego sygnału przez 5 minut to „nie wiadomo”. Mówi raz dziennie na osobę. Oczekiwanie nie wychodzi z telefonu, także przy wspólnym miejscu. Protokół bez zmian.
+- Granica: liczy strona w tle, więc działa wtedy, gdy powiadomienia o przyjściu, czyli gdy telefon rodzica sam udostępnia lokalizację. Obudzony ponad godzinę po terminie milczy.
+- Zaawansowane: osobny ekran z krótkimi wierszami. Każdy otwiera tylko swoją grupę ustawień webowych, a zamknięcie wraca do ustawień. Tor widać tylko tam, gdzie jest już włączony.
+- Kod pod przymusem usunięty z kodu, tłumaczeń i dokumentacji. Kod zapisany przez starszą wersję jest kasowany przy starcie, więc nic już nie wyczyści telefonu. Zwykła blokada zostaje.
+- Widżet (`FamilyWidget.kt`): do czterech osób, miejsce, godzina ostatniego sygnału, bateria. Nic nie zapisuje, bierze ostatnią migawkę silnika. Przy zablokowanej aplikacji i po wyczyszczeniu nie pokazuje nikogo. Dodaje się go z Ustawienia, Wygląd.
+- APK: R8 wycina nieużywany kod bibliotek (`proguard-rules.pro`), nazwy zostają czytelne.
+- Na telefonie: Miejsca, wybierz miejsce, włącz alert z godziną za dwie minuty dla kogoś, kto jest gdzie indziej. Dodaj widżet. Przejdź Ustawienia, Aplikacja, Zaawansowane.
+
+## 2026-12-23, Claude, R2-10: wydanie 2.0.0 na main
+
+- Testy przed: 1354, 1320 ok, 0 błędów. Po: 1354, 1320 ok, 0 błędów, 34 pominięte.
+- Właściciel po wersji testowej 115: „Jest ok, możemy wypchnąć tą wersję na Main”. Całe `wydanie/2.0` (PR #46 do #58) idzie na `main` z numerem `2.0.0`.
+- Zmienione tylko: numer wersji, `sw.js`, plan i instrukcja dla rodziny (nowe miejsca ustawień).
+- Protokół, szyfrowanie i serwer bez zmian, więc telefony z 0.22 i 2.0 działają w jednym kręgu. Serwera nie trzeba aktualizować.
+- Następne zadania: nowy branch od `main`. `wydanie/2.0` trzeba najpierw zrównać z `main`, jeśli ma znowu dawać wersje testowe.
+- Na telefonie: w Obtainium odśwież Blisko, zainstaluj 2.0.0, sprawdź, że krąg i czat zostały, potem Ustawienia, Aplikacja, Sprawdź aktualizację.
+
 ## 2026-12-23, Claude, R2-9: chowany panel i mapa w historii tras
 
 - Testy przed: 1351, 1317 ok, 0 błędów. Po: 1354, 1320 ok, 0 błędów, 34 pominięte.

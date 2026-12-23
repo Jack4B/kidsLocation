@@ -50,7 +50,7 @@ android {
         minSdk = 28
         targetSdk = 36
         versionCode = 2200 * 10000 + familyBuild
-        versionName = "0.22.0"
+        versionName = "2.1.0"
         manifestPlaceholders["relayHost"] = relayHost
         buildConfigField("String", "RELAY_HOST", "\"$relayHost\"")
         buildConfigField("String", "UPDATE_BASE", "\"$updateBase\"")
@@ -66,8 +66,9 @@ android {
             // Unsigned on purpose: tools/release-android.sh signs with apksigner
             // so F-Droid's reproducible-build flow can byte-compare the APK and
             // copy the developer signature onto its own rebuild.
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             vcsInfo.include = false
         }
     }

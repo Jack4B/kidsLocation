@@ -84,6 +84,7 @@ try {
         globalThis.StarlingNative = {
           nativeHome: () => true,
           setHome: (on) => globalThis.__home.push(on),
+          returnToSettings: () => (globalThis.__returned = (globalThis.__returned || 0) + 1),
           onEngineState: (json) => (globalThis.__snap = JSON.parse(json)),
         };
       });
@@ -209,6 +210,48 @@ try {
   await a.page.screenshot({ path: path.join(SHOTS, "native-circle.png") });
   await a.click("tab-map");
   await waitFor(home, "Map again");
+
+  // ---- one settings group at a time, and back to the native settings (R3)
+  for (const [focus, title] of [["share", "Udostępnianie"], ["keys", null], ["advanced", null], ["data", null], ["danger", null], ["about", null]]) {
+    await command("settings.web", { focus });
+    const seen = await waitFor(() => a.page.evaluate(() => {
+      const p = document.querySelector('[data-testid="settings-sheet"]');
+      return p && { groups: p.querySelectorAll(".set-group").length, title: p.querySelector(".ov-title").textContent, text: p.querySelector(".ov-body").textContent.length };
+    }), `settings ${focus}`);
+    check(`settings ${focus} is one group (${seen.title})`, seen.groups === 1 && seen.text > 20 && (!title || seen.title === title), JSON.stringify(seen));
+    await sleep(350);
+    await a.page.screenshot({ path: path.join(SHOTS, `native-set-${focus}.png`) });
+    const before = await a.page.evaluate(() => globalThis.__returned || 0);
+    await a.page.keyboard.press("Escape");
+    await waitFor(() => a.page.evaluate((n) => (globalThis.__returned || 0) === n + 1, before), `back from ${focus}`);
+  }
+
+  // ---- "not there on time": set in the place editor, told once (R3)
+  await a.page.evaluate(() => window.__starlingInternals.addPlace("Szkoła", 52.3, 21.3));
+  await command("tab.open", { tab: "places" });
+  await waitFor(() => a.page.evaluate(() => !!document.querySelector(".place-sum")), "the place row");
+  await a.page.evaluate(() => document.querySelector(".place-sum").click());
+  await a.page.evaluate(() => document.querySelector('[data-testid="place-late"] .switch').click());
+  await waitFor(() => a.page.evaluate(() => !!document.querySelector('[data-testid="place-late-time"]')), "the late editor");
+  const late = () => a.page.evaluate(() => window.__starlingInternals.state.places[0].late);
+  check("the only other person is chosen at once", (await late()).who[0] === kuba.id);
+  await a.page.evaluate(() => document.querySelector('[data-testid="place-late"]').scrollIntoView());
+  await sleep(400);
+  await a.page.screenshot({ path: path.join(SHOTS, "native-late.png") });
+  // Both days off in one go: neither tap may lose the other.
+  await a.page.evaluate(() => document.querySelectorAll('[data-testid="place-late-days"] .seg-cell:not(.sel)').forEach((c) => c.click()));
+  await waitFor(async () => (await late()).days.length === 7, "every day chosen");
+  await a.page.evaluate(() => {
+    const d = new Date(Date.now() - 60000);
+    const el = document.querySelector('[data-testid="place-late-time"]');
+    el.value = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    el.dispatchEvent(new Event("change"));
+  });
+  const told = await waitFor(() => a.page.evaluate(() => [...document.querySelectorAll(".toast")].map((x) => x.textContent).find((x) => x.includes("Kuba nie jest w miejscu: Szkoła")) || null), "the late alert", { timeout: 45000, nudge: a.nudge });
+  console.log(`  told: ${told}`);
+  check("it is settled for the day", (await late()).done?.ids?.[0] === kuba.id);
+  await a.click("tab-map");
+  await waitFor(home, "Map after places");
 
   for (const p of [a, b]) check(`${p.name}: no page errors`, p.errors.length === 0, p.errors.join(" | "));
 } catch (e) {
