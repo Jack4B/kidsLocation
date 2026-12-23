@@ -102,6 +102,11 @@ export function trapFocus(root, { autofocus = true } = {}) {
 // --------------------------------------------------------- overlay sheets
 
 const overlayStack = [];
+// Told whenever an overlay opens or closes (the native home dock hides under one).
+let overlayListener = null;
+export function onOverlayChange(fn) {
+  overlayListener = fn;
+}
 
 // `page` makes it a tab page instead of a sheet: full height above the
 // navigation bar, a big title and no close button, and no focus trap, because
@@ -142,6 +147,7 @@ export function openOverlay({ title, testid, className, onClose, page = false } 
     untrap();
     const i = overlayStack.indexOf(entry);
     if (i >= 0) overlayStack.splice(i, 1);
+    overlayListener?.();
     wrap.classList.remove("open");
     setTimeout(() => wrap.remove(), page ? 0 : 280);
     if (!page && prevFocus && document.contains(prevFocus)) prevFocus.focus?.();
@@ -149,6 +155,7 @@ export function openOverlay({ title, testid, className, onClose, page = false } 
   }
   entry.close = close;
   overlayStack.push(entry);
+  overlayListener?.();
   scrim.addEventListener("click", close);
   x.addEventListener("click", close);
   return { panel, body, close, setTitle: (t) => (titleEl.textContent = t) };

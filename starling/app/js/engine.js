@@ -21,7 +21,12 @@ export const COMMANDS = Object.freeze([
   "settings.open",
   "settings.web",
   "history.clear",
+  "tab.open",
+  "home.more",
 ]);
+
+// Tabs a native screen may open (R2-5b).
+export const TABS = Object.freeze(["map", "chat", "places", "circle"]);
 
 // Groups of the web settings sheet a native screen may open directly.
 export const WEB_FOCUS = Object.freeze(["lock", "keys", "rekey", "advanced"]);
@@ -125,6 +130,7 @@ export async function runCommand(handlers, name, args) {
   if (name === "member.focus" || name === "chat.open") {
     if (a.id != null && !/^[0-9a-f]{32}$/.test(String(a.id))) return { ok: false, error: "bad id" };
   }
+  if (name === "tab.open" && !TABS.includes(a.tab)) return { ok: false, error: "bad tab" };
   if (name === "settings.set" && !settingOk(a.key, a.value)) return { ok: false, error: "bad setting" };
   if (name === "settings.web" && a.focus != null && !WEB_FOCUS.includes(a.focus)) a = { ...a, focus: null };
   const fn = handlers[name];
