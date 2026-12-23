@@ -141,7 +141,7 @@ trafiają do `wydanie/2.0`, do `main` tylko gotowe wydanie.
 | R2-3 | Lokalna historia 30 dni na telefonie, ekran Historia w Compose | C | właściciel: bez recenzji | PR otwarty |
 | R2-4 | Warstwa silnika JS dla interfejsu natywnego (`engine.js`, `Engine.kt`) | C | właściciel: bez recenzji | Scalone (PR #47) |
 | R2-5 | Powłoka Compose: mapa, ustawienia, historia (decyzja: Compose z silnikiem JS w tle) | C | właściciel: bez recenzji | Ustawienia w PR #48, mapa i reszta do zrobienia |
-| R2-6 | Niebezpieczne zdarzenia (wypadek, upadek) i alerty dziecka bez zmiany protokołu | C | Forge | Do zrobienia |
+| R2-6 | Niebezpieczne zdarzenia (wypadek, upadek) i alerty dziecka bez zmiany protokołu | C | Forge | Część 1 w PR (wypadek i upadek), alerty dziecka dalej |
 
 ## Co celowo jest poza zakresem
 

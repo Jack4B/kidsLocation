@@ -44,6 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.starlingmap.BuildConfig
 import app.starlingmap.Engine
+import app.starlingmap.Danger
+import app.starlingmap.LocationService
+import app.starlingmap.MainActivity
 import app.starlingmap.Updater
 import android.content.Intent
 import android.net.Uri
@@ -160,6 +163,9 @@ private fun SettingsScreen(
                     }
                 }
                 item {
+                    Group("Wypadek i upadek") { DangerRows() }
+                }
+                item {
                     Group("Historia podróży") {
                         LinkRow("Pokaż historię", "Dni, postoje i trasy osób z kręgu") { openHistory() }
                         Divider()
@@ -258,6 +264,30 @@ private fun Label(title: String, note: String?, modifier: Modifier) {
             Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+// R2-6: on this phone, only while it shares its location. Native settings, the page never sees them.
+@Composable
+private fun DangerRows() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences(MainActivity.PREFS, android.content.Context.MODE_PRIVATE) }
+    var crash by remember { mutableStateOf(prefs.getBoolean(Danger.PREFS_CRASH, true)) }
+    var fall by remember { mutableStateOf(prefs.getBoolean(Danger.PREFS_FALL, false)) }
+    fun save(key: String, on: Boolean) {
+        prefs.edit().putBoolean(key, on).apply()
+        Danger.configure(ctx)
+        if (LocationService.running) Danger.armSensor(ctx.applicationContext)
+    }
+    SwitchRow("Wykrywaj wypadek w aucie", crash, "Mocne uderzenie w czasie jazdy i nagłe zatrzymanie") {
+        crash = it
+        save(Danger.PREFS_CRASH, it)
+    }
+    Divider()
+    SwitchRow("Wykrywaj upadek", fall, "Spadek, uderzenie i bezruch. Zużywa więcej baterii") {
+        fall = it
+        save(Danger.PREFS_FALL, it)
+    }
+    InfoRow("Najpierw pytamy", "Telefon pyta przez 30 s, czy wszystko w porządku. Bez odpowiedzi wysyła SOS z dopiskiem")
 }
 
 @Composable

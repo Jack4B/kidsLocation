@@ -1078,9 +1078,10 @@ function alertItems() {
       kind: "sos",
       title: t("SOS from {who}", { who }),
       text:
-        statusOf(rec, now) === "stale"
+        (dangerOf(rec) ? `${dangerOf(rec)}. ` : "") +
+        (statusOf(rec, now) === "stale"
           ? t("{who}'s phone stopped sending {ago} ago. The last position it sent is on the map.", { who, ago: fmtRelTime(now - rec.ts) })
-          : t("Their live position is on the map. It stays here until they check in."),
+          : t("Their live position is on the map. It stays here until they check in.")),
       toasted: true,
       actions: [
         { label: "Show on map", variant: "btn-primary", testid: "alert-sos-show", onClick: () => focusMember(rec.id) },
@@ -2138,6 +2139,7 @@ async function enterCircle() {
   await loadPlaces();
   await loadChat().catch((e) => window.__starlingErrors.push(`chat: ${String(e)}`));
   await loadHistory().catch((e) => window.__starlingErrors.push(`history: ${String(e)}`));
+  takeDanger();
   // A watch-only member is exactly who an SOS notification exists for, and
   // they may never touch the share toggle that used to be the only thing
   // that asked. Ask when a circle becomes real instead. Android silently
@@ -7622,6 +7624,9 @@ async function sendMsg(type, { share = true } = {}) {
     // plaintext as everything else; empty string means no caption.
     st: cleanText(state.profile?.st, 24),
   };
+  // A possible crash or fall rides on the caption of the SOS (R2-6).
+  if (state.sosActive && state.dangerNote) fields.st = cleanText(state.dangerNote, 24);
+
   const due = timerDue();
   if (due) fields.due = due;
   const ask = liveAsk();
@@ -7784,7 +7789,35 @@ async function checkInFromNotification() {
   report(await doCheckin({ share: true }));
 }
 
-async function fireSos() {
+// R2-6: the phone asked "Czy wszystko w porządku?" after a possible crash or
+// fall and nobody answered. An ordinary SOS whose caption says why: no new
+// field on the wire, every phone in the circle already shows it.
+// A function, not a const: alerts can render before this line of the module runs.
+function dangerNotes() {
+  return { crash: "Możliwy wypadek", fall: "Możliwy upadek" };
+}
+
+function takeDanger() {
+  if (state.demo || !state.gen) return;
+  let kind = "";
+  try {
+    kind = String(native()?.takeDanger?.() ?? "");
+  } catch {
+    return;
+  }
+  const note = Object.hasOwn(dangerNotes(), kind) ? dangerNotes()[kind] : "";
+  if (!note) return;
+  fireSos({ note }).catch((e) => window.__starlingErrors.push(`danger: ${String(e)}`));
+}
+globalThis.__bliskoDanger = takeDanger;
+
+// Only the two fixed notes, never a free caption, go into an SOS notification.
+function dangerOf(rec) {
+  return Object.values(dangerNotes()).includes(rec?.st) ? rec.st : "";
+}
+
+async function fireSos({ note = "" } = {}) {
+  state.dangerNote = note;
   navigator.vibrate?.([120, 60, 120]);
   if (!state.sosActive) sosSince = Date.now();
   state.sosActive = true;
@@ -8263,7 +8296,13 @@ function checkAlerts() {
       sosCardHidden.delete(rec.id);
       ui.toast(t("SOS from {who}", { who: rec.name || t("a member") }), "sos");
       navigator.vibrate?.([160, 80, 160, 80, 240]);
-      notifyEvent(t("SOS from {who}", { who }), t("Open Starling to see their live position."), `sos-${rec.id}`, "sos");
+      const danger = dangerOf(rec);
+      notifyEvent(
+        t("SOS from {who}", { who }),
+        danger ? `${danger}. ${t("Open Starling to see their live position.")}` : t("Open Starling to see their live position."),
+        `sos-${rec.id}`,
+        "sos",
+      );
     } else if (st === "checkin" && prev === "sos") {
       ui.toast(t("{who} checked in", { who }));
       cancelEventNotification(`sos-${rec.id}`);

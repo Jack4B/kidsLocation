@@ -55,4 +55,8 @@
     <string name="notif_location_on">Ligar a localização</string>
     <string name="notif_killed_title">Seu telefone fechou o Blisko</string>
     <string name="notif_killed_text">Sua família pode não ter visto você. Não feche o Blisko e abra a ajuda no app.</string>
+    <string name="danger_crash_title">Está tudo bem? Possível acidente</string>
+    <string name="danger_fall_title">Está tudo bem? Possível queda</string>
+    <string name="danger_text">Sem resposta em 30 s, o Blisko envia um SOS à família.</string>
+    <string name="danger_ok">Estou bem</string>
 </resources>

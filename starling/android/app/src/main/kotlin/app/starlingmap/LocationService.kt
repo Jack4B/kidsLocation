@@ -452,6 +452,8 @@ class LocationService : Service(), LocationListener {
         }
         running = true
         instance = this
+        Danger.configure(this)
+        Danger.armSensor(this)
         // startForeground itself throws if location permission vanished between
         // the activity's check and this callback; that stack is the framework's,
         // not the activity's try/catch, so it must be handled here.
@@ -613,7 +615,10 @@ class LocationService : Service(), LocationListener {
             .put("ts", location.time)
         if (!location.provider.isNullOrEmpty()) fix.put("prov", location.provider)
         if (location.hasAccuracy()) fix.put("acc", location.accuracy.toDouble())
-        if (location.hasSpeed()) fix.put("spd", location.speed.toDouble())
+        if (location.hasSpeed()) {
+            fix.put("spd", location.speed.toDouble())
+            Danger.onSpeed(this, location.speed.toDouble())
+        }
         if (location.hasBearing()) fix.put("hdg", location.bearing.toDouble())
         val acc = if (location.hasAccuracy()) location.accuracy.toDouble() else null
         val netOnly = location.provider == LocationManager.NETWORK_PROVIDER
@@ -852,6 +857,7 @@ class LocationService : Service(), LocationListener {
         val byUs = stopAsked
         running = false
         Forward.shareEnded()
+        Danger.stop(this)
         if (instance === this) instance = null
         ShareResume.serviceGone()
         if (!byUs) {

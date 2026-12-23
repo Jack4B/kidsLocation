@@ -41,6 +41,10 @@ class StarlingBridge(private val app: Context) {
     @JavascriptInterface
     fun onEngineReply(token: String, json: String) = Engine.reply(token, json)
 
+    // A possible crash or fall nobody answered (R2-6): the kind, once, or "".
+    @JavascriptInterface
+    fun takeDanger(): String = Danger.take(app)
+
     // Travel history (R2-3), for one member or the first one of the day.
     @JavascriptInterface
     fun openHistory(member: String?) = ui { a ->
