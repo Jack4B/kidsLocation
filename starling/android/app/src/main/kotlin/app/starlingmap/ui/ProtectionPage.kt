@@ -108,7 +108,7 @@ internal fun ProtectionPage() {
         }
     }
     Group("Lista ostatnich aplikacji") {
-        NativeSwitch(Protection.PREF_HIDE, false, "Ukryj Blisko na tej liście", "Nie da się go wtedy przypadkiem zamknąć przesunięciem palca ani czyszczeniem pamięci") {
+        NativeSwitch(Protection.PREF_HIDE, false, "Ukryj Blisko na tej liście", "Nikt go wtedy przypadkiem nie zamknie przesunięciem palca") {
             Protection.applyHide(ctx)
         }
     }

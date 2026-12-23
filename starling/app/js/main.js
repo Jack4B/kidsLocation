@@ -145,7 +145,7 @@ import { createPoller, createRoster, createSender, statusOf, displayStatus, sort
 import { buildSnapshot, runCommand } from "./engine.js";
 import { checkLate } from "./late.js";
 import {
-  applyOrder, addOrder, cleanNote, cleanTel, dropReplaced, dueOrders, emptyOwn, orderFields, ownProblems, phoneView,
+  applyOrder, addOrder, cleanNote, cleanTel, dropReplaced, dueOrders, emptyOwn, markOf, orderFields, ownProblems, phoneView,
   readPhoneMsg, sanitizeOrders, sanitizeOwn, settleOrders, stateFields, STATE_GAP_MS, STATE_RESEND_MS, VENDORS,
 } from "./phone.js";
 import { arrival } from "./eta.js";
@@ -3524,18 +3524,37 @@ async function onPhoneMsg(from, obj, ts) {
   if (!r) return;
   phoneOwn = r.own;
   await savePhone();
+  if (r.act === "pin") await takePin(msg, from);
   const n = native();
   const who = displayName(from, t("Someone"));
   try {
     if (r.act === "ring") n.phoneRing(who);
     else if (r.act === "quiet") n.phoneQuiet();
     else if (r.act === "lost") n.phoneLost(JSON.stringify({ tel: msg.tel, x: msg.x }));
-    else n.phoneLost("");
+    else if (r.act === "found") n.phoneLost("");
   } catch {
     // an older wrapper
   }
   phoneAnswer = true;
   phoneTick();
+}
+
+// The parent forgot the PIN and set a new one from their own phone. Only a phone in child
+// mode takes it: nobody can lock a grown-up's phone this way.
+async function takePin({ k, h }, from) {
+  const had = sanitizeGuard(await dbGet("shareGuard").catch(() => null));
+  if (!had) return;
+  shareGuard = sanitizeGuard({ v: 1, salt: k, hash: h });
+  guardOpenUntil = 0;
+  await dbSet("shareGuard", shareGuard);
+  ui.toast(t("{name} set a new parent PIN.", { name: displayName(from, t("Someone")) }));
+}
+
+// A phone in child mode cannot do this to others, or siblings would free each other.
+async function orderPin(id, pin) {
+  if (shareGuard || !phoneStates.get(id)?.guard) return;
+  const g = await makeGuard(pin);
+  return orderPhone("pin", id, { k: g.salt, h: g.hash });
 }
 
 // The phone itself ended it: the ring was silenced, or its owner has it back.
@@ -3556,7 +3575,7 @@ function phoneState() {
     // an older wrapper, or nothing was killed
   }
   const vendor = deviceVendor();
-  return { ...phoneOwn, p: ownProblems(shareProblems(currentHealth()), kill), m: VENDORS.includes(vendor) ? vendor : "other" };
+  return { ...phoneOwn, guard: !!shareGuard, p: ownProblems(shareProblems(currentHealth()), kill), m: VENDORS.includes(vendor) ? vendor : "other" };
 }
 
 // Sends what is due: waiting orders, and this phone's own state when it changed.
@@ -3634,7 +3653,7 @@ function orderPhone(op, id, extra = {}) {
   const self = placeSelf();
   if (!self || !state.pinned.has(id)) return;
   const s = phoneStates.get(id);
-  const after = op === "ring" || op === "quiet" ? s?.rc : s?.lc;
+  const after = markOf(op, s);
   phoneOrders = addOrder(phoneOrders, { op, to: id, c: self, after, ...extra });
   savePhone();
   scheduleEngineState();
@@ -6848,6 +6867,9 @@ async function setShareGuard(pin, on) {
   if (on) {
     shareGuard = await makeGuard(pin);
     await dbSet("shareGuard", shareGuard);
+    // A PIN sent before this one was chosen must not replace it.
+    phoneOwn = { ...phoneOwn, pc: Date.now() };
+    await savePhone();
   } else {
     const r = await checkPin(shareGuard, pin);
     shareGuard = r.guard;
@@ -6866,6 +6888,9 @@ async function setShareGuard(pin, on) {
   } catch {
     // older wrapper
   }
+  // The family's screens offer a new PIN only for a phone in child mode.
+  phoneAnswer = true;
+  phoneTick();
   return true;
 }
 
@@ -9277,6 +9302,7 @@ const engineHandlers = {
   "phone.quiet": ({ id }) => orderPhone("quiet", id),
   "phone.lost": ({ id, tel, x }) => orderPhone("lost", id, { tel: cleanTel(tel), x: cleanNote(x) }),
   "phone.found": ({ id }) => orderPhone("found", id),
+  "phone.pin": ({ id, pin }) => orderPin(id, pin),
   "profile.set": async (p) => {
     state.profile = { ...(state.profile || {}), ...p };
     await dbSet("profile", state.profile);
@@ -9313,6 +9339,7 @@ if (debugHooks()) window.__starlingApi = api;
 // object, and script running in this page is inside the circle already.
 if (debugHooks()) window.__starlingInternals = {
   state,
+  setShareGuard,
   addPlace,
   editPlace,
   sharePlace,

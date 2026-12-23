@@ -17,14 +17,8 @@ a=list(map(int,m.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2)" "$1") && adb 
 adb logcat -c
 ls -l starling/android/app/build/outputs/apk/debug/app-debug.apk | sed 's/^/CDP size /'
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
-prev --es screen settings; shot menu
-prev --es screen settings --es page Profile; shot profil
-prev --es screen settings --es page Protection; shot ochrona
-adb shell input swipe 500 1900 500 500; sleep 1; shot ochrona2
-prev --es screen phone --es ring sent --es lost sent; shot telefon
-prev --es screen phone --es ring missed --es theme dark; shot telefon2
-prev --es screen settings --es page Protection --es theme dark; shot ochronaD
-prev --es screen alive; sleep 220; shot alive
+prev --es screen phone --es pin ready; adb shell input swipe 500 1900 500 300; sleep 1; shot pin
+prev --es screen phone --es pin sent --es theme dark; adb shell input swipe 500 1900 500 300; sleep 1; shot pin2
 adb logcat -d | grep -A25 "FATAL EXCEPTION" | head -60
 adb logcat -d | grep -i "chromium.*CONSOLE\| PV " | tail -12
 exit 0

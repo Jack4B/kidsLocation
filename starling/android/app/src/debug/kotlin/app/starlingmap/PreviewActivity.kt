@@ -26,7 +26,7 @@ class PreviewActivity : ComponentActivity() {
         val a = "a".repeat(32); val b = "b".repeat(32); val c = "c".repeat(32)
         fun ph(n: String) = JSONObject().put("can", n != "Franek").put("vendor", "xiaomi")
             .put("why", if (n.startsWith("Babcia")) "killed" else JSONObject.NULL)
-            .put("ring", intent.getStringExtra("ring") ?: JSONObject.NULL).put("lost", intent.getStringExtra("lost") ?: JSONObject.NULL)
+            .put("ring", intent.getStringExtra("ring") ?: JSONObject.NULL).put("lost", intent.getStringExtra("lost") ?: JSONObject.NULL).put("pin", intent.getStringExtra("pin") ?: JSONObject.NULL)
         fun m(id: String, n: String, e: String, hue: Int, st: String, min: Int, bat: Double, place: String?, act: String?, ok: Boolean) =
             JSONObject().put("id", id).put("name", n).put("emoji", e).put("hue", hue).put("status", st).put("ts", now - min * 60000L)
                 .put("bat", bat).put("place", place ?: JSONObject.NULL).put("act", act ?: JSONObject.NULL).put("acc", 12).put("verified", ok).put("phone", ph(n))
