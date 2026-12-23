@@ -61,4 +61,15 @@
     <string name="danger_ok">Mir geht es gut</string>
     <string name="widget_empty">Open Blisko to see your family</string>
     <string name="widget_description">Who is where, and their battery</string>
+    <string name="find_channel">Telefon finden</string>
+    <string name="find_ring_title">Die Familie sucht dieses Telefon</string>
+    <string name="find_ring_text">%1$s lässt es klingeln, um es zu finden.</string>
+    <string name="find_ring_stop">Gefunden, stumm</string>
+    <string name="find_lost_title">Dieses Telefon ist verloren gegangen</string>
+    <string name="find_lost_text">Wenn du es hast, ruf bitte an: %1$s</string>
+    <string name="quick_omw">Komme gleich</string>
+    <string name="quick_ok">Mir geht es gut</string>
+    <string name="quick_call">Ruf mich an</string>
+    <string name="quick_sent">Gesendet</string>
+    <string name="quick_failed">Nicht gesendet. Öffne Blisko.</string>
 </resources>

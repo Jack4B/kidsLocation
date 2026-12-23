@@ -144,6 +144,12 @@ import { buildTimeline, peakKmh } from "./timeline.js";
 import { createPoller, createRoster, createSender, statusOf, displayStatus, sortMembers, staleAfter, SILENT_MS } from "./net.js";
 import { buildSnapshot, runCommand } from "./engine.js";
 import { checkLate } from "./late.js";
+import {
+  applyOrder, addOrder, cleanNote, cleanTel, dropReplaced, dueOrders, emptyOwn, orderFields, ownProblems, phoneView,
+  readPhoneMsg, sanitizeOrders, sanitizeOwn, settleOrders, stateFields, STATE_GAP_MS, STATE_RESEND_MS, VENDORS,
+} from "./phone.js";
+import { arrival } from "./eta.js";
+import { weekKeys, weekSummary } from "./week.js";
 import { addPoint, pointsOf, dayKey, dayStart, isDayKey, expiredDays, daySummary, mergeBuckets, HISTORY_DEFAULT_DAYS } from "./history.js";
 import { createOutbox } from "./outbox.js";
 import { createChatController, chatNotice } from "./chat.js";
@@ -2563,6 +2569,7 @@ function setupNet() {
   // Shared places wait for a sender like everything else; the resend check
   // runs once the new channel has had a minute to settle.
   setTimeout(() => resendPlacesIfDue().catch(() => {}), 60_000);
+  loadPhone().catch(() => {});
   const gen = state.gen;
   roster = createRoster({
     channelId: gen.channelId,
@@ -2586,6 +2593,7 @@ function setupNet() {
       if (msg) chat.receiveDm(from, msg, e, ts);
     },
     onPlace: (from, obj) => onPlaceMsg(from, obj),
+    onPhone: (from, obj, _e, ts) => onPhoneMsg(from, obj, ts),
   });
   let lastTsCache = null;
   const seedLastTs = (v) => {
@@ -3454,7 +3462,174 @@ function resendPlacesForNewcomers() {
   const grew = placePeers.channel !== null && (channel !== placePeers.channel || n > placePeers.n);
   placePeers = { channel, n };
   if (grew) resendPlacesIfDue(Date.now(), true).catch(() => {});
+  if (grew) phoneSentAt = 0;
 }
+
+// -------------------------------------- finding a phone, and why it is quiet
+// (phone.js and docs/PHONE.md). What this phone was told to do, what it asked
+// of others, and what the others say about themselves.
+let phoneOwn = emptyOwn();
+let phoneOrders = [];
+const phoneStates = new Map();
+let phoneSentAt = 0;
+let phoneSentKey = "";
+// Someone waits to hear what became of an order: answered at once, sharing or not.
+let phoneAnswer = false;
+let phoneSending = false;
+let phoneAgain = false;
+
+const canBeFound = () => typeof native()?.phoneRing === "function";
+
+async function loadPhone() {
+  const self = placeSelf();
+  if (!self) return;
+  const own = sanitizeOwn(await dbGet("phoneOwn").catch(() => null));
+  // Orders heard while this was loading are newer than what is stored.
+  if (phoneOwn.c !== self) {
+    phoneOwn = own.c === self ? own : emptyOwn(self);
+    // The message on the lock screen may have been cleared while no page was running.
+    phoneOwn.lost = native()?.phoneLostShown?.() === true;
+    phoneStates.clear();
+    phoneSentAt = 0;
+    phoneSentKey = "";
+  }
+  if (!phoneOrders.length) phoneOrders = sanitizeOrders(await dbGet("phoneOrders").catch(() => null));
+}
+
+const savePhone = () =>
+  Promise.all([dbSet("phoneOwn", phoneOwn), dbSet("phoneOrders", phoneOrders)]).catch((e) => window.__starlingErrors.push(`phone: ${String(e)}`));
+
+async function onPhoneMsg(from, obj, ts) {
+  const self = placeSelf();
+  if (!self || state.locked || from === self) return;
+  const msg = readPhoneMsg(obj);
+  if (!msg) return;
+  if (msg.op === "state") {
+    if ((phoneStates.get(from)?.ts || 0) >= ts) return;
+    phoneStates.set(from, { ...msg, ts });
+    phoneOrders = settleOrders(phoneOrders, { self, stateOf: (id) => phoneStates.get(id) });
+    scheduleEngineState();
+    return savePhone();
+  }
+  if (msg.to !== self) {
+    phoneOrders = dropReplaced(phoneOrders, self, msg);
+    return savePhone();
+  }
+  if (!canBeFound()) return;
+  if (phoneOwn.c !== self) await loadPhone();
+  const r = applyOrder(phoneOwn, msg);
+  if (!r) return;
+  phoneOwn = r.own;
+  await savePhone();
+  const n = native();
+  const who = displayName(from, t("Someone"));
+  try {
+    if (r.act === "ring") n.phoneRing(who);
+    else if (r.act === "quiet") n.phoneQuiet();
+    else if (r.act === "lost") n.phoneLost(JSON.stringify({ tel: msg.tel, x: msg.x }));
+    else n.phoneLost("");
+  } catch {
+    // an older wrapper
+  }
+  phoneAnswer = true;
+  phoneTick();
+}
+
+// The phone itself ended it: the ring was silenced, or its owner has it back.
+globalThis.__bliskoPhone = (what) => {
+  if (what === "quiet") phoneOwn = { ...phoneOwn, ring: false };
+  else if (what === "found") phoneOwn = { ...phoneOwn, lost: false };
+  else return;
+  phoneAnswer = true;
+  savePhone();
+  phoneTick();
+};
+
+function phoneState() {
+  let kill = null;
+  try {
+    kill = JSON.parse(native().systemKill() || "null");
+  } catch {
+    // an older wrapper, or nothing was killed
+  }
+  const vendor = deviceVendor();
+  return { ...phoneOwn, p: ownProblems(shareProblems(currentHealth()), kill), m: VENDORS.includes(vendor) ? vendor : "other" };
+}
+
+// Sends what is due: waiting orders, and this phone's own state when it changed.
+async function phoneTick() {
+  if (phoneSending) {
+    phoneAgain = true;
+    return;
+  }
+  const self = placeSelf();
+  if (!self || state.locked || !sender) return;
+  phoneSending = true;
+  try {
+    const now = Date.now();
+    phoneOrders = settleOrders(phoneOrders, { self, stateOf: (id) => phoneStates.get(id), now });
+    for (const o of dueOrders(phoneOrders, self, now)) {
+      await sender.send(orderFields(o));
+      phoneOrders = phoneOrders.map((x) => (x.w === o.w && x.to === o.to && x.op === o.op ? { ...x, at: now } : x));
+      await savePhone();
+    }
+    if (canBeFound() && phoneOwn.c === self) {
+      const s = phoneState();
+      const key = JSON.stringify(stateFields(s));
+      const changed = phoneSentKey !== key;
+      // Health alone goes out only while sharing: a phone that is off the map says nothing.
+      if (phoneAnswer || (state.sharing && (now - phoneSentAt >= STATE_RESEND_MS || (changed && now - phoneSentAt >= STATE_GAP_MS)))) {
+        await sender.send(stateFields(s));
+        phoneSentAt = now;
+        phoneSentKey = key;
+        phoneAnswer = false;
+      }
+    }
+  } catch {
+    // no network: the next tick tries again
+  } finally {
+    phoneSending = false;
+    if (phoneAgain) {
+      phoneAgain = false;
+      setTimeout(phoneTick, 0);
+    }
+  }
+  scheduleEngineState();
+}
+setInterval(phoneTick, 60_000);
+
+function orderPhone(op, id, extra = {}) {
+  const self = placeSelf();
+  if (!self || !state.pinned.has(id)) return;
+  const s = phoneStates.get(id);
+  const after = op === "ring" || op === "quiet" ? s?.rc : s?.lc;
+  phoneOrders = addOrder(phoneOrders, { op, to: id, c: self, after, ...extra });
+  savePhone();
+  scheduleEngineState();
+  return phoneTick();
+}
+
+// ------------------------------------------- quick replies in a notification
+
+// Who the last chat notice was from: null is the family, undefined is nobody yet.
+let quickPeer;
+
+function quickReply(which, tag) {
+  const text = { omw: t("Coming now"), ok: t("I'm OK"), call: t("Call me") }[which];
+  const asked = /^ask-([0-9a-f]{32})$/.exec(String(tag))?.[1];
+  let sent = false;
+  if (text && !state.locked && !state.demo && state.identity && sender) {
+    if (asked && which === "ok") {
+      doCheckin().catch(() => {});
+      sent = true;
+    } else if (asked ? state.pinned.has(asked) : tag === "chat" && quickPeer !== undefined) {
+      sent = chat.post(text, asked || quickPeer).ok;
+    }
+  }
+  if (sent) cancelEventNotification(tag);
+  native()?.quickResult?.(sent);
+}
+globalThis.__bliskoQuick = quickReply;
 
 function addPlace(name, lat, lon) {
   const id = newPlaceId();
@@ -3633,6 +3808,7 @@ function notifyChat(item, name) {
   try {
     // One tag for all of chat: a new message replaces the last notice
     // instead of stacking. The member slot names the chat, so a tap opens it.
+    quickPeer = item.peer || null;
     n.notifyDetail(note.title, note.body, "chat", "chat", "chat", note.onLock);
   } catch {
     // an older wrapper without the method
@@ -8890,6 +9066,15 @@ async function historyQuery(name, args) {
     }
     return { ok: true, day: args.day, summary: daySummary(bucket), members: out, basemap: basemapFor(), theme: resolvedTheme() };
   }
+  if (name === "history.week") {
+    const now = Date.now();
+    const buckets = [];
+    for (const day of weekKeys(now)) buckets.push({ day, bucket: (await histRead(histKey(circle, day), form)).value || {} });
+    const sums = weekSummary(buckets, state.places, now);
+    const out = {};
+    for (const [id, m] of Object.entries(sums)) out[id] = { name: id === circle ? state.profile?.name || "" : displayName(id, ""), ...m };
+    return { ok: true, members: out };
+  }
   return { ok: false, error: "unknown query" };
 }
 
@@ -8918,6 +9103,11 @@ function engineSnapshot() {
     placeOf: (id) => placeTracker.placeFor(id)?.name || null,
     unreadOf: (id) => (state.locked ? 0 : chat.unread(id)),
     verifiedOf: (id) => !!state.pinned.get(id)?.verified && !state.keyChanges.has(id),
+    phoneOf: (r) =>
+      state.demo || r.id === state.identity?.memberId
+        ? null
+        : phoneView({ status: displayStatus(r, now), bat: r.bat, state: phoneStates.get(r.id), orders: phoneOrders, self: state.identity?.memberId, id: r.id }),
+    etaOf: (r) => (displayStatus(r, now) === "live" && r.mode !== "coarse" && !placeTracker.placeFor(r.id) ? arrival(r.trail, state.places, now) : null),
     focus: state.locked ? null : focusedId,
     ask: focusedId && !state.locked ? askState(focusedId) : null,
     note: state.shareNote || "",
@@ -9034,6 +9224,10 @@ const engineHandlers = {
   "settings.open": () => openSettings(),
   "settings.web": ({ focus }) => openSettings(focus || null, { web: true }),
   "history.clear": () => clearHistory(),
+  "phone.ring": ({ id }) => orderPhone("ring", id),
+  "phone.quiet": ({ id }) => orderPhone("quiet", id),
+  "phone.lost": ({ id, tel, x }) => orderPhone("lost", id, { tel: cleanTel(tel), x: cleanNote(x) }),
+  "phone.found": ({ id }) => orderPhone("found", id),
 };
 
 globalThis.__bliskoEngine = {

@@ -46,6 +46,28 @@ class StarlingBridge(private val app: Context) {
     @JavascriptInterface
     fun takeDanger(): String = Danger.take(app)
 
+    // Finding this phone (R4-1): the page has checked who asks and that the order is new.
+    @JavascriptInterface
+    fun phoneRing(who: String) {
+        Find.ring(app, who.take(24))
+    }
+
+    @JavascriptInterface
+    fun phoneQuiet() {
+        Find.quiet(app)
+    }
+
+    @JavascriptInterface
+    fun phoneLost(json: String) {
+        Find.setLost(app, json.take(1024))
+    }
+
+    @JavascriptInterface
+    fun phoneLostShown(): Boolean = Find.lostShown(app)
+
+    @JavascriptInterface
+    fun quickResult(sent: Boolean) = QuickReply.result(app, sent)
+
     // R2-5b: whether the page should hand the map screen to the native dock, and when it does.
     @JavascriptInterface
     fun nativeHome(): Boolean = true

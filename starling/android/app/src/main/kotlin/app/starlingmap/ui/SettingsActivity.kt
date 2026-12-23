@@ -204,7 +204,7 @@ private fun MenuPage(snap: JSONObject?, c: Ctl, open: (Page) -> Unit) {
         LinkRow("Bezpieczeństwo", "Wypadek, blokada, zrzuty ekranu", Icons.Shield, Look.red) { open(Page.Safety) }
     }
     Group {
-        LinkRow("Rodzina", "Osoby, zaproszenia i klucze", Icons.People, Look.pink) { open(Page.Family) }
+        LinkRow("Rodzina", "Osoby, stan telefonów, zaproszenia", Icons.People, Look.pink) { open(Page.Family) }
         Divider()
         LinkRow("Historia podróży", if (days == 1) "1 dzień na tym telefonie" else "$days dni na tym telefonie", Icons.Route, Look.violet) { open(Page.History) }
     }
@@ -300,12 +300,27 @@ private fun DangerRows() {
 
 @Composable
 private fun FamilyPage(snap: JSONObject?, c: Ctl) {
+    val ctx = LocalContext.current
     val people = people(snap)
     if (people.isNotEmpty()) {
         Group("Osoby") {
             people.forEachIndexed { i, p ->
                 if (i > 0) Divider()
                 LinkRow(p.name, if (p.verified) "Numer sprawdzony" else "Sprawdź numer bezpieczeństwa", lead = { Avatar(p, 46.dp) }) { c.web("keys") }
+            }
+        }
+    }
+    if (people.isNotEmpty()) {
+        Group("Telefony rodziny") {
+            people.forEachIndexed { i, p ->
+                if (i > 0) Divider()
+                val state = when {
+                    p.phone?.lost == "on" || p.phone?.lost == "sent" -> "Oznaczony jako zgubiony"
+                    else -> trouble(p)?.title ?: if (p.phone?.can == true) "Wszystko działa" else "Brak informacji"
+                }
+                LinkRow(p.name, state, lead = { Avatar(p, 46.dp) }) {
+                    ctx.startActivity(Intent(ctx, PhoneActivity::class.java).putExtra(PhoneActivity.EXTRA_MEMBER, p.id))
+                }
             }
         }
     }

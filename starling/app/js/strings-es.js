@@ -1046,4 +1046,7 @@ export const es = {
   "No word whether {who} reached {place}": "No word whether {who} reached {place}",
   "Expected by {time}.": "Expected by {time}.",
   "Expected by {time}. Last signal at {seen}.": "Expected by {time}. Last signal at {seen}.",
+  "Coming now": "Ya voy",
+  "I'm OK": "Estoy bien",
+  "Call me": "Llámame",
 };

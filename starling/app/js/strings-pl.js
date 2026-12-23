@@ -1016,4 +1016,7 @@ export const pl = {
   "No word whether {who} reached {place}": "Nie wiadomo, czy {who} jest w miejscu: {place}",
   "Expected by {time}.": "Termin: {time}.",
   "Expected by {time}. Last signal at {seen}.": "Termin: {time}. Ostatni sygnał o {seen}.",
+  "Coming now": "Już idę",
+  "I'm OK": "Jestem OK",
+  "Call me": "Zadzwoń do mnie",
 };

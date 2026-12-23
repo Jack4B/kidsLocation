@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -127,7 +130,7 @@ private fun HistoryScreen(firstMember: String?, back: () -> Unit) {
     LaunchedEffect(day) {
         val d = day ?: return@LaunchedEffect
         data = null
-        data = ask("history.day", JSONObject().put("day", d))
+        data = if (d == WEEK) ask("history.week") else ask("history.day", JSONObject().put("day", d))
         val ms = data?.optJSONObject("members")
         if (ms != null && (member == null || !ms.has(member))) member = ms.keys().asSequence().firstOrNull()
     }
@@ -143,7 +146,8 @@ private fun HistoryScreen(firstMember: String?, back: () -> Unit) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 ScreenTitle(mine?.optString("name").orEmpty().ifEmpty { "Historia podróży" }, back)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                Chips(days.orEmpty().map { it to dayLabel(it) }, day) { day = it }
+                val chips = days.orEmpty().map { it to dayLabel(it) }
+                Chips(if (chips.isEmpty()) chips else listOf(WEEK to "7 dni") + chips, day) { day = it }
                 if (members != null && members.length() > 1) {
                     Chips(
                         members.keys().asSequence().map { it to members.optJSONObject(it)?.optString("name").orEmpty().ifEmpty { "Osoba" } }.toList(),
@@ -153,6 +157,10 @@ private fun HistoryScreen(firstMember: String?, back: () -> Unit) {
                 if (days != null && days!!.isEmpty() && error == null) {
                     Text("Brak zapisów. Historia zbiera się od teraz, gdy aplikacja odbiera pozycje.")
                 }
+            }
+            if (day == WEEK) {
+                if (mine != null) WeekList(mine)
+                return@Column
             }
             // The map stays put while the day scrolls under it.
             if (points != null) {
@@ -192,6 +200,57 @@ private fun HistoryScreen(firstMember: String?, back: () -> Unit) {
                     Note("Historia jest tylko na tym telefonie: to, co odebrał przez ostatnie $keep dni, gdy był włączony. Dotknij postoju albo drogi, żeby zobaczyć je na mapie.")
                 }
             }
+        }
+    }
+}
+
+private const val WEEK = "week"
+
+private fun hours(ms: Long): String {
+    val min = ms / 60_000
+    return if (min < 60) "$min min" else "${min / 60} h"
+}
+
+private fun times(n: Int) = if (n == 1) "raz" else "$n razy"
+
+// The last seven days of one person in a few numbers, then the places they were at.
+@Composable
+private fun WeekList(m: JSONObject) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 16.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 14.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Stat(km(m.optInt("meters")), "przebyte")
+            if (!m.isNull("awayMs")) Stat(hours(m.optLong("awayMs")), "poza domem")
+            if (!m.isNull("maxKmh")) Stat("${m.optInt("maxKmh")} km/h", "najszybciej")
+        }
+        val places = m.optJSONArray("places")
+        if (places != null && places.length() > 0) {
+            Group("Odwiedzone miejsca") {
+                for (i in 0 until places.length()) {
+                    val p = places.optJSONObject(i) ?: continue
+                    if (i > 0) Divider()
+                    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(16.dp, 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Label(p.optString("name"), times(p.optInt("visits")), Modifier.weight(1f))
+                        Text(hours(p.optLong("ms")), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+        }
+        Note("Policzone na tym telefonie z historii podróży, dni z zapisem: ${m.optInt("days")}. Czas poza domem liczy się od miejsca o nazwie „Dom”. Nic nie jest wysyłane.")
+    }
+}
+
+@Composable
+private fun RowScope.Stat(value: String, label: String) {
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp, modifier = Modifier.weight(1f).fillMaxHeight()) {
+        Column(Modifier.padding(14.dp, 16.dp)) {
+            Text(value, style = MaterialTheme.typography.titleLarge)
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

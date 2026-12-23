@@ -62,4 +62,15 @@
     <string name="danger_ok">Nic mi nie jest</string>
     <string name="widget_empty">Otwórz Blisko, żeby zobaczyć rodzinę</string>
     <string name="widget_description">Kto gdzie jest i ile ma baterii</string>
+    <string name="find_channel">Szukanie telefonu</string>
+    <string name="find_ring_title">Rodzina szuka tego telefonu</string>
+    <string name="find_ring_text">%1$s dzwoni, żeby go znaleźć.</string>
+    <string name="find_ring_stop">Mam go, wycisz</string>
+    <string name="find_lost_title">Ten telefon się zgubił</string>
+    <string name="find_lost_text">Jeśli go masz, zadzwoń: %1$s</string>
+    <string name="quick_omw">Już idę</string>
+    <string name="quick_ok">Jestem OK</string>
+    <string name="quick_call">Zadzwoń</string>
+    <string name="quick_sent">Wysłano</string>
+    <string name="quick_failed">Nie wysłano. Otwórz Blisko.</string>
 </resources>

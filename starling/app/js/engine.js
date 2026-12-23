@@ -7,6 +7,8 @@
 // relay address, invite links or chat text: a snapshot crosses into Kotlin
 // and must be safe to hold there.
 
+import { cleanTel } from "./phone.js";
+
 export const ENGINE_VERSION = 1;
 
 // Commands a native screen may send. Anything else is refused by name.
@@ -26,6 +28,10 @@ export const COMMANDS = Object.freeze([
   "member.unfocus",
   "member.ask",
   "map.style",
+  "phone.ring",
+  "phone.quiet",
+  "phone.lost",
+  "phone.found",
 ]);
 
 // Tabs a native screen may open (R2-5b).
@@ -76,6 +82,8 @@ function member(r, ctx) {
     place: ctx.placeOf(r.id),
     unread: ctx.unreadOf(r.id),
     verified: ctx.verifiedOf(r.id),
+    phone: ctx.phoneOf(r),
+    eta: ctx.etaOf(r),
   };
 }
 
@@ -87,6 +95,16 @@ export function buildSnapshot(inputs) {
     placeOf: (id) => str(inputs.placeOf?.(id), 24),
     unreadOf: (id) => Math.max(0, Number(inputs.unreadOf?.(id)) || 0),
     verifiedOf: (id) => inputs.verifiedOf?.(id) === true,
+    // How findable their phone is, and what may keep it quiet (phone.js phoneView).
+    phoneOf: (r) => {
+      const p = inputs.phoneOf?.(r);
+      if (!p) return null;
+      return { can: p.can === true, why: str(p.why, 16), vendor: str(p.vendor, 16), ring: str(p.ring, 8), lost: str(p.lost, 8) };
+    },
+    etaOf: (r) => {
+      const e = inputs.etaOf?.(r);
+      return e ? { place: str(e.place, 24), min: num(e.min) } : null;
+    },
   };
   const settings = {};
   for (const key of Object.keys(SETTABLE)) {
@@ -139,6 +157,10 @@ export async function runCommand(handlers, name, args) {
   if (a === null || typeof a !== "object" || Array.isArray(a)) a = {};
   if (name === "member.focus" || name === "member.ask" || name === "chat.open") {
     if (a.id != null && !/^[0-9a-f]{32}$/.test(String(a.id))) return { ok: false, error: "bad id" };
+  }
+  if (name.startsWith("phone.")) {
+    if (!/^[0-9a-f]{32}$/.test(String(a.id))) return { ok: false, error: "bad id" };
+    if (name === "phone.lost" && !cleanTel(a.tel)) return { ok: false, error: "bad phone" };
   }
   if (name === "tab.open" && !TABS.includes(a.tab)) return { ok: false, error: "bad tab" };
   if (name === "settings.set" && !settingOk(a.key, a.value)) return { ok: false, error: "bad setting" };
