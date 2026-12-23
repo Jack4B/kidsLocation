@@ -710,8 +710,8 @@ a.land-download {
   stroke: var(--accent);
   stroke-width: 2px;
   stroke-dasharray: 6 5;
-  fill: var(--accent-soft);
-  fill-opacity: 0.6;
+  fill: var(--accent);
+  fill-opacity: 0.1;
 }
 
 /* GPS accuracy radius around the focused member. */
@@ -2123,7 +2123,8 @@ a.land-download {
   position: absolute;
   left: 0;
   top: 0;
-  transform: translate(-50%, -22px);
+  transform: translate(calc(-50% + var(--dx, 0px)), -22px);
+  transition: transform var(--t-fast);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2170,16 +2171,15 @@ a.land-download {
   width: 96px;
   height: 96px;
   border-radius: 50%;
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-  opacity: 0.85;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent);
   z-index: 1;
   pointer-events: none;
 }
 
 /* You: the accent dot in its soft ring, with "You" in accent under it. */
 .mk-self {
-  transform: translate(-50%, -11px);
+  transform: translate(calc(-50% + var(--dx, 0px)), -11px);
 }
 
 .mk-self .mk-ava {
@@ -2859,17 +2859,21 @@ a.land-download {
 
 /* A segmented choice: a quiet track, the chosen cell filled solid with the
    accent, so the choice reads by fill and weight, not by hue alone. */
+/* Choices keep their whole word: when they do not fit side by side (a large
+   system font, six languages) they go on to a second row. */
 .seg {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
-  border-radius: var(--r-full);
+  border-radius: 28px;
   background: var(--surface-2);
 }
 
 .seg-cell {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: max-content;
+  max-width: 100%;
   min-height: 48px;
   padding: 6px 10px;
   border-radius: var(--r-full);

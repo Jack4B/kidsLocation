@@ -17,6 +17,8 @@ export const DEFAULT_VIEW = { lat: 52.07, lon: 19.48, zoom: 6 };
 // Close enough to read street names around a person.
 export const STREET_ZOOM = 16;
 const MOVE_MS = 400;
+const SPREAD_NEAR_PX = 48;
+const SPREAD_STEP_PX = 76;
 const easeOut = (t) => 1 - (1 - t) ** 3;
 
 // Warm DNS/TCP/TLS to the tile host, but only once a street basemap is actually
@@ -137,6 +139,29 @@ export function createMapView(container, { onMarkerTap } = {}) {
     return { root, emoji, name };
   }
 
+  // People at one spot stand side by side instead of on top of each other. Only
+  // the drawing shifts; the position stays true, and zooming in lets them part.
+  function spread() {
+    if (typeof map.latLngToLayerPoint !== "function") return;
+    const list = [];
+    for (const m of markers.values()) {
+      const p = map.latLngToLayerPoint(m.to || m.cur);
+      if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) list.push({ m, p });
+    }
+    const groups = [];
+    for (const it of list) {
+      const near = groups.find((g) => Math.hypot(g[0].p.x - it.p.x, g[0].p.y - it.p.y) < SPREAD_NEAR_PX);
+      if (near) near.push(it);
+      else groups.push([it]);
+    }
+    for (const g of groups) {
+      g.forEach(({ m }, i) => {
+        m.parts.root.style.setProperty("--dx", `${(i - (g.length - 1) / 2) * SPREAD_STEP_PX}px`);
+      });
+    }
+  }
+  map.on("zoomend", spread);
+
   function tick(now) {
     let active = false;
     for (const m of markers.values()) {
@@ -208,7 +233,7 @@ export function createMapView(container, { onMarkerTap } = {}) {
       born = true;
     }
     const { root, emoji, name } = m.parts;
-    emoji.textContent = data.self ? "" : initialOf(data.name) || data.emoji || "";
+    emoji.textContent = data.self ? "" : data.emoji || initialOf(data.name) || "";
     name.textContent = data.caption || data.name || "";
     root.style.setProperty("--m-hue", String(data.hue ?? 0));
     root.classList.toggle("mk-self", !!data.self);
@@ -231,6 +256,7 @@ export function createMapView(container, { onMarkerTap } = {}) {
     if (Number.isFinite(data.ts)) m.lastTs = Math.max(m.lastTs, data.ts);
     m.marker.setZIndexOffset(data.status === "sos" ? 900 : data.self ? 500 : 0);
     moveMarker(m, data.lat, data.lon);
+    spread();
     if (data.self) setRingCenter(data.lat, data.lon);
   }
 
@@ -246,6 +272,7 @@ export function createMapView(container, { onMarkerTap } = {}) {
     if (!m) return;
     m.marker.remove();
     markers.delete(id);
+    spread();
     clearTrail(id);
   }
 
