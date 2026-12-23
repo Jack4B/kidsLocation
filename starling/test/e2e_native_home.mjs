@@ -238,7 +238,8 @@ try {
   await a.page.evaluate(() => document.querySelector('[data-testid="place-late"]').scrollIntoView());
   await sleep(400);
   await a.page.screenshot({ path: path.join(SHOTS, "native-late.png") });
-  await a.page.evaluate(() => [...document.querySelectorAll('[data-testid="place-late-days"] .seg-cell:not(.sel)')].map((_, i) => i).forEach(() => document.querySelector('[data-testid="place-late-days"] .seg-cell:not(.sel)').click()));
+  // Both days off in one go: neither tap may lose the other.
+  await a.page.evaluate(() => document.querySelectorAll('[data-testid="place-late-days"] .seg-cell:not(.sel)').forEach((c) => c.click()));
   await waitFor(async () => (await late()).days.length === 7, "every day chosen");
   await a.page.evaluate(() => {
     const d = new Date(Date.now() - 60000);

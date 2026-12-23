@@ -2632,11 +2632,9 @@ function setupNet() {
     },
     onStatus: (s) => {
       state.netStatus = s;
-      if (s === "ok") {
-        pollOkAt = Date.now();
-        // Someone who sends nothing changes nothing, and is late all the same.
-        checkLatePlaces(pollOkAt);
-      }
+      if (s === "ok") pollOkAt = Date.now();
+      // Someone who sends nothing changes nothing, and is late all the same.
+      if (s === "ok") checkLatePlaces(pollOkAt);
       if (state.screen === "map") renderChrome();
     },
     onRetired: onRelayRetired,

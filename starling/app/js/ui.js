@@ -2171,9 +2171,12 @@ export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFenc
     const box = el("div", "field place-late");
     const late = place.late;
     const people = latePeople();
-    const set = (patch) => {
-      const { done: _done, ...cur } = late;
-      onLate?.(place.id, { ...cur, ...patch });
+    // From the newest state, not this drawing of it: two quick taps both count.
+    const set = (change) => {
+      const now = api.places().find((p) => p.id === place.id)?.late;
+      if (!now) return;
+      const { done: _done, ...cur } = now;
+      onLate?.(place.id, { ...cur, ...change(cur) });
     };
     const toggle = switchRow({
       label: "Tell me when someone is not here on time",
@@ -2208,7 +2211,7 @@ export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFenc
     whoBox.append(el("span", "field-label", "Who"));
     if (people.length) {
       whoBox.append(
-        pick(t("Who"), people.map((m) => ({ text: m.name, full: m.name, on: late.who.includes(m.id), tap: () => set({ who: flip(late.who, m.id) }) }))),
+        pick(t("Who"), people.map((m) => ({ text: m.name, full: m.name, on: late.who.includes(m.id), tap: () => set((c) => ({ who: flip(c.who, m.id) })) }))),
       );
       if (!people.some((m) => late.who.includes(m.id))) whoBox.append(el("p", "field-note", "Choose at least one person."));
     } else {
@@ -2221,7 +2224,7 @@ export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFenc
     time.value = late.at;
     time.dataset.testid = "place-late-time";
     time.addEventListener("change", () => {
-      if (validTime(time.value)) set({ at: time.value });
+      if (validTime(time.value)) set(() => ({ at: time.value }));
       else time.value = late.at;
     });
     timeBox.append(el("span", "field-label", "Should be here by"), time);
@@ -2236,7 +2239,7 @@ export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFenc
         text: day(n, "short").replace(".", ""),
         full: day(n, "long"),
         on: late.days.includes(n),
-        tap: () => set({ days: flip(late.days, n).sort() }),
+        tap: () => set((c) => ({ days: flip(c.days, n).sort() })),
       }))),
     );
     box.append(whoBox, timeBox, dayBox);
