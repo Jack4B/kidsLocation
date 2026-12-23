@@ -583,7 +583,8 @@ const members = () => (state.demo ? demoMembers : roster ? withNicks(roster.list
 // that is left after they are removed.
 const displayName = (id, fallback = t("A member")) =>
   members().find((r) => r.id === id)?.name || state.pinned.get(id)?.nick || state.pinned.get(id)?.name || fallback;
-const myHue = () => (state.identity ? hueFromMemberId(state.identity.memberId) : 205);
+// Picked on the profile screen, or the one that comes with the key.
+const myHue = () => state.profile?.hue ?? (state.identity ? hueFromMemberId(state.identity.memberId) : 205);
 
 // ------------------------------------------------------------------ theme
 
@@ -9276,8 +9277,8 @@ const engineHandlers = {
   "phone.quiet": ({ id }) => orderPhone("quiet", id),
   "phone.lost": ({ id, tel, x }) => orderPhone("lost", id, { tel: cleanTel(tel), x: cleanNote(x) }),
   "phone.found": ({ id }) => orderPhone("found", id),
-  "profile.set": async ({ name, emoji, st }) => {
-    state.profile = { ...(state.profile || {}), name, emoji, st };
+  "profile.set": async (p) => {
+    state.profile = { ...(state.profile || {}), ...p };
     await dbSet("profile", state.profile);
     if (state.sharing && !state.demo) sendLoc(true);
     render();

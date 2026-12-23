@@ -282,6 +282,25 @@ try {
   await waitFor(async () => (await told2()).at(-1)[0] === "lost" && (await told2()).at(-1)[1] === "", "the message is gone", both);
   await waitFor(async () => (await seenByB())?.lost === null, "Kuba is told it is gone", both);
   check("it rang once", (await told2()).filter(([k]) => k === "ring").length === 1);
+  await onB("phone.ring");
+  await waitFor(async () => (await told2()).filter(([k]) => k === "ring").length === 2, "a second call rings again", both);
+  await onB("phone.quiet");
+  await waitFor(async () => (await seenByB())?.ring === null, "and is called off", both);
+
+  // ---- the wrapper wakes the page only to listen
+  await onB("phone.ring");
+  await a.page.evaluate(() => globalThis.__bliskoListen());
+  check("one listen is enough to hear a call", (await told2()).filter(([k]) => k === "ring").length === 3, JSON.stringify(await told2()));
+  await onB("phone.quiet");
+
+  // ---- the profile, from the native screen to the other phone
+  check("a profile without a name is refused", JSON.parse(await command("profile.set", { name: " ", emoji: "\u{1F98A}" })).ok === false);
+  // B shares, so its next position carries the new look.
+  await b.page.evaluate((x) => globalThis.__bliskoEngine.command("profile.set", x), JSON.stringify({ name: "Kuba K", emoji: "\u{1F98A}", st: "W pracy", hue: 210 }));
+  const kubaSeen = () => a.page.evaluate((id) => JSON.parse(globalThis.__bliskoEngine.snapshot()).members.find((m) => m.id === id), kuba.id);
+  await waitFor(async () => (await kubaSeen())?.name === "Kuba K", "Marta sees the new name", both);
+  const k = await kubaSeen();
+  check("with the picture, colour and status", k.emoji === "\u{1F98A}" && k.hue === 210 && k.st === "W pracy", JSON.stringify(k));
 
   // ---- a quick reply under a question lands in the private chat
   await a.page.evaluate((id) => globalThis.__bliskoQuick("omw", `ask-${id}`), kuba.id);

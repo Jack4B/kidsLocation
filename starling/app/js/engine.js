@@ -169,7 +169,7 @@ export async function runCommand(handlers, name, args) {
     if (name === "phone.lost" && !cleanTel(a.tel)) return { ok: false, error: "bad phone" };
   }
   if (name === "profile.set") {
-    a = { name: cleanText(a.name, 24).trim(), emoji: cleanText(a.emoji, 8).trim(), st: cleanText(a.st, 24).trim() };
+    a = { name: cleanText(a.name, 24).trim(), emoji: cleanText(a.emoji, 8).trim(), st: cleanText(a.st, 24).trim(), ...(Number.isInteger(a.hue) && a.hue >= 0 && a.hue < 360 ? { hue: a.hue } : {}) };
     if (!a.name || !a.emoji) return { ok: false, error: "bad profile" };
   }
   if (name === "tab.open" && !TABS.includes(a.tab)) return { ok: false, error: "bad tab" };
