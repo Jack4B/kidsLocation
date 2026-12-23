@@ -44,6 +44,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.starlingmap.BuildConfig
 import app.starlingmap.Engine
+import app.starlingmap.Updater
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
@@ -171,6 +182,8 @@ private fun SettingsScreen(
                     Group("O aplikacji") {
                         InfoRow("Wersja", BuildConfig.VERSION_NAME)
                         Divider()
+                        UpdateRow()
+                        Divider()
                         LinkRow("Zaawansowane", "Relay, raport, eksport, wyczyszczenie danych") { web("advanced") }
                         Divider()
                         Text(
@@ -287,6 +300,88 @@ private fun ChoiceRow(title: String, choices: List<Pair<String, String>>, value:
                     label = { Text(label) },
                     modifier = Modifier.heightIn(min = 48.dp),
                 )
+            }
+        }
+    }
+}
+
+private sealed interface UpdateUi {
+    data object Idle : UpdateUi
+    data object Checking : UpdateUi
+    data object Current : UpdateUi
+    data class Offer(val offer: Updater.Offer) : UpdateUi
+    data class Downloading(val progress: Float) : UpdateUi
+    data object NeedsPermission : UpdateUi
+    data class Failed(val why: String) : UpdateUi
+}
+
+// "Sprawdź aktualizację": check, download, verify, then the system installer.
+@Composable
+private fun UpdateRow() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var ui by remember { mutableStateOf<UpdateUi>(UpdateUi.Idle) }
+
+    fun installNow(offer: Updater.Offer) {
+        if (!Updater.canInstall(ctx)) {
+            ui = UpdateUi.NeedsPermission
+            return
+        }
+        ui = UpdateUi.Downloading(0f)
+        scope.launch {
+            ui = runCatching {
+                val file = withContext(Dispatchers.IO) {
+                    Updater.download(ctx, offer) { p -> scope.launch { ui = UpdateUi.Downloading(p) } }
+                }
+                withContext(Dispatchers.IO) { Updater.install(ctx, file) }
+                UpdateUi.Idle
+            }.getOrElse { UpdateUi.Failed(it.message ?: "Nie udało się") }
+        }
+    }
+
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        val (title, note) = when (val u = ui) {
+            UpdateUi.Idle -> "Aktualizacja" to "Sprawdza GitHub, nic nie wysyła o rodzinie"
+            UpdateUi.Checking -> "Sprawdzam..." to null
+            UpdateUi.Current -> "Masz najnowszą wersję" to null
+            is UpdateUi.Offer -> "Jest wersja ${u.offer.versionName}" to "Android zapyta o zgodę na instalację"
+            is UpdateUi.Downloading -> "Pobieram..." to null
+            UpdateUi.NeedsPermission -> "Potrzebna zgoda" to "Pozwól Blisko instalować aplikacje, potem wróć tutaj"
+            is UpdateUi.Failed -> "Nie udało się" to u.why
+        }
+        Label(title, note, Modifier.fillMaxWidth())
+        val u = ui
+        if (u is UpdateUi.Downloading) {
+            LinearProgressIndicator(progress = { u.progress }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            when (u) {
+                is UpdateUi.Offer -> Button(onClick = { installNow(u.offer) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Pobierz i zainstaluj")
+                }
+                UpdateUi.NeedsPermission -> Button(
+                    onClick = {
+                        ctx.startActivity(
+                            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName)),
+                        )
+                        ui = UpdateUi.Idle
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Otwórz ustawienia") }
+                UpdateUi.Checking, is UpdateUi.Downloading -> Unit
+                else -> Button(
+                    onClick = {
+                        ui = UpdateUi.Checking
+                        scope.launch {
+                            ui = when (val r = withContext(Dispatchers.IO) { Updater.check(ctx) }) {
+                                Updater.Result.Current -> UpdateUi.Current
+                                is Updater.Result.Available -> UpdateUi.Offer(r.offer)
+                                is Updater.Result.Failed -> UpdateUi.Failed(r.why)
+                            }
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text("Sprawdź aktualizację") }
             }
         }
     }

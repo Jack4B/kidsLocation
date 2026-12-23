@@ -6,6 +6,14 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R2-1: aktualizacja aplikacji z ustawień
+
+- Źródło: GitHub Releases (wybór koordynatora wg rekomendacji z przeglądu, właściciel jeszcze nie potwierdził). Sprawdzone: `releases/latest/download/app-version.json` pobiera się bez tokenu (HTTP 200, repo publiczne). Zmiana źródła: zmienna `UPDATE_BASE` przy budowie (`build.gradle.kts`, `BuildConfig.UPDATE_BASE`).
+- Zrobiono: `Updater.kt` (sprawdzenie wersji, pobranie, SHA-256, ten sam pakiet i ten sam certyfikat, `PackageInstaller` z `USER_ACTION_REQUIRED`), `UpdateReceiver` (nieeksportowany, otwiera systemowe potwierdzenie). Uprawnienie `REQUEST_INSTALL_PACKAGES` (dopisane do listy w CI). Wiersz „Sprawdź aktualizację” w ekranie ustawień Compose, z paskiem postępu i przejściem do zgody „Instaluj nieznane aplikacje”. CI dopisuje do `app-version.json` pola `apk` i `sha256`; `apkUrl` zostaje dla telefonów 0.22. Opis w `docs/PODPIS-APK.md`, z wyjątkiem od zasady prywatności.
+- Czego nie zrobiono: sprawdzania w tle i powiadomienia o nowej wersji. Nie sprawdzone na telefonie: działa dopiero, gdy na GitHubie jest wydanie nowsze niż zainstalowane i z polami `apk`/`sha256`, czyli od pierwszego wydania 2.0.
+- Testy przed zmianą: 1332, 1298 zaliczone, 0 błędów, 34 pominięte. Po zmianie: 1336, 1302 zaliczone, 0 błędów, 34 pominięte (nowy `test/updater-source.test.mjs`).
+- Następny krok: R2-3 historia 30 dni.
+
 ## 2026-12-23, Claude, R2-5 i R2-2: pierwszy ekran Compose (ustawienia)
 
 - Zrobiono: Compose w Androidzie (wtyczka `org.jetbrains.kotlin.plugin.compose` 2.2.10, czyli Kotlin, który niesie AGP 9.3; BOM Compose, Material 3, `activity-compose`, Haze do efektu szkła). `compileSdk` 37.1, bo wymagają tego Compose 1.13 i Haze 1.7; `targetSdk` zostaje 36. Nowy `ui/SettingsActivity.kt` (Compose) i `ui/BliskoTheme.kt` (kolory z `tokens.css`): ustawienia w grupach Udostępnianie, Powiadomienia i alerty, Rodzina, Bezpieczeństwo, Wygląd, O aplikacji (wersja, wzmianka o Starlingu i licencji), pasek u góry ze szkłem. Zmiany idą przez `Engine.command("settings.set")`, więc `engine.js` dalej pilnuje dozwolonych kluczy i wartości. Rodzina, blokada i Zaawansowane otwierają stary arkusz w WebView na danej grupie (`settings.web`).
