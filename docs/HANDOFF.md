@@ -6,6 +6,15 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R2-6 część 1: wypadek i upadek
+
+- Testy przed: 1343, 1309 ok, 0 błędów, 34 pominięte. Po: 1346, 1312 ok, 0 błędów, 34 pominięte. Do tego `DangerLogicTest` (JVM, w CI).
+- `Danger.kt`: akcelerometr tylko gdy telefon udostępnia lokalizację. Wypadek: uderzenie od 4 g przy prędkości od 25 km/h i zatrzymanie w 20 s. Upadek (domyślnie wyłączony): spadek, uderzenie, 10 s bezruchu.
+- Najpierw powiadomienie z odliczaniem 30 s i przyciskiem „Nic mi nie jest”. Bez odpowiedzi strona wysyła zwykłe SOS z dopiskiem `st` „Możliwy wypadek” lub „Możliwy upadek”. Bez nowego rodzaju wiadomości i bez zmiany protokołu.
+- U rodzica dopisek trafia do karty SOS i powiadomienia (tylko te dwa stałe teksty, nigdy dowolny dopisek).
+- Ustawienia: grupa „Wypadek i upadek”.
+- Na telefonie: włącz udostępnianie, w ustawieniach włącz „Wykrywaj upadek”, upuść telefon na łóżko i zostaw go 10 s. Powinno pojawić się pytanie. „Nic mi nie jest” je zamyka, brak odpowiedzi wysyła SOS.
+
 ## 2026-12-23, Claude, R2-3: historia podróży do 30 dni
 
 - Gdzie: tylko na telefonie. Relay obcina ślad do 240 punktów na osobę (`TRAIL_CAP`), a ratchet kasuje klucze starszych okien, więc z serwera nie da się odczytać 30 dni. Każdy telefon zapisuje to, co sam odebrał (i swoje pozycje), bez zmian w protokole.

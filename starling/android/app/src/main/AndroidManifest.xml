@@ -101,6 +101,11 @@
             android:name=".UpdateReceiver"
             android:exported="false" />
 
+        <!-- "Nic mi nie jest" on a possible crash or fall. Not exported. -->
+        <receiver
+            android:name=".DangerReceiver"
+            android:exported="false" />
+
         <!-- Travel history (Compose). Not exported. -->
         <activity
             android:name=".ui.HistoryActivity"
