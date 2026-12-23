@@ -63,6 +63,7 @@ internal object Icons {
     val School = line("school", "M3 9l9-5 9 5-9 5z", "M7 11.5V16c3 2.5 7 2.5 10 0v-4.5")
     val Car = line("car", "M4 16v-4l2-5h12l2 5v4z", "M4 12h16", "M7 16v2", "M17 16v2")
     val Check = line("check", "M5 12.5l4.5 4.5L19 7.5")
+    val Close = line("close", "M6 6l12 12", "M18 6L6 18")
     val Back = line("back", "M15 5l-7 7 7 7")
     val Next = line("next", "M9 5l7 7-7 7")
 }

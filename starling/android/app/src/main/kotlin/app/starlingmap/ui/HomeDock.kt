@@ -3,6 +3,7 @@ package app.starlingmap.ui
 import android.content.Context
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -11,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -43,6 +46,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +73,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.starlingmap.Engine
+import app.starlingmap.MainActivity
 import app.starlingmap.PageHost
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -98,7 +103,20 @@ private fun Dock() {
     }
     val theme = snap?.optJSONObject("settings")?.optString("theme", "auto") ?: "auto"
     val density = LocalDensity.current
-    var sentDp by remember { mutableStateOf(-1) }
+    val ctx = LocalContext.current
+    // Small unless the person pulled it up; the choice outlives the app.
+    val prefs = remember { ctx.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE) }
+    var wide by remember { mutableStateOf(prefs.getBoolean(WIDE, false)) }
+    fun setWide(on: Boolean) {
+        wide = on
+        prefs.edit().putBoolean(WIDE, on).apply()
+    }
+    var dockDp by remember { mutableIntStateOf(-1) }
+    LaunchedEffect(dockDp) {
+        // CSS pixels are dp in the WebView, so the page can keep the map clear. Once per change, not per frame.
+        delay(120)
+        if (dockDp >= 0) PageHost.eval("document.documentElement.style.setProperty('--native-dock','${dockDp}px')")
+    }
     BliskoTheme(theme) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             AnimatedVisibility(
@@ -110,13 +128,7 @@ private fun Dock() {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .onGloballyPositioned { c ->
-                            // CSS pixels are dp in the WebView, so the page can keep the map's attribution clear.
-                            val dp = with(density) { c.size.height.toDp().value }.toInt()
-                            if (dp == sentDp) return@onGloballyPositioned
-                            sentDp = dp
-                            PageHost.eval("document.documentElement.style.setProperty('--native-dock','${dp}px')")
-                        }
+                        .onGloballyPositioned { c -> dockDp = with(density) { c.size.height.toDp().value }.toInt() }
                         .windowInsetsPadding(WindowInsets.navigationBars)
                         .padding(10.dp),
                 ) {
@@ -125,7 +137,8 @@ private fun Dock() {
                         color = MaterialTheme.colorScheme.surface,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         shadowElevation = 12.dp,
-                    ) { DockBody(snap) }
+                        modifier = Modifier.drags(wide) { setWide(it) },
+                    ) { Box(Modifier.animateContentSize()) { DockBody(snap, wide) { setWide(it) } } }
                 }
             }
         }
@@ -133,7 +146,7 @@ private fun Dock() {
 }
 
 @Composable
-private fun DockBody(snap: JSONObject?) {
+private fun DockBody(snap: JSONObject?, wide: Boolean, setWide: (Boolean) -> Unit) {
     val people = people(snap)
     val picked = snap?.takeIf { !it.isNull("focus") }?.optString("focus")
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -145,7 +158,12 @@ private fun DockBody(snap: JSONObject?) {
     }
     Column {
         val person = people.firstOrNull { it.id == picked }
-        if (person != null) PersonPanel(person, now, snap?.optString("ask") == "ready") else ListPanel(snap, people, now)
+        Handle(wide) { setWide(!wide) }
+        when {
+            person != null -> PersonPanel(person, now, snap?.optString("ask") == "ready", wide)
+            wide || people.isEmpty() -> ListPanel(snap, people, now)
+            else -> SmallPanel(snap, people) { setWide(true) }
+        }
     }
 }
 
@@ -169,7 +187,6 @@ private fun count(n: Int): String = when {
 
 @Composable
 private fun ListPanel(snap: JSONObject?, people: List<Person>, now: Long) {
-    Handle()
     Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
         if (people.isEmpty()) {
             Row(
@@ -184,13 +201,25 @@ private fun ListPanel(snap: JSONObject?, people: List<Person>, now: Long) {
                 MainButton("Zaproś") { openTab("circle") }
             }
         } else {
-            Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp)) {
-                Text(headline(people), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val last = people.maxOf { it.ts }
+            Row(Modifier.padding(start = 6.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(headline(people), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val last = people.maxOf { it.ts }
+                    Text(
+                        "${count(people.size)}, " + if (last <= 0) "brak sygnału" else if (now - last < 120_000) "dane sprzed chwili" else "ostatni sygnał ${ago(now, last)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                // The web sheet with the timer, the check-in and the rest.
                 Text(
-                    "${count(people.size)}, " + if (last <= 0) "brak sygnału" else if (now - last < 120_000) "dane sprzed chwili" else "ostatni sygnał ${ago(now, last)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "Więcej",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button) { Engine.command("home.more") }
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
                 )
             }
         }
@@ -207,18 +236,78 @@ private fun ListPanel(snap: JSONObject?, people: List<Person>, now: Long) {
             ShareState(snap?.optBoolean("sharing") == true, snap?.optString("note").orEmpty(), Modifier.weight(1f))
             SosHold()
         }
-        BottomTabs(
-            Tab.Map,
-            snap?.optInt("unread", 0) ?: 0,
-            Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).padding(5.dp),
-        ) { tab ->
-            when (tab) {
-                Tab.Map -> Unit
-                Tab.Chat -> openTab("chat")
-                Tab.Places -> openTab("places")
-                // The page asks for the PIN first in child mode.
-                Tab.Settings -> Engine.command("settings.open")
-            }
+        HomeTabs(snap)
+    }
+}
+
+@Composable
+private fun HomeTabs(snap: JSONObject?) {
+    BottomTabs(
+        Tab.Map,
+        snap?.optInt("unread", 0) ?: 0,
+        Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).padding(5.dp),
+    ) { tab ->
+        when (tab) {
+            Tab.Map -> Unit
+            Tab.Chat -> openTab("chat")
+            Tab.Places -> openTab("places")
+            // The page asks for the PIN first in child mode.
+            Tab.Settings -> Engine.command("settings.open")
+        }
+    }
+}
+
+// Folded: who is where in one row, SOS still under the thumb, and the bar. A
+// problem with sharing keeps its line, because nobody would open the panel to look for it.
+@Composable
+private fun SmallPanel(snap: JSONObject?, people: List<Person>, open: () -> Unit) {
+    val sharing = snap?.optBoolean("sharing") == true
+    val note = snap?.optString("note").orEmpty()
+    Column(Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (!sharing || note.isNotEmpty()) {
+            Text(
+                if (!sharing) "Rodzina Cię nie widzi, udostępnianie jest wyłączone" else note,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.fillMaxWidth().clip(CircleShape).clickable(role = Role.Button, onClick = open).padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.weight(1f).clip(CircleShape).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) { for (p in people) PersonChip(p) }
+            SosHold(small = true)
+        }
+        HomeTabs(snap)
+    }
+}
+
+@Composable
+private fun PersonChip(p: Person) {
+    val alarm = p.status == "sos" || p.status == "overdue"
+    val quiet = p.status == "stale" || p.status == "stopped"
+    val c = if (alarm) MaterialTheme.colorScheme.error else if (quiet) MaterialTheme.colorScheme.outline else Look.person(p.hue)
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(c.copy(alpha = 0.18f).compositeOver(MaterialTheme.colorScheme.surface))
+            .clickable(role = Role.Button) { Engine.command("member.focus", JSONObject().put("id", p.id)) }
+            .heightIn(min = 52.dp)
+            .padding(start = 6.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Avatar(p, 40.dp)
+        Column(Modifier.widthIn(max = 96.dp)) {
+            Text(p.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                whereText(p),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (alarm) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -252,42 +341,61 @@ private fun PersonCard(p: Person, now: Long) {
 
 private fun openTab(tab: String) = Engine.command("tab.open", JSONObject().put("tab", tab))
 
-// Tap or swipe up: the web sheet with the timer, the check-in and the rest.
-@Composable
-private fun Handle() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClickLabel = "Więcej", role = Role.Button) { Engine.command("home.more") }
-            .pointerInput(Unit) {
-                var moved = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { moved = 0f },
-                    onDragEnd = { if (moved < -20.dp.toPx()) Engine.command("home.more") },
-                ) { _, dy -> moved += dy }
-            }
-            .semantics { contentDescription = "Więcej: minutnik i dawanie znać" }
-            .height(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outlineVariant))
+private const val WIDE = "home_panel_wide"
+
+// Down folds the panel, up opens it, up again brings the web sheet with the rest.
+private fun Modifier.drags(wide: Boolean, setWide: (Boolean) -> Unit): Modifier = pointerInput(wide) {
+    var moved = 0f
+    detectVerticalDragGestures(
+        onDragStart = { moved = 0f },
+        onDragEnd = {
+            val far = 24.dp.toPx()
+            if (moved > far && wide) setWide(false)
+            if (moved < -far) if (wide) Engine.command("home.more") else setWide(true)
+        },
+    ) { change, dy ->
+        change.consume()
+        moved += dy
     }
 }
 
 @Composable
-private fun PersonPanel(p: Person, now: Long, canAsk: Boolean) {
+private fun Handle(wide: Boolean, toggle: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            // No ripple: it would paint a grey strip across the top of the panel.
+            .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = toggle)
+            .semantics { contentDescription = if (wide) "Zwiń panel" else "Rozwiń panel" }
+            .height(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.width(40.dp).height(5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)))
+    }
+}
+
+@Composable
+private fun PersonPanel(p: Person, now: Long, canAsk: Boolean, wide: Boolean) {
     val ctx = LocalContext.current
     Column(
-        Modifier.padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Avatar(p, 68.dp)
+            Avatar(p, 56.dp)
             Column(Modifier.weight(1f)) {
-                Text(p.name, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(p.name, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 WhereLine(p, now)
             }
             p.bat?.let { Battery(it) }
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable(role = Role.Button) { Engine.command("member.unfocus") },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Close, contentDescription = "Wróć do mapy", modifier = Modifier.size(20.dp)) }
         }
         p.st?.let { Text("„$it”", style = MaterialTheme.typography.bodyLarge) }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -299,7 +407,7 @@ private fun PersonPanel(p: Person, now: Long, canAsk: Boolean) {
                 ctx.startActivity(Intent(ctx, HistoryActivity::class.java).putExtra(HistoryActivity.EXTRA_MEMBER, p.id))
             }
         }
-        Surface(
+        if (wide) Surface(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -315,7 +423,6 @@ private fun PersonPanel(p: Person, now: Long, canAsk: Boolean) {
                 LinkRow("Więcej o tej osobie") { Engine.command("home.more") }
             }
         }
-        MainButton("Wróć do mapy", Modifier.fillMaxWidth()) { Engine.command("member.unfocus") }
     }
 }
 
@@ -327,7 +434,7 @@ private fun Action(icon: ImageVector, tint: Brush, label: String, enabled: Boole
             .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 88.dp)
+            .heightIn(min = 80.dp)
             .fillMaxHeight()
             .padding(6.dp, 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -370,7 +477,7 @@ private fun ShareState(sharing: Boolean, note: String, modifier: Modifier) {
 
 // Hold for 1.5 s, like the web button, so a pocket tap never sends one. The fill shows how long is left.
 @Composable
-private fun SosHold() {
+private fun SosHold(small: Boolean = false) {
     val scope = rememberCoroutineScope()
     var progress by remember { mutableFloatStateOf(0f) }
     val fill = Color.White.copy(alpha = 0.34f)
@@ -398,7 +505,7 @@ private fun SosHold() {
                 })
             }
             .heightIn(min = 56.dp)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = if (small) 14.dp else 20.dp),
     ) {
         Text("SOS", color = Color.White, style = MaterialTheme.typography.titleMedium)
         Text("przytrzymaj", color = Color.White, style = MaterialTheme.typography.labelSmall)

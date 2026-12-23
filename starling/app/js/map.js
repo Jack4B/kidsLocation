@@ -506,7 +506,7 @@ export function createMapView(container, { onMarkerTap } = {}) {
   // The padding keeps every framed marker out from under the floating
   // controls: the circle switcher on top, the button column on the right,
   // and the sheet with the SOS button at the bottom.
-  function fitAll(positions, { animate = false, maxZoom = STREET_ZOOM } = {}) {
+  function fitAll(positions, { animate = false, maxZoom = STREET_ZOOM, bottom = 300 } = {}) {
     const valid = (positions || []).filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
     if (!valid.length) return;
     const bounds = L.latLngBounds(valid.map((p) => [p.lat, p.lon]));
@@ -514,8 +514,9 @@ export function createMapView(container, { onMarkerTap } = {}) {
       // Keep every badge and its caption clear of the floating controls:
       // the circle pill and banners at the top, the round buttons on the
       // right, and the sheet with the SOS button at the bottom.
-      paddingTopLeft: [56, 150],
-      paddingBottomRight: [100, 300],
+      // The top one also holds a whole pin, which stands above its position.
+      paddingTopLeft: [56, 190],
+      paddingBottomRight: [100, bottom],
       maxZoom,
       animate: animate && !reduced.matches,
     });
