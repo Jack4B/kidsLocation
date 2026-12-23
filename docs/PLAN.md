@@ -143,7 +143,8 @@ trafiają do `wydanie/2.0`, do `main` tylko gotowe wydanie.
 | R2-5 | Powłoka Compose: mapa, ustawienia, historia (decyzja: Compose z silnikiem JS w tle) | C | właściciel: bez recenzji | Ustawienia (#48), historia (#50), ekran główny (R2-7). Czat i miejsca: R2-8 (strony w WebView, nowy wygląd) |
 | R2-6 | Niebezpieczne zdarzenia (wypadek, upadek) i alerty dziecka bez zmiany protokołu | C | Forge | Zrobione (wypadek, upadek, wyłączona lokalizacja) |
 | R2-7 | Ekran główny i ustawienia według makiety wybranej przez właściciela, zrzuty ekranu za przełącznikiem | C | właściciel: bez recenzji | Scalone (PR #56) |
-| R2-8 | Nowy wygląd wszystkich ekranów, mapa OpenFreeMap, czat jako lista rozmów, miejsca | C | właściciel: bez recenzji | PR otwarty |
+| R2-8 | Nowy wygląd wszystkich ekranów, mapa OpenFreeMap, czat jako lista rozmów, miejsca | C | właściciel: bez recenzji | Scalone (PR #57) |
+| R2-9 | Chowany panel na mapie, prawdziwa mapa w historii tras | C | właściciel: bez recenzji | PR otwarty |
 
 ## Co celowo jest poza zakresem
 

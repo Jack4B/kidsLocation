@@ -663,13 +663,12 @@ a.land-download {
 }
 
 .leaflet-container .leaflet-control-attribution {
-  background: var(--surface);
+  background: var(--surface-glass);
   color: var(--ink-2);
-  font-size: 0.6875rem;
-  padding: 3px 8px;
+  font-size: 10px;
+  padding: 1px 7px;
   border-radius: var(--r-sm);
-  box-shadow: var(--float-ring);
-  margin: 0 0 10px 10px !important;
+  margin: 0 0 6px 14px !important;
 }
 
 .leaflet-container .leaflet-control-attribution a {

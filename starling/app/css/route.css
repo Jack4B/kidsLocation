@@ -1,0 +1,57 @@
+/* The day's route in the history screen (route.html). */
+
+.rt #map {
+  bottom: 0;
+}
+
+.rt .leaflet-bottom.leaflet-left {
+  bottom: 0;
+}
+
+.rt-wrap {
+  background: none;
+  border: 0;
+}
+
+.rt-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -14px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.rt-dot {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: var(--g-green);
+  box-shadow: 0 3px 8px rgba(10, 30, 40, 0.35);
+  color: #ffffff;
+  font: 700 12px/1 var(--font);
+}
+
+.rt-last .rt-dot {
+  background: var(--g-violet);
+}
+
+.rt-name {
+  max-width: 130px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font: 700 12px/1.1 var(--font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

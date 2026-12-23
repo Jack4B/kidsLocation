@@ -6,6 +6,16 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R2-9: chowany panel i mapa w historii tras
+
+- Testy przed: 1351, 1317 ok, 0 błędów. Po: 1354, 1320 ok, 0 błędów, 34 pominięte.
+- Właściciel po wersji 112: „za dużo miejsca zajmuje dolny panel, może trzeba zrobić chowany? Historia tras nie ma mapy”.
+- Panel (`ui/HomeDock.kt`) startuje zwinięty: osoby w jednym rzędzie, SOS i pasek zakładek. Przeciągnięcie w górę albo dotknięcie uchwytu rozwija go, w dół zwija. Telefon pamięta wybór. Kłopot z udostępnianiem widać też w zwiniętym.
+- Rozwinięty ma przycisk „Więcej” (minutnik, danie znaku). Panel osoby jest niższy, szczegóły pokazuje po rozwinięciu, wraca się krzyżykiem.
+- Historia: prawdziwa mapa (`ui/RouteMap.kt`, `app/route.html`, `app/js/routeview.js`). Kolor trasy według prędkości, przerywana linia to cisza ponad 10 minut, postoje mają numery. Dotknięcie postoju albo drogi przybliża je na mapie. Osobny WebView bez mostka do silnika dostaje tylko punkty osoby na ekranie. Styl „Offline” nie pobiera niczego.
+- „Pokaż wszystkich” zostawia miejsce na całą pinezkę pod górnym paskiem i liczy wysokość panelu.
+- Na telefonie: zwiń i rozwiń panel, dotknij osoby, Trasa, dotknij postoju, przesuń mapę.
+
 ## 2026-12-23, Claude, R2-8: nowy wygląd wszystkich ekranów, nowa mapa, czat jako lista
 
 - Testy przed: 1351, 1317 ok, 0 błędów. Po: 1351, 1317 ok, 0 błędów, 34 pominięte. Do tego e2e: ekran główny, czat, arkusz, karta osoby, tryb dziecka, wspólne miejsca.

@@ -695,6 +695,13 @@ if (debugHooks()) window.__starlingState = () => {
   };
 };
 
+// The room the native panel takes at the bottom, or the web sheet's own.
+function dockRoom() {
+  if (!document.body.classList?.contains?.("native-home")) return 300;
+  const dock = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--native-dock"), 10);
+  return Number.isFinite(dock) ? dock + 60 : 300;
+}
+
 // Frames everyone with a position, you included: the same set renderMarkers draws.
 function fitEveryone({ animate = true } = {}) {
   if (!mapView) return false;
@@ -702,7 +709,7 @@ function fitEveryone({ animate = true } = {}) {
   const pts = members().filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lon));
   if (state.me && Number.isFinite(state.me.lat) && Number.isFinite(state.me.lon)) pts.push({ lat: state.me.lat, lon: state.me.lon });
   if (!pts.length) return false;
-  mapView.fitAll(pts, { animate });
+  mapView.fitAll(pts, { animate, bottom: dockRoom() });
   return true;
 }
 
@@ -8865,7 +8872,7 @@ async function historyQuery(name, args) {
         timeline: buildTimeline(pts, { now: start + 24 * 60 * 60 * 1000 - 1, windowMs: 24 * 60 * 60 * 1000, places: state.places, max: 200 }),
       };
     }
-    return { ok: true, day: args.day, summary: daySummary(bucket), members: out };
+    return { ok: true, day: args.day, summary: daySummary(bucket), members: out, basemap: basemapFor(), theme: resolvedTheme() };
   }
   return { ok: false, error: "unknown query" };
 }

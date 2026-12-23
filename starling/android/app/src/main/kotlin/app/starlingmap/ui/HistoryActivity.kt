@@ -4,8 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,19 +20,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -46,10 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.starlingmap.Engine
@@ -60,14 +57,13 @@ import java.util.Date
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
-import kotlin.math.cos
 import kotlin.math.max
 import org.json.JSONArray
 import org.json.JSONObject
 
 // Travel history (R2-3): up to 30 days of what this phone recorded, per day
 // and person. The data stays in the page's store; this asks for one day at a
-// time through Engine.query and draws the route as a sketch, no map tiles.
+// time through Engine.query and shows the route on the map (RouteMap.kt).
 class HistoryActivity : ComponentActivity() {
 
     companion object {
@@ -137,47 +133,63 @@ private fun HistoryScreen(firstMember: String?, back: () -> Unit) {
     }
 
     Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground, modifier = Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().glow()) {
+        Column(Modifier.fillMaxSize().glow().windowInsetsPadding(WindowInsets.statusBars)) {
             val members = data?.optJSONObject("members")
             val mine = member?.let { members?.optJSONObject(it) }
             val list = entries(mine?.optJSONArray("timeline"))
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = WindowInsets.systemBars.add(WindowInsets(left = 16.dp, right = 16.dp, bottom = 16.dp)).asPaddingValues(),
-            ) {
-                item { ScreenTitle(mine?.optString("name").orEmpty().ifEmpty { "Historia podróży" }, back) }
-                error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
-                item {
-                    Chips(days.orEmpty().map { it to dayLabel(it) }, day) { day = it }
-                }
+            val points = mine?.optJSONArray("points")?.takeIf { it.length() > 0 }
+            // The stop or trip the map is looking at; a tap on it again shows the whole day.
+            var picked by remember(member, data) { mutableStateOf<Entry?>(null) }
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                ScreenTitle(mine?.optString("name").orEmpty().ifEmpty { "Historia podróży" }, back)
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Chips(days.orEmpty().map { it to dayLabel(it) }, day) { day = it }
                 if (members != null && members.length() > 1) {
-                    item {
-                        Chips(
-                            members.keys().asSequence().map { it to members.optJSONObject(it)?.optString("name").orEmpty().ifEmpty { "Osoba" } }.toList(),
-                            member,
-                        ) { member = it }
-                    }
+                    Chips(
+                        members.keys().asSequence().map { it to members.optJSONObject(it)?.optString("name").orEmpty().ifEmpty { "Osoba" } }.toList(),
+                        member,
+                    ) { member = it }
                 }
                 if (days != null && days!!.isEmpty() && error == null) {
-                    item { Text("Brak zapisów. Historia zbiera się od teraz, gdy aplikacja odbiera pozycje.") }
+                    Text("Brak zapisów. Historia zbiera się od teraz, gdy aplikacja odbiera pozycje.")
                 }
-                mine?.optJSONArray("points")?.let { pts ->
-                    if (pts.length() > 1) item { RouteSketch(pts) }
+            }
+            // The map stays put while the day scrolls under it.
+            if (points != null) {
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth().weight(1.1f).padding(horizontal = 12.dp),
+                ) {
+                    RouteMap(
+                        JSONObject()
+                            .put("points", points)
+                            .put("timeline", mine?.optJSONArray("timeline") ?: JSONArray())
+                            .put("basemap", data?.optString("basemap"))
+                            .put("theme", if (Look.dark) "dark" else "light")
+                            .toString(),
+                        picked?.let { it.start to it.end },
+                    )
                 }
+            }
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = WindowInsets.navigationBars.add(WindowInsets(left = 16.dp, right = 16.dp, bottom = 16.dp)).asPaddingValues(),
+            ) {
                 if (mine != null) {
                     val sum = data?.optJSONObject("summary")?.optJSONObject(member!!)
                     item {
                         Text(
                             km(sum?.optInt("meters") ?: 0) + " w ciągu dnia",
                             style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.padding(vertical = 16.dp),
+                            modifier = Modifier.padding(vertical = 14.dp),
                         )
                     }
                 }
-                itemsIndexed(list) { i, e -> EntryLine(e, i == list.lastIndex) }
+                itemsIndexed(list) { i, e -> EntryLine(e, i == list.lastIndex, e == picked) { picked = if (e == picked) null else e } }
                 item {
-                    Spacer(Modifier.height(20.dp))
-                    Note("Historia jest tylko na tym telefonie: to, co odebrał przez ostatnie $keep dni, gdy był włączony.")
+                    Spacer(Modifier.height(12.dp))
+                    Note("Historia jest tylko na tym telefonie: to, co odebrał przez ostatnie $keep dni, gdy był włączony. Dotknij postoju albo drogi, żeby zobaczyć je na mapie.")
                 }
             }
         }
@@ -221,7 +233,7 @@ private fun Chips(choices: List<Pair<String, String>>, value: String?, pick: (St
 
 // One stop or trip on the day's line: when, what, how long.
 @Composable
-private fun EntryLine(e: Entry, last: Boolean) {
+private fun EntryLine(e: Entry, last: Boolean, on: Boolean, pick: () -> Unit) {
     val mins = max(1L, (e.end - e.start) / 60000)
     val span = if (mins < 60) "$mins min" else "${mins / 60} h ${mins % 60} min"
     val detail = if (e.stay) {
@@ -229,7 +241,15 @@ private fun EntryLine(e: Entry, last: Boolean) {
     } else {
         "$span, ${km(e.meters)}" + (e.maxKmh?.let { ", najwięcej $it km/h" } ?: "")
     }
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .then(if (on) Modifier.background(MaterialTheme.colorScheme.primaryContainer) else Modifier)
+            .clickable(role = Role.Button, onClick = pick)
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
         Text(
             hm(e.start),
             style = MaterialTheme.typography.bodyMedium,
@@ -248,38 +268,6 @@ private fun EntryLine(e: Entry, last: Boolean) {
         Column(Modifier.weight(1f).padding(top = 1.dp, bottom = 22.dp)) {
             Text(if (e.stay) (e.place ?: "Postój") else "W drodze", style = MaterialTheme.typography.titleMedium)
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-// The day's route as a line in its own box: north up, scaled to fit.
-@Composable
-private fun RouteSketch(pts: JSONArray) {
-    val color = MaterialTheme.colorScheme.primary
-    val lats = (0 until pts.length()).map { pts.getJSONObject(it).optDouble("lat") }
-    val lons = (0 until pts.length()).map { pts.getJSONObject(it).optDouble("lon") }
-    Card(
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Canvas(Modifier.fillMaxWidth().height(220.dp).padding(16.dp)) {
-            val k = cos(Math.toRadians(lats.average()))
-            val minX = lons.min() * k
-            val maxX = lons.max() * k
-            val minY = lats.min()
-            val maxY = lats.max()
-            val span = max(max(maxX - minX, maxY - minY), 1e-6)
-            val scale = minOf(size.width, size.height) / span
-            val ox = (size.width - (maxX - minX) * scale) / 2
-            val oy = (size.height - (maxY - minY) * scale) / 2
-            fun at(i: Int) = Offset((ox + (lons[i] * k - minX) * scale).toFloat(), (oy + (maxY - lats[i]) * scale).toFloat())
-            val path = Path().apply {
-                moveTo(at(0).x, at(0).y)
-                for (i in 1 until lats.size) lineTo(at(i).x, at(i).y)
-            }
-            drawPath(path, color, style = Stroke(width = 6f))
-            drawCircle(color, radius = 10f, center = at(lats.size - 1))
         }
     }
 }
