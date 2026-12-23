@@ -6,6 +6,15 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R2-10: wydanie 2.0.0 na main
+
+- Testy przed: 1354, 1320 ok, 0 błędów. Po: 1354, 1320 ok, 0 błędów, 34 pominięte.
+- Właściciel po wersji testowej 115: „Jest ok, możemy wypchnąć tą wersję na Main”. Całe `wydanie/2.0` (PR #46 do #58) idzie na `main` z numerem `2.0.0`.
+- Zmienione tylko: numer wersji, `sw.js`, plan i instrukcja dla rodziny (nowe miejsca ustawień).
+- Protokół, szyfrowanie i serwer bez zmian, więc telefony z 0.22 i 2.0 działają w jednym kręgu. Serwera nie trzeba aktualizować.
+- Następne zadania: nowy branch od `main`. `wydanie/2.0` trzeba najpierw zrównać z `main`, jeśli ma znowu dawać wersje testowe.
+- Na telefonie: w Obtainium odśwież Blisko, zainstaluj 2.0.0, sprawdź, że krąg i czat zostały, potem Ustawienia, Aplikacja, Sprawdź aktualizację.
+
 ## 2026-12-23, Claude, R2-9: chowany panel i mapa w historii tras
 
 - Testy przed: 1351, 1317 ok, 0 błędów. Po: 1354, 1320 ok, 0 błędów, 34 pominięte.

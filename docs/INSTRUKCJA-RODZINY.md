@@ -8,7 +8,7 @@ Jedna strona prostym językiem: jak zainstalować Blisko, dołączyć do kręgu,
 
 1. Pobierz plik `kidslocation-*.apk` z linku od administratora rodziny (lub przez Obtainium).
 2. Otwórz pobrany plik. Jeśli Android zapyta o „Nieznane aplikacje”, zezwól przeglądarce lub menedżerowi plików na instalację.
-3. **Aktualizacje później:** wejdź w **Krąg → Gotowość telefonu → Sprawdź aktualizację aplikacji**. Jeśli administrator wrzucił nową wersję na serwer rodziny, pojawi się przycisk **Pobierz aktualizację** — instaluje się prosto na starą wersję bez utraty kręgu ani czatu.
+3. **Aktualizacje później:** Obtainium pokaże nową wersję samo. Od wersji 2.0 działa też **Ustawienia → Aplikacja → Sprawdź aktualizację**, potem **Pobierz i zainstaluj**. Krąg, czat i historia zostają. Z wersji 0.22 na 2.0 przejdź przez Obtainium albo plik APK.
 
 ## 2. Dołączenie do kręgu rodzinnego (najprościej kodem QR)
 
@@ -33,9 +33,11 @@ Po dołączeniu wejdź w **Krąg → Gotowość telefonu**. Zobaczysz 3 zielone/
 ## 4. Codzienne korzystanie
 
 - **Miejsca i zbliżanie do domu:** w zakładce **Miejsca** możesz dodać Dom lub Szkołę (np. promień `50 m` dla domu, `100 m` dla szkoły). Gdy ktoś wraca i zbliża się do zapisanego miejsca, jego telefon czasowo podbija dokładność GPS, a krąg dostaje powiadomienie „zbliża się do: Dom”. Przełączanie nadajników w budynku nie wywołuje już fałszywych alertów wyjścia.
-- **Prywatny czat 1-na-1:** kliknij osobę na mapie i naciśnij **Napisz** (albo przełącz zakładkę u góry ekranu **Czat** z *Wszyscy* na wybraną osobę). Wiadomości 1-na-1 są szyfrowane kluczami znanymi tylko wam dwojgu — reszta kręgu ich nie widzi.
+- **Prywatny czat 1-na-1:** dotknij osoby na mapie i naciśnij **Napisz** (albo otwórz **Czat** i wybierz ją z listy rozmów). Wiadomości 1-na-1 są szyfrowane kluczami znanymi tylko wam dwojgu — reszta kręgu ich nie widzi.
 - **Prowadź do osoby:** na karcie osoby kliknij ikonę strzałki — na Androidzie otworzy się Twoja aplikacja nawigacyjna.
-- **Cisza nocna:** w **Krąg → Wszystkie ustawienia → Powiadomienia** możesz włączyć **Ciszę nocną (22:00-07:00)**. Wycisza ona w nocy rutynowe alerty miejsc, baterii i czatu, ale **alarmy SOS przechodzą zawsze**.
+- **Cisza nocna:** w **Ustawienia → Powiadomienia** możesz włączyć **Ciszę nocną (22:00-07:00)**. Wycisza ona w nocy rutynowe alerty miejsc, baterii i czatu, ale **alarmy SOS przechodzą zawsze**.
+- **Historia tras:** dotknij osoby i naciśnij **Trasa**. Historia (do 30 dni) jest tylko na Twoim telefonie.
+- **Wypadek i upadek:** w **Ustawienia → Bezpieczeństwo**. Telefon pyta przez 30 s, czy wszystko w porządku, a bez odpowiedzi wysyła SOS. To pomoc, nie gwarancja: może nie wykryć zdarzenia.
 - **SOS:** przytrzymaj czerwony przycisk **SOS** na mapie (pojedyncze dotknięcie nic nie wysyła).
 
 ## 5. Zgubiony lub skradziony telefon
