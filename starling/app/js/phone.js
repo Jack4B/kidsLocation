@@ -1,6 +1,7 @@
 // Finding a phone and knowing why one went quiet (docs/PHONE.md). Two things
 // travel in a member's own stream, sealed and signed like a chat message:
-//   an order: ring that phone, or put a message on its lock screen, or undo it
+//   an order: ring that phone, or put a message on its lock screen, or undo it,
+//             or give it a new parent PIN when it is in child mode
 //   a state:  what may stop a phone from sharing, and which orders it obeyed
 // Pure: no DOM, no network, no storage.
 
@@ -26,13 +27,18 @@ export const KILL_FRESH_MS = 3 * 24 * HOUR;
 const AHEAD_MS = 5 * MIN;
 export const TEXT_MAX = 140;
 const TEXT_BYTES = 280;
+// A new PIN is wanted now; one that turns up days later would surprise everybody.
+export const PIN_KEEP_MS = 24 * HOUR;
 
-export const OPS = Object.freeze(["ring", "quiet", "lost", "found"]);
+export const OPS = Object.freeze(["ring", "quiet", "lost", "found", "pin"]);
 // Worst first: the first one is what the circle is told.
 export const PROBLEMS = Object.freeze(["location-off", "restricted", "killed", "autostart", "saver", "coarse", "optimized"]);
 export const VENDORS = Object.freeze(["xiaomi", "realme", "samsung", "huawei", "vivo", "other"]);
 
 const ID_RE = /^[0-9a-f]{32}$/;
+// The salt and hash of shareguard.js makeGuard, in base64.
+const SALT_RE = /^[A-Za-z0-9+/]{22}==$/;
+const HASH_RE = /^[A-Za-z0-9+/]{43}=$/;
 const TEL_RE = /^\+?[0-9 ()-]{5,20}$/;
 
 export function cleanTel(s) {
@@ -47,19 +53,24 @@ export function cleanNote(s) {
   return out;
 }
 
-// Which of the two things an order is about; the newest order of each wins.
-export const topicOf = (op) => (op === "ring" || op === "quiet" ? "ring" : "lost");
+// What an order is about; the newest order of each topic wins.
+export const topicOf = (op) => (op === "ring" || op === "quiet" ? "ring" : op === "pin" ? "pin" : "lost");
+// Where a phone notes the last order of a topic it obeyed, and how long one is worth sending.
+const MARK = { ring: "rc", lost: "lc", pin: "pc" };
+export const markOf = (op, s) => s?.[MARK[topicOf(op)]] || 0;
+const keepMs = (op) => ({ ring: RING_KEEP_MS, lost: ORDER_KEEP_MS, pin: PIN_KEEP_MS })[topicOf(op)];
 
 const writeTime = (w, now) => Number.isSafeInteger(w) && w > 0 && w <= now + AHEAD_MS;
 
-export function orderFields({ op, to, w, tel, x }) {
+export function orderFields({ op, to, w, tel, x, k, h }) {
   const out = { t: "phone", op, to, w };
   if (op === "lost") Object.assign(out, { tel: cleanTel(tel), x: cleanNote(x) });
+  if (op === "pin") Object.assign(out, { k, h });
   return out;
 }
 
 export function stateFields(s) {
-  return { t: "phone", op: "state", p: s.p, m: s.m, rc: s.rc, ri: s.ring ? 1 : 0, lc: s.lc, lo: s.lost ? 1 : 0 };
+  return { t: "phone", op: "state", p: s.p, m: s.m, rc: s.rc, ri: s.ring ? 1 : 0, lc: s.lc, lo: s.lost ? 1 : 0, pc: s.pc || 0, g: s.guard ? 1 : 0 };
 }
 
 // One received message in a checked shape, or null.
@@ -75,6 +86,8 @@ export function readPhoneMsg(obj, now = Date.now()) {
       ring: obj.ri === 1,
       lc: mark(obj.lc),
       lost: obj.lo === 1,
+      pc: mark(obj.pc),
+      guard: obj.g === 1,
     };
   }
   if (!OPS.includes(obj.op) || typeof obj.to !== "string" || !ID_RE.test(obj.to) || !writeTime(obj.w, now)) return null;
@@ -84,22 +97,27 @@ export function readPhoneMsg(obj, now = Date.now()) {
     msg.x = cleanNote(obj.x);
     if (!msg.tel) return null;
   }
+  if (obj.op === "pin") {
+    if (!SALT_RE.test(obj.k) || !HASH_RE.test(obj.h)) return null;
+    Object.assign(msg, { k: obj.k, h: obj.h });
+  }
   return msg;
 }
 
-export const emptyOwn = (c = null) => ({ c, rc: 0, ring: false, lc: 0, lost: false });
+export const emptyOwn = (c = null) => ({ c, rc: 0, ring: false, lc: 0, lost: false, pc: 0 });
 
 export function sanitizeOwn(o) {
   if (!o || typeof o !== "object" || !ID_RE.test(o.c || "")) return emptyOwn();
   const n = (v) => (Number.isSafeInteger(v) && v > 0 ? v : 0);
-  return { c: o.c, rc: n(o.rc), ring: false, lc: n(o.lc), lost: o.lost === true };
+  return { c: o.c, rc: n(o.rc), ring: false, lc: n(o.lc), lost: o.lost === true, pc: n(o.pc) };
 }
 
 // An order for this phone. Returns { own, act } where act is what the phone
 // must now do, or null when the order is old or already obeyed.
 export function applyOrder(own, msg, now = Date.now()) {
   const ring = topicOf(msg.op) === "ring";
-  if (msg.w <= (ring ? own.rc : own.lc)) return null;
+  if (msg.w <= markOf(msg.op, own)) return null;
+  if (msg.op === "pin") return { own: { ...own, pc: msg.w }, act: now - msg.w < PIN_KEEP_MS ? "pin" : "none" };
   if (ring) {
     const on = msg.op === "ring" && now - msg.w < RING_KEEP_MS;
     return { own: { ...own, rc: msg.w, ring: on }, act: on ? "ring" : "quiet" };
@@ -128,9 +146,9 @@ export function addOrder(orders, order, now = Date.now()) {
 export function settleOrders(orders, { self, stateOf, now = Date.now() }) {
   return orders.filter((o) => {
     if (o.c !== self) return now - o.w < ORDER_KEEP_MS;
-    if (now - o.w >= (topicOf(o.op) === "ring" ? RING_KEEP_MS + (o.op === "ring" ? RING_MISSED_MS : 0) : ORDER_KEEP_MS)) return false;
+    if (now - o.w >= keepMs(o.op) + (o.op === "ring" ? RING_MISSED_MS : 0)) return false;
     const s = stateOf(o.to);
-    return !s || (topicOf(o.op) === "ring" ? s.rc : s.lc) < o.w;
+    return !s || markOf(o.op, s) < o.w;
   });
 }
 
@@ -138,7 +156,7 @@ export const dropReplaced = (orders, self, msg) =>
   orders.filter((o) => !(o.c === self && o.to === msg.to && topicOf(o.op) === topicOf(msg.op) && msg.w > o.w));
 
 export const dueOrders = (orders, self, now = Date.now()) =>
-  orders.filter((o) => o.c === self && ((o.at === 0 && (topicOf(o.op) === "lost" || now - o.w < RING_KEEP_MS)) || (topicOf(o.op) === "lost" && now - o.at >= ORDER_RESEND_MS)));
+  orders.filter((o) => o.c === self && ((o.at === 0 && (topicOf(o.op) !== "ring" || now - o.w < RING_KEEP_MS)) || (topicOf(o.op) !== "ring" && now - o.at >= ORDER_RESEND_MS)));
 
 // What a phone says is wrong with it, from its own health and the last kill.
 export function ownProblems(shareProblems, kill, now = Date.now()) {
@@ -150,11 +168,13 @@ export function ownProblems(shareProblems, kill, now = Date.now()) {
 //   why:  the likely reason it is quiet or may go quiet, or null
 //   ring: null, "sending" (not on the relay yet), "sent", "on" (ringing), "missed"
 //   lost: null, "sending", "sent", "on" (on its lock screen), "ending"
+//   pin:  null (not in child mode), "ready", "sending", "sent"
 export function phoneView({ status, bat, state, orders, self, id, now = Date.now() }) {
   const quiet = status === "stale";
   const pending = (topic) => orders.find((o) => o.c === self && o.to === id && topicOf(o.op) === topic);
   const ring = pending("ring");
   const lost = pending("lost");
+  const pin = pending("pin");
   const sent = (o) => (o.at === 0 ? "sending" : "sent");
   const ringing = state?.ring && now - state.ts < RING_SHOWN_MS;
   const called = (o) => (o.op !== "ring" ? null : now - o.w >= RING_KEEP_MS ? "missed" : sent(o));
@@ -168,5 +188,6 @@ export function phoneView({ status, bat, state, orders, self, id, now = Date.now
     vendor: state?.m || "other",
     ring: ring ? called(ring) : ringing ? "on" : null,
     lost: lost ? (lost.op === "lost" ? sent(lost) : "ending") : state?.lost ? "on" : null,
+    pin: pin ? sent(pin) : state?.guard ? "ready" : null,
   };
 }

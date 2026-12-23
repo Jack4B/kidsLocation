@@ -9,6 +9,7 @@
 
 import { cleanTel } from "./phone.js";
 import { cleanText } from "./wire.js";
+import { validPin } from "./shareguard.js";
 
 export const ENGINE_VERSION = 1;
 
@@ -34,6 +35,7 @@ export const COMMANDS = Object.freeze([
   "phone.lost",
   "phone.found",
   "profile.set",
+  "phone.pin",
 ]);
 
 // Tabs a native screen may open (R2-5b).
@@ -101,7 +103,7 @@ export function buildSnapshot(inputs) {
     phoneOf: (r) => {
       const p = inputs.phoneOf?.(r);
       if (!p) return null;
-      return { can: p.can === true, why: str(p.why, 16), vendor: str(p.vendor, 16), ring: str(p.ring, 8), lost: str(p.lost, 8) };
+      return { can: p.can === true, why: str(p.why, 16), vendor: str(p.vendor, 16), ring: str(p.ring, 8), lost: str(p.lost, 8), pin: str(p.pin, 8) };
     },
     etaOf: (r) => {
       const e = inputs.etaOf?.(r);
@@ -167,6 +169,7 @@ export async function runCommand(handlers, name, args) {
   if (name.startsWith("phone.")) {
     if (!/^[0-9a-f]{32}$/.test(String(a.id))) return { ok: false, error: "bad id" };
     if (name === "phone.lost" && !cleanTel(a.tel)) return { ok: false, error: "bad phone" };
+    if (name === "phone.pin" && !validPin(a.pin)) return { ok: false, error: "bad pin" };
   }
   if (name === "profile.set") {
     a = { name: cleanText(a.name, 24).trim(), emoji: cleanText(a.emoji, 8).trim(), st: cleanText(a.st, 24).trim(), ...(Number.isInteger(a.hue) && a.hue >= 0 && a.hue < 360 ? { hue: a.hue } : {}) };

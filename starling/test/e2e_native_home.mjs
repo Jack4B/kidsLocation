@@ -293,6 +293,19 @@ try {
   check("one listen is enough to hear a call", (await told2()).filter(([k]) => k === "ring").length === 3, JSON.stringify(await told2()));
   await onB("phone.quiet");
 
+  // ---- a forgotten parent PIN (R6): Kuba gives Marta's phone, in child mode, a new one
+  check("no PIN to set outside child mode", (await seenByB()).pin === null, JSON.stringify(await seenByB()));
+  const guard = (pin, on) => a.page.evaluate(([p, o]) => window.__starlingInternals.setShareGuard(p, o), [pin, on]);
+  await guard("2468", true);
+  await waitFor(async () => (await seenByB())?.pin === "ready", "Kuba sees child mode", both);
+  check("a short PIN is refused", JSON.parse(await onB("phone.pin", { pin: "12" })).ok === false);
+  await onB("phone.pin", { pin: "1357" });
+  check("the new PIN is on its way", ["sending", "sent"].includes((await seenByB()).pin));
+  await waitFor(async () => (await seenByB())?.pin === "ready", "Marta's phone took it", both);
+  check("the old PIN no longer works", (await guard("2468", false)) === false);
+  check("the new one does", (await guard("1357", false)) === true);
+  await waitFor(async () => (await seenByB())?.pin === null, "child mode is off for Kuba too", both);
+
   // ---- the profile, from the native screen to the other phone
   check("a profile without a name is refused", JSON.parse(await command("profile.set", { name: " ", emoji: "\u{1F98A}" })).ok === false);
   // B shares, so its next position carries the new look.

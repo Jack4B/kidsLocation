@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import app.starlingmap.Engine
 import app.starlingmap.MainActivity
@@ -113,6 +114,7 @@ private fun PhoneScreen(p: Person?, back: () -> Unit) {
             }
             RingCard(p.id, phone, p.ts)
             LostCard(p.id, phone)
+            if (phone.pin != null) PinCard(p.id, phone.pin)
         }
     }
 }
@@ -154,6 +156,54 @@ private fun RingCard(id: String, phone: PhoneInfo, ts: Long) {
                 "missed" -> MainButton("Zadzwoń jeszcze raz", Modifier.fillMaxWidth()) { order("phone.ring", id) }
                 "on" -> MainButton("Przestań dzwonić", Modifier.fillMaxWidth()) { order("phone.quiet", id) }
                 else -> MainButton("Anuluj wezwanie", Modifier.fillMaxWidth()) { order("phone.quiet", id) }
+            }
+        }
+    }
+}
+
+// For a parent who forgot the PIN of a phone in child mode. That phone stays guarded all along.
+@Composable
+private fun PinCard(id: String, state: String) {
+    var pin by remember { mutableStateOf("") }
+    var bad by remember { mutableStateOf(false) }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    Group("PIN rodzica") {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(
+                when {
+                    state == "sending" -> "Wysyłam. Sprawdź internet w swoim telefonie, jeśli to trwa."
+                    state == "sent" -> "Wysłane. Zwykle działa w ciągu 2 minut."
+                    asked -> "Gotowe. Na tamtym telefonie działa już nowy PIN."
+                    else -> "Nie pamiętasz PIN-u trybu dziecka? Ustaw nowy, stary przestanie działać."
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(bottom = 14.dp),
+            )
+            if (state == "ready") {
+                OutlinedTextField(
+                    value = pin,
+                    onValueChange = {
+                        pin = it.filter(Char::isDigit).take(8)
+                        bad = false
+                    },
+                    label = { Text("Nowy PIN") },
+                    isError = bad,
+                    supportingText = { Text("Od 4 do 8 cyfr") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                )
+                MainButton("Ustaw nowy PIN", Modifier.fillMaxWidth()) {
+                    if (pin.length < 4) {
+                        bad = true
+                    } else {
+                        order("phone.pin", id, JSONObject().put("pin", pin))
+                        asked = true
+                        pin = ""
+                    }
+                }
             }
         }
     }

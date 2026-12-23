@@ -57,8 +57,12 @@ Potem:
 
 ## Zapomniany PIN
 
-Blokady zdejmuje tylko PIN. Bez niego jedyna droga to reset telefonu z trybu recovery
-(przyciski przy włączaniu), który kasuje cały telefon.
+Od wersji 2.4 nowy PIN ustawia się ze swojego telefonu: dotknij dziecka na mapie, rozwiń panel,
+„Znajdź telefon”, „PIN rodzica”. Oba telefony muszą mieć 2.4 lub nowsze, a Blisko u dziecka musi
+działać. Tryb dziecka i blokady cały czas zostają włączone.
+
+Jeśli telefon dziecka wypadł z kręgu, blokady zdejmie tylko PIN albo reset telefonu z trybu
+recovery (przyciski przy włączaniu), który kasuje cały telefon.
 
 ## Aktualizacje
 
