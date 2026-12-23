@@ -6,6 +6,20 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R2-8: nowy wygląd wszystkich ekranów, nowa mapa, czat jako lista
+
+- Testy przed: 1351, 1317 ok, 0 błędów. Po: 1351, 1317 ok, 0 błędów, 34 pominięte. Do tego e2e: ekran główny, czat, arkusz, karta osoby, tryb dziecka, wspólne miejsca.
+- Właściciel po teście wersji 110: „interfejs nadal mało atrakcyjny” i „mapa też”. Wybrał z makiet „Nowa, czysta mapa” i czat „Lista rozmów”.
+- Mapa: `mapstyle.js` i MapLibre GL rysują dane OpenFreeMap we własnych kolorach, jasnych i ciemnych. Gdy to się nie uda (brak WebGL2, 9 s bez kafelka), wracają obrazki OpenStreetMap. Decyzja D9, opis w `app/privacy.html`.
+- Osoby na mapie to pinezki z emoji. Osoby w jednym miejscu stoją obok siebie zamiast na sobie.
+- Compose: nowe kolory i gradienty (`BliskoTheme.kt`, obiekt `Look`), pływający panel z kartami osób i pierścieniem baterii, panel osoby, ustawienia z kolorowymi ikonami, historia, pasek zakładek.
+- Czat (`chatview.js`): najpierw lista rozmów (cała rodzina, tylko we dwoje), potem rozmowa na cały ekran. Cofanie wraca do listy. Na liście nic nie jest oznaczane jako przeczytane.
+- Miejsca: jedno otwarte miejsce zajmuje całą stronę, cofanie wraca do listy.
+- Przyciski wyboru w ustawieniach webowych nie ucinają już słów.
+- Czat, miejsca, krąg, alarm i „Zaawansowane” są nadal stronami w WebView, ale w tym samym wyglądzie.
+- Sprawdzone zrzutami: emulator Androida (jasny, ciemny, duża czcionka) i mapa z prawdziwymi kafelkami. Niesprawdzone: prawdziwy telefon, zużycie baterii przez nową mapę.
+- Na telefonie: otwórz mapę w jasnym i ciemnym motywie, dotknij osoby, otwórz Czat i jedną rozmowę, cofnij, otwórz Miejsca i jedno miejsce, potem Ustawienia i Historię.
+
 ## 2026-12-23, Claude, R2-7: ekran główny i ustawienia według wybranej makiety
 
 - Testy przed: 1350, 1316 ok, 0 błędów. Po: 1351, 1317 ok, 0 błędów, 34 pominięte.
