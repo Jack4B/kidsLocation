@@ -12,6 +12,7 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 - Nowa faza R2 w `docs/PLAN.md`; D5 w „poza zakresem” poprawione (wykrywanie wypadków jest teraz w zakresie, R2-6).
 - Czego nie zrobiono: Tor, kod pod przymusem, Panic, krąg demo, strona startowa w przeglądarce i katalogi de/es/fr/pt czekają na odpowiedź właściciela (pytania w dokumencie przeglądu).
 - Testy przed zmianą: 1324, 1290 zaliczone, 0 błędów, 34 pominięte. Po zmianie: 1324, 1290 zaliczone, 0 błędów, 34 pominięte. `check-clean.sh` czysty. Zmiana nie dotyka kodu aplikacji, więc na telefonie nic się nie zmienia.
+- CI: `test (22)` padał na 6 testach `qr.test.mjs` (automatyczny wybór maski). Przyczyna: CI instaluje najnowszy `qrcode` z PyPI, a wersja 8.3.1 wybiera maskę inaczej niż 8.2. Lokalnie: z 8.2 36/36, z 8.3.1 30/36. Nie jest to błąd naszego `qr.js`; przypięto `qrcode==8.2` w `.github/workflows/aplikacja.yml`. Bez tego padłby też `main`.
 - Następny krok: R2-2 nowy układ ustawień, R2-1 aktualizacja z ustawień po wyborze źródła.
 
 ## 2026-12-09, Gemini, F5-25 / F5-4 / F5-1: wydanie 0.22.0, automatyczny `app-version.json` w CI, instrukcja dla rodziny i audyt bezpieczeństwa
