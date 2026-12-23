@@ -14,6 +14,7 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 - Przyczyna u odbiorcy: leżący telefon budził stronę zegarem, który w uśpieniu stoi. Teraz co 2 minuty budzi go dokładny alarm (`Alarms.kt`, `onListen`). Wezwanie jest ważne 30 minut, a nieodebrane jest opisane.
 - Ochrona: strażnik na dokładnym alarmie, krótki strażnik także po zamknięciu z listy, wykrycie siłowego zatrzymania (Android 15) i wyłączonego Autostartu (Xiaomi), ekran z krokami (`Protection.kt`, `ProtectionPage.kt`), ukrycie na liście ostatnich, u właściciela urządzenia `setUserControlDisabledPackages`.
 - Nowe uprawnienia: `USE_EXACT_ALARM` (Android 13+), `SCHEDULE_EXACT_ALARM` (do Androida 12).
+- Obie przyczyny wynikają z kodu. Emulator (Android 15) przez 100 sekund nie zamroził strony ani po poprawce, ani po wyłączeniu jej, więc potwierdzi je dopiero prawdziwy telefon.
 - Granica: po siłowym zatrzymaniu żadna aplikacja nie wstaje sama. Zużycie baterii przez budzenie co 2 minuty niezmierzone. Odczyt Autostartu i okna nad blokadą na HyperOS niesprawdzony na prawdziwym telefonie.
 - Na telefonie: zaktualizuj oba. Ustawienia, Ochrona przed zamknięciem, przejdź kroki. Zostaw drugi telefon zablokowany na 10 minut, zadzwoń, odwołaj, wyślij wiadomość. Zmień emoji w Ustawienia, Mój profil.
 
