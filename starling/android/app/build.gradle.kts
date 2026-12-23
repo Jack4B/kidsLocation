@@ -27,7 +27,12 @@ val relayHost: String =
 
 android {
     namespace = "app.starlingmap"
-    compileSdk = 37
+    // Compose 1.13 needs API 37.1 to compile against; targetSdk stays 36.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         // Own id: the family build installs next to upstream Starling, never over it,
