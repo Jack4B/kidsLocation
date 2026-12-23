@@ -80,12 +80,20 @@ try {
     if (native) {
       await page.addInitScript(() => {
         globalThis.__home = [];
+        globalThis.__find = [];
         globalThis.__snap = null;
         globalThis.StarlingNative = {
           nativeHome: () => true,
           setHome: (on) => globalThis.__home.push(on),
           returnToSettings: () => (globalThis.__returned = (globalThis.__returned || 0) + 1),
           onEngineState: (json) => (globalThis.__snap = JSON.parse(json)),
+          phoneRing: (who) => globalThis.__find.push(["ring", who]),
+          phoneQuiet: () => globalThis.__find.push(["quiet"]),
+          phoneLost: (json) => globalThis.__find.push(["lost", json && JSON.parse(json)]),
+          phoneLostShown: () => false,
+          systemKill: () => JSON.stringify({ why: "SwipeUpClean", at: Date.now() - 60000, notice: false }),
+          deviceVendor: () => "xiaomi",
+          quickResult: (sent) => globalThis.__find.push(["quick", sent]),
         };
       });
     }
@@ -252,6 +260,42 @@ try {
   check("it is settled for the day", (await late()).done?.ids?.[0] === kuba.id);
   await a.click("tab-map");
   await waitFor(home, "Map after places");
+
+  // ---- find a phone (R4): Kuba calls Marta's, then marks it lost
+  const marta = await b.page.evaluate(() => JSON.parse(globalThis.__bliskoEngine.snapshot()).members[0]?.id || null);
+  const onB = (name, args = {}) => b.page.evaluate(([n, x]) => globalThis.__bliskoEngine.command(n, JSON.stringify(x)), [name, { id: marta, ...args }]);
+  const seenByB = () => b.page.evaluate(() => JSON.parse(globalThis.__bliskoEngine.snapshot()).members[0]?.phone);
+  const told2 = () => a.page.evaluate(() => globalThis.__find);
+  check("Kuba sees Marta", /^[0-9a-f]{32}$/.test(marta || ""), String(marta));
+  const both = { timeout: 40000, nudge: async () => (await a.nudge(), await b.nudge()) };
+  await onB("phone.ring");
+  await waitFor(async () => (await told2()).some(([k, who]) => k === "ring" && who === "Kuba"), "Marta's phone rings", both);
+  await waitFor(async () => (await seenByB())?.ring === "on", "Kuba is told it rings", both);
+  check("why it may go quiet comes along", (await seenByB()).why === "killed" && (await seenByB()).vendor === "xiaomi", JSON.stringify(await seenByB()));
+  await a.page.evaluate(() => globalThis.__bliskoPhone("quiet"));
+  await waitFor(async () => (await seenByB())?.ring === null, "Kuba is told it was silenced", both);
+  check("a message without a number is refused", JSON.parse(await onB("phone.lost", { tel: "" })).ok === false);
+  await onB("phone.lost", { tel: "600 100 200", x: "Proszę o kontakt" });
+  await waitFor(async () => (await told2()).some(([k, m]) => k === "lost" && m?.tel === "600 100 200" && m.x === "Proszę o kontakt"), "the message is on Marta's phone", both);
+  await waitFor(async () => (await seenByB())?.lost === "on", "Kuba is told it shows", both);
+  await onB("phone.found");
+  await waitFor(async () => (await told2()).at(-1)[0] === "lost" && (await told2()).at(-1)[1] === "", "the message is gone", both);
+  await waitFor(async () => (await seenByB())?.lost === null, "Kuba is told it is gone", both);
+  check("it rang once", (await told2()).filter(([k]) => k === "ring").length === 1);
+
+  // ---- a quick reply under a question lands in the private chat
+  await a.page.evaluate((id) => globalThis.__bliskoQuick("omw", `ask-${id}`), kuba.id);
+  check("the quick reply went out", (await told2()).at(-1)[1] === true);
+  await waitFor(() => b.page.evaluate(() => JSON.parse(globalThis.__bliskoEngine.snapshot()).unread > 0), "Kuba got it", both);
+  await a.page.evaluate(() => globalThis.__bliskoQuick("omw", "chat"));
+  check("with nobody to answer nothing is sent", (await told2()).at(-1)[1] === false);
+
+  // ---- the week, from this phone's own history
+  const week = await a.page.evaluate(() => new Promise((done) => {
+    globalThis.StarlingNative.onEngineReply = (_t, json) => done(JSON.parse(json));
+    globalThis.__bliskoEngine.query("w", "history.week", "{}");
+  }));
+  check("the week answers", week.ok === true && typeof week.members === "object", JSON.stringify(week).slice(0, 200));
 
   for (const p of [a, b]) check(`${p.name}: no page errors`, p.errors.length === 0, p.errors.join(" | "));
 } catch (e) {

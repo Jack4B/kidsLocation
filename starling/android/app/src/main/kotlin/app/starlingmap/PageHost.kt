@@ -370,6 +370,8 @@ object PageHost {
     // Through the main handler, never View.post: a view with no window queues
     // its posts until it is attached again, so every fix pushed at a headless
     // page sat there unrun until somebody reopened the app.
+    fun alive(): Boolean = webView != null
+
     fun eval(script: String) {
         val v = webView ?: return
         main.post { if (webView === v) v.evaluateJavascript(script, null) }

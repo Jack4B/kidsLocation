@@ -46,7 +46,12 @@ internal data class Person(
     val act: String?,
     val acc: Double?,
     val verified: Boolean,
+    val phone: PhoneInfo?,
+    val eta: String?,
 )
+
+// What the engine knows about someone's phone (phone.js phoneView).
+internal class PhoneInfo(val can: Boolean, val why: String?, val vendor: String, val ring: String?, val lost: String?)
 
 private val ID = Regex("^[0-9a-f]{32}$")
 
@@ -71,6 +76,8 @@ internal fun people(snap: JSONObject?): List<Person> {
             act = m.text("act"),
             acc = if (m.isNull("acc")) null else m.optDouble("acc"),
             verified = m.optBoolean("verified"),
+            phone = m.optJSONObject("phone")?.let { PhoneInfo(it.optBoolean("can"), it.text("why"), it.text("vendor") ?: "other", it.text("ring"), it.text("lost")) },
+            eta = m.optJSONObject("eta")?.let { "${it.text("place") ?: "Cel"} za ok. ${it.optInt("min")} min" },
         )
     }.sortedBy { RANK[it.status] ?: 9 }
 }
@@ -94,7 +101,7 @@ internal fun whereText(p: Person): String = when (p.status) {
     "overdue" -> "Nie dał(a) znać na czas"
     "stopped" -> "Nie udostępnia"
     "stale" -> p.place?.let { "Ostatnio: $it" } ?: "Brak sygnału"
-    else -> p.place ?: when (p.act) {
+    else -> p.place ?: p.eta ?: when (p.act) {
         "w" -> "Idzie"
         "c" -> "Jedzie rowerem"
         "d" -> "Jedzie autem"
@@ -129,6 +136,7 @@ internal fun WhereLine(p: Person, now: Long) {
         alarm || p.status == "stopped" -> null
         p.place != null -> placeIcon(p.place)
         p.act == "d" -> Icons.Car
+        p.eta != null -> Icons.Route
         p.act == "w" || p.act == "c" -> Icons.Route
         else -> Icons.Pin
     }

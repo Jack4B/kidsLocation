@@ -339,6 +339,9 @@ private fun PersonCard(p: Person, now: Long) {
     }
 }
 
+private fun openPhone(ctx: Context, id: String) =
+    ctx.startActivity(Intent(ctx, PhoneActivity::class.java).putExtra(PhoneActivity.EXTRA_MEMBER, id))
+
 private fun openTab(tab: String) = Engine.command("tab.open", JSONObject().put("tab", tab))
 
 private const val WIDE = "home_panel_wide"
@@ -398,6 +401,25 @@ private fun PersonPanel(p: Person, now: Long, canAsk: Boolean, wide: Boolean) {
             ) { Icon(Icons.Close, contentDescription = "Wróć do mapy", modifier = Modifier.size(20.dp)) }
         }
         p.st?.let { Text("„$it”", style = MaterialTheme.typography.bodyLarge) }
+        // "Lost" outranks a reason for silence; a phone that only might fall asleep waits for the wide panel.
+        val lost = p.phone?.lost == "on" || p.phone?.lost == "sent"
+        val trouble = trouble(p).takeIf { wide || p.phone?.why != "optimized" }
+        if (lost || trouble != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f))
+                    .clickable(role = Role.Button) { openPhone(ctx, p.id) }
+                    .heightIn(min = 52.dp)
+                    .padding(16.dp, 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(if (lost) "Oznaczony jako zgubiony" else trouble!!.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Icon(Icons.Next, contentDescription = "Zobacz", modifier = Modifier.size(18.dp))
+            }
+        }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Action(Icons.Chat, Look.blue, "Napisz", true, Modifier.weight(1f)) { Engine.command("chat.open", JSONObject().put("id", p.id)) }
             Action(Icons.Check, Look.green, if (canAsk) "Zapytaj, czy OK" else "Zapytano", canAsk, Modifier.weight(1f)) {
@@ -420,6 +442,8 @@ private fun PersonPanel(p: Person, now: Long, canAsk: Boolean, wide: Boolean) {
                     }
                     Divider()
                 }
+                LinkRow("Znajdź telefon", "Głośne wezwanie, wiadomość dla znalazcy") { openPhone(ctx, p.id) }
+                Divider()
                 LinkRow("Więcej o tej osobie") { Engine.command("home.more") }
             }
         }

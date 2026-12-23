@@ -132,6 +132,7 @@ object Events {
                     // Do Not Disturb lets alarms through by default and holds everything else back.
                     setCategory(NotificationCompat.CATEGORY_ALARM)
                 }
+                if (QuickReply.fits(tag)) QuickReply.addTo(ctx, this, tag)
             }
             .build()
         nm.notify(tag.ifEmpty { "event" }, MainActivity.EVENTS_NOTIF_ID, n)

@@ -1042,4 +1042,7 @@ export const fr = {
   "No word whether {who} reached {place}": "No word whether {who} reached {place}",
   "Expected by {time}.": "Expected by {time}.",
   "Expected by {time}. Last signal at {seen}.": "Expected by {time}. Last signal at {seen}.",
+  "Coming now": "J'arrive",
+  "I'm OK": "Je vais bien",
+  "Call me": "Appelle-moi",
 };

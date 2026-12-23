@@ -150,7 +150,12 @@ trafiają do `wydanie/2.0`, do `main` tylko gotowe wydanie.
 | R3-2 | Zaawansowane podzielone na krótkie ekrany, bez kodu pod przymusem | C | właściciel: bez recenzji | Scalone (PR #60) |
 | R3-3 | Widżet rodziny na ekran telefonu | C | właściciel: bez recenzji | Scalone (PR #60) |
 | R3-4 | Mniejsze APK (R8) | C | właściciel: bez recenzji | Scalone (PR #60) |
-| R3-5 | Wydanie `2.1.0` na `main` | C | właściciel: bez recenzji | PR otwarty |
+| R3-5 | Wydanie `2.1.0` na `main` | C | właściciel: bez recenzji | Scalone (PR #61) |
+| R4-1 | Głośne wezwanie i wiadomość na zgubionym telefonie | C | właściciel: bez recenzji | PR otwarty |
+| R4-2 | Stan telefonów rodziny ze wskazówką, co naprawić | C | właściciel: bez recenzji | PR otwarty |
+| R4-3 | Czas dojazdu do zapisanego miejsca | C | właściciel: bez recenzji | PR otwarty |
+| R4-4 | Szybkie odpowiedzi w powiadomieniu | C | właściciel: bez recenzji | PR otwarty |
+| R4-5 | Podsumowanie 7 dni | C | właściciel: bez recenzji | PR otwarty |
 
 ## Co celowo jest poza zakresem
 

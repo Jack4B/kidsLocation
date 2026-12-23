@@ -58,6 +58,11 @@ object ChildLock {
         return state(ctx)
     }
 
+    // The system's own line on the lock screen, which only a device owner may write.
+    fun lockScreenInfo(ctx: Context, text: String?) {
+        if (isOwner(ctx)) runCatching { dpm(ctx)?.setDeviceOwnerLockScreenInfo(admin(ctx), text) }
+    }
+
     // Gives the phone back: restrictions off, then the app stops being device owner.
     fun release(ctx: Context): String {
         if (!isOwner(ctx)) return state(ctx)

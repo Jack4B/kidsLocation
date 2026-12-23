@@ -6,6 +6,19 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R4: szukanie telefonu, stan telefonów, dojazd, tydzień, szybkie odpowiedzi (2.2.0)
+
+- Testy przed: 1356, 1322 ok, 0 błędów. Po: 1372, 1338 ok, 0 błędów, 34 pominięte. E2E `native_home` rozszerzone o wezwanie, wiadomość dla znalazcy, szybką odpowiedź i tydzień, zielone.
+- Właściciel: „Wdrażaj wszystko plus, w razie zguby inny członek rodziny może na ekranie blokady wysłać numer tel. i informacje z prośbą o kontakt”.
+- Nowy rodzaj wiadomości `t: "phone"` (`phone.js`, opis w `starling/docs/PHONE.md`). Idzie tą samą drogą co czat i miejsca. Pliki zamrożone bez zmian, więc `PROTOCOL.md` jeszcze o niej nie wspomina.
+- Wezwanie (`Find.kt`): dźwięk budzika na pełnej głośności przez 3 minuty, potem głośność wraca. Wiadomość dla znalazcy: powiadomienie i ekran nad blokadą (`FindActivity`), przeżywa restart. Nowe uprawnienie `USE_FULL_SCREEN_INTENT`.
+- Stan telefonów: każdy telefon mówi kręgowi, co może mu przeszkadzać (kod z `sharehealth.js` i zapis o zamknięciu przez system). Wskazówki zależą od producenta.
+- Czas dojazdu (`eta.js`): z tego, jak szybko maleje odległość do zapisanego miejsca. Bez serwisu map.
+- Szybkie odpowiedzi (`QuickReply.kt`) wymagają odblokowania, tak jak check-in w powiadomieniu.
+- Tydzień (`week.js`): z historii na tym telefonie. Czas poza domem liczy się od miejsca o nazwie „Dom”.
+- Granica: wszystko działa, gdy na drugim telefonie jest 2.2 i Blisko działa w tle. Starsze wersje pomijają te wiadomości.
+- Na telefonie: zaktualizuj dwa telefony, dotknij osoby, rozwiń panel, Znajdź telefon. Wycisz i zablokuj drugi telefon, zadzwoń, potem wyślij numer.
+
 ## 2026-12-23, Claude, R3-5: wydanie 2.1.0 na main
 
 - Testy przed: 1356, 1322 ok, 0 błędów. Po: 1356, 1322 ok, 0 błędów, 34 pominięte.

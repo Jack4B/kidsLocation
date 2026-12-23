@@ -25,6 +25,8 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- In-app update (Updater.kt): the system installer still asks every time. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- A called or lost phone shows it on its lock screen (Find.kt). -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- androidx.biometric injects this for pre-28 devices; minSdk is 29. -->
     <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />
@@ -106,6 +108,16 @@
             android:name=".DangerReceiver"
             android:exported="false" />
 
+        <!-- "Mam go, wycisz" on a phone the family is ringing. Not exported. -->
+        <receiver
+            android:name=".FindReceiver"
+            android:exported="false" />
+
+        <!-- Quick replies under a message. Not exported. -->
+        <receiver
+            android:name=".QuickReplyReceiver"
+            android:exported="false" />
+
         <!-- The family on the home screen (FamilyWidget.kt). -->
         <receiver
             android:name=".FamilyWidget"
@@ -117,6 +129,22 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/family_widget" />
         </receiver>
+
+        <!-- For whoever holds a lost phone: over the lock screen on purpose, and it
+             shows nothing but what the family typed for them. -->
+        <activity
+            android:name=".ui.FindActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:turnScreenOn="true" />
+
+        <!-- One person's phone: its state, a loud call, a lost message. -->
+        <activity
+            android:name=".ui.PhoneActivity"
+            android:exported="false" />
 
         <!-- Travel history (Compose). Not exported. -->
         <activity
@@ -141,6 +169,15 @@
         <!-- Never showWhenLocked, for the same reason. -->
         <activity
             android:name=".CheckinActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+
+        <!-- Never showWhenLocked, for the same reason. -->
+        <activity
+            android:name=".QuickReplyActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:noHistory="true"
