@@ -583,7 +583,8 @@ const members = () => (state.demo ? demoMembers : roster ? withNicks(roster.list
 // that is left after they are removed.
 const displayName = (id, fallback = t("A member")) =>
   members().find((r) => r.id === id)?.name || state.pinned.get(id)?.nick || state.pinned.get(id)?.name || fallback;
-const myHue = () => (state.identity ? hueFromMemberId(state.identity.memberId) : 205);
+// Picked on the profile screen, or the one that comes with the key.
+const myHue = () => state.profile?.hue ?? (state.identity ? hueFromMemberId(state.identity.memberId) : 205);
 
 // ------------------------------------------------------------------ theme
 
@@ -3477,6 +3478,8 @@ let phoneSentKey = "";
 let phoneAnswer = false;
 let phoneSending = false;
 let phoneAgain = false;
+let phoneJob = Promise.resolve();
+let phoneFails = 0;
 
 const canBeFound = () => typeof native()?.phoneRing === "function";
 
@@ -3542,7 +3545,7 @@ globalThis.__bliskoPhone = (what) => {
   else return;
   phoneAnswer = true;
   savePhone();
-  phoneTick();
+  listenNow();
 };
 
 function phoneState() {
@@ -3557,11 +3560,16 @@ function phoneState() {
 }
 
 // Sends what is due: waiting orders, and this phone's own state when it changed.
-async function phoneTick() {
+function phoneTick() {
   if (phoneSending) {
     phoneAgain = true;
-    return;
+    return phoneJob;
   }
+  phoneJob = sendPhone();
+  return phoneJob;
+}
+
+async function sendPhone() {
   const self = placeSelf();
   if (!self || state.locked || !sender) return;
   phoneSending = true;
@@ -3585,8 +3593,10 @@ async function phoneTick() {
         phoneAnswer = false;
       }
     }
+    phoneFails = 0;
   } catch {
-    // no network: the next tick tries again
+    // No network: soon again while someone may be watching the screen, then with the minute.
+    if (++phoneFails <= 5) setTimeout(phoneTick, 5000);
   } finally {
     phoneSending = false;
     if (phoneAgain) {
@@ -3597,6 +3607,28 @@ async function phoneTick() {
   scheduleEngineState();
 }
 setInterval(phoneTick, 60_000);
+
+// The wrapper woke the page only to hear the circle (LocationService.onListen), or one of
+// the app's own screens opened. Inside the busy count, so the phone stays awake until it is done.
+async function listenNow(fresh = false) {
+  if (!sendBusy) {
+    sendBusy++;
+    try {
+      await (fresh ? poller?.pollNow() : poller?.coalesce?.());
+      await phoneTick();
+    } catch (e) {
+      window.__starlingErrors.push(`listen: ${String(e)}`);
+    } finally {
+      sendBusy--;
+    }
+    if (sendAgain) {
+      sendAgain = false;
+      if (state.sharing) return sendLoc(true);
+    }
+  }
+  pulseWrapper();
+}
+globalThis.__bliskoListen = () => listenNow(true);
 
 function orderPhone(op, id, extra = {}) {
   const self = placeSelf();
@@ -6621,7 +6653,27 @@ function loadSystemKill() {
   }
 }
 
+// The wrapper's own screen with every step and its state; the web sheets are for older ones.
+function openProtection() {
+  try {
+    return native()?.openProtection?.() === true;
+  } catch {
+    return false;
+  }
+}
+
+function killSeen() {
+  state.killNotice = null;
+  try {
+    native()?.systemKillSeen?.();
+  } catch {
+    // older wrapper
+  }
+  render();
+}
+
 function openKillHelp() {
+  if (openProtection()) return killSeen();
   const n = native();
   const vendor = state.killNotice?.vendor || deviceVendor();
   ui.openKillHelpSheet({
@@ -6634,15 +6686,7 @@ function openKillHelp() {
         // older wrapper
       }
     },
-    onClose: () => {
-      state.killNotice = null;
-      try {
-        n?.systemKillSeen?.();
-      } catch {
-        // older wrapper
-      }
-      render();
-    },
+    onClose: killSeen,
   });
 }
 
@@ -6689,7 +6733,7 @@ async function checkSelfHostedUpdate() {
 
 function openReadiness() {
   const n = native();
-  if (!n) return;
+  if (!n || openProtection()) return;
   let sheetRef = null;
   const refresh = () => sheetRef?.refresh?.();
   sheetRef = ui.openReadinessSheet({
@@ -7423,6 +7467,9 @@ function onShareSignal(sig) {
     // A minute with no fix: resend, as the page's own interval would, and no
     // sooner than that interval.
     if (state.sharing && (!lastSentPos || Date.now() - lastSentPos.at >= cadenceMs())) sendLoc(true);
+  } else if (sig.listen) {
+    listenNow();
+    return;
   } else if (sig.checkin) {
     checkInFromNotification();
   } else if ("paused" in sig) {
@@ -7798,6 +7845,7 @@ async function sendLoc(force = false) {
     if (beacon) await pushBeacon();
     // Awake and connected anyway: hear the circle in this wake, inside the busy count.
     await poller?.coalesce?.();
+    if (phoneAnswer || phoneSending) await phoneTick();
   } finally {
     sendBusy--;
   }
@@ -9096,6 +9144,7 @@ function engineSnapshot() {
       state.identity || state.demo
         ? { id: state.identity?.memberId || "demo", name: state.profile?.name || "", lat: state.me?.lat, lon: state.me?.lon, acc: state.me?.acc }
         : null,
+    profile: state.locked || !state.identity ? null : { ...state.profile, hue: myHue() },
     members: state.locked ? [] : sortMembers(members(), now),
     settings: state.settings,
     unread: state.locked ? 0 : chat.unread(),
@@ -9106,7 +9155,7 @@ function engineSnapshot() {
     phoneOf: (r) =>
       state.demo || r.id === state.identity?.memberId
         ? null
-        : phoneView({ status: displayStatus(r, now), bat: r.bat, state: phoneStates.get(r.id), orders: phoneOrders, self: state.identity?.memberId, id: r.id }),
+        : phoneView({ status: displayStatus(r, now), bat: r.bat, state: phoneStates.get(r.id), orders: phoneOrders, self: state.identity?.memberId, id: r.id, now }),
     etaOf: (r) => (displayStatus(r, now) === "live" && r.mode !== "coarse" && !placeTracker.placeFor(r.id) ? arrival(r.trail, state.places, now) : null),
     focus: state.locked ? null : focusedId,
     ask: focusedId && !state.locked ? askState(focusedId) : null,
@@ -9228,6 +9277,13 @@ const engineHandlers = {
   "phone.quiet": ({ id }) => orderPhone("quiet", id),
   "phone.lost": ({ id, tel, x }) => orderPhone("lost", id, { tel: cleanTel(tel), x: cleanNote(x) }),
   "phone.found": ({ id }) => orderPhone("found", id),
+  "profile.set": async (p) => {
+    state.profile = { ...(state.profile || {}), ...p };
+    await dbSet("profile", state.profile);
+    if (state.sharing && !state.demo) sendLoc(true);
+    render();
+    scheduleEngineState();
+  },
 };
 
 globalThis.__bliskoEngine = {

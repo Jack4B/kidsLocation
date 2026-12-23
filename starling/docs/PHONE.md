@@ -17,8 +17,8 @@ or size. After the sender's `v` and `ts`:
 - `to`: member id of the phone the order is for. `w`: time of the order, in ms.
 - `tel`: at most 20 characters, digits with an optional leading `+`, spaces,
   brackets and dashes. `x`: at most 140 characters and 280 bytes as JSON.
-- `p`: problems, any of `location-off`, `restricted`, `killed`, `saver`, `coarse`,
-  `optimized`. `m`: maker, for the right instructions.
+- `p`: problems, any of `location-off`, `restricted`, `killed`, `autostart`, `saver`,
+  `coarse`, `optimized`. `m`: maker, for the right instructions.
 - `rc`, `lc`: `w` of the last ring and lost order this phone obeyed. `ri`, `lo`: 1
   while it rings or shows the message.
 
@@ -29,7 +29,12 @@ The longest message fits the 512-byte pad with the usual 24-byte reserve
 
 - An order is obeyed once. The newest `w` wins, for the ring and for the message
   separately. An order from more than 5 minutes ahead of the phone's clock is refused.
-- A ring older than 10 minutes stays silent. It rings for 3 minutes at most.
+- A ring older than 30 minutes stays silent, and the sender is told it was missed. It
+  rings for 3 minutes at most.
+- A sharing phone wakes every 2 minutes to listen (`LocationPlan.LISTEN_MS`), on an exact
+  alarm, because the page's own timers stand still while the phone sleeps.
+- While one of the app's own screens is open over the map, the page is kept running
+  (`PageHost.onScreen`): a frozen page neither sends an order nor reports what became of it.
 - An order that was not answered is sent again every 3 hours, for 14 days, because
   the relay forgets after 24 hours. A resend keeps its `w`. An answer, or a newer
   order from anyone, ends it.

@@ -33,6 +33,10 @@ object LocationPlan {
     const val STILL_MS = 5 * 60000L
 
     const val TICK_MIN_MS = 60000L
+
+    // How often a phone with nothing to send still wakes to hear the circle: a ring or an SOS
+    // waits at most this long. Exact alarms in Doze are capped at 72 an hour; this takes 30.
+    const val LISTEN_MS = 2 * 60000L
     const val REWATCH_MIN_MS = 5 * 60000L
 
     enum class Quality { HIGH, BALANCED }

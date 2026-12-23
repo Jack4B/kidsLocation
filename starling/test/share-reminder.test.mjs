@@ -100,12 +100,11 @@ test("the panic wipe takes back a reminder before it wipes", async () => {
   assert.ok(at("cancel") < at("wipe"), "before the wipe kills the process");
 });
 
-test("the Kotlin side: an inexact alarm, a private receiver, and silence while a share runs", async () => {
+test("the Kotlin side: an inexact alarm of its own, a private receiver, and silence while a share runs", async () => {
   const { readFileSync } = await import("node:fs");
   const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8");
   const kt = (name) => read(`android/app/src/main/kotlin/app/starlingmap/${name}`);
   const manifest = read("android/app/src/main/AndroidManifest.xml");
-  assert.doesNotMatch(manifest, /EXACT_ALARM/);
   assert.match(manifest, /<receiver\s+android:name="\.ShareReminderReceiver"\s+android:exported="false"\s*\/>/);
   const reminder = kt("ShareReminder.kt");
   // A short delay takes the plain alarm, whose 75% runs late by less than the 10 minute window.

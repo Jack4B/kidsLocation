@@ -44,7 +44,7 @@ object QuickReply {
         val tag = intent.getStringExtra(EXTRA_TAG) ?: return
         // The notice is older than the page: nobody knows any more who it was from.
         if (!PageHost.alive()) return result(ctx, false)
-        PageHost.eval("globalThis.__bliskoQuick && __bliskoQuick(${JSONObject.quote(which)}, ${JSONObject.quote(tag)})")
+        PageHost.evalAwake("globalThis.__bliskoQuick && __bliskoQuick(${JSONObject.quote(which)}, ${JSONObject.quote(tag)})")
     }
 
     fun result(ctx: Context, sent: Boolean) {

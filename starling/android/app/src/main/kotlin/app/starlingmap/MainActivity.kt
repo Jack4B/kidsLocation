@@ -186,6 +186,7 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         Screens.apply(this)
+        Protection.applyHide(this)
         PageHost.setShown(this, true)
         // The phone may have switched dark mode while this window was gone.
         PageHost.schemeChanged()

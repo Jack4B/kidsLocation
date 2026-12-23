@@ -19,7 +19,9 @@ Jedna strona prostym językiem: jak zainstalować Blisko, dołączyć do kręgu,
 
 ## 3. Jednorazowe ustawienie telefonu (żeby system nie ubijał aplikacji)
 
-Po dołączeniu wejdź w **Krąg → Gotowość telefonu**. Zobaczysz 3 zielone/pomarańczowe pozycje z gotowymi przyciskami:
+Po dołączeniu wejdź w **Ustawienia → Ochrona przed zamknięciem**. Każdy krok ma stan i przycisk do właściwego ekranu telefonu. Kroków, których telefon nie pozwala sprawdzić, dotknij „Gotowe” po ustawieniu. Tam też ukryjesz Blisko na liście ostatnich aplikacji, żeby nikt go przypadkiem nie zamknął.
+
+Najważniejsze kroki:
 
 1. **Lokalizacja w tle** — ustaw **Zawsze zezwalaj** oraz **Dokładna lokalizacja**.
 2. **Oszczędzanie baterii** — ustaw **Bez ograniczeń** (żeby Android nie zamrażał GPS po wygaszeniu ekranu).

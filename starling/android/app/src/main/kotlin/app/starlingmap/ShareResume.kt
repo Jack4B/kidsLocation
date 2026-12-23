@@ -5,7 +5,6 @@ import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.app.AlarmManager
 import android.app.PendingIntent
-import android.os.SystemClock
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -117,10 +116,7 @@ object ShareResume {
 
     // Armed while a share runs, from the service's start and every tick; the alarm outlives a killed process.
     fun armWatchdog(ctx: Context, delayMs: Long = WATCHDOG_MS) {
-        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
-        runCatching {
-            am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + delayMs, watchdogIntent(ctx))
-        }
+        Alarms.after(ctx, delayMs, watchdogIntent(ctx))
         ShareJob.schedule(ctx)
     }
 

@@ -107,6 +107,8 @@ jobs:
             | grep -v "android.permission.CAMERA" \
             | grep -v "android.permission.REQUEST_INSTALL_PACKAGES" \
             | grep -v "android.permission.USE_FULL_SCREEN_INTENT" \
+            | grep -v "android.permission.SCHEDULE_EXACT_ALARM" \
+            | grep -v "android.permission.USE_EXACT_ALARM" \
             | grep -v "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"; then
             echo "unexpected permission crept into the manifest"; exit 1
           fi

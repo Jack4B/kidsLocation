@@ -50,7 +50,7 @@ android {
         minSdk = 28
         targetSdk = 36
         versionCode = 2200 * 10000 + familyBuild
-        versionName = "2.2.0"
+        versionName = "2.3.0"
         manifestPlaceholders["relayHost"] = relayHost
         buildConfigField("String", "RELAY_HOST", "\"$relayHost\"")
         buildConfigField("String", "UPDATE_BASE", "\"$updateBase\"")

@@ -84,3 +84,17 @@ test("Android opens native settings only past the child-mode PIN", () => {
   const body = main.slice(main.indexOf("async function openSettings("), main.indexOf("const bioOk = await bioAvailable();"));
   assert.ok(body.indexOf("askGuardPin") < body.indexOf("openNativeSettings"));
 });
+
+test("a profile change is cleaned, and one with no name or picture is refused", async () => {
+  const seen = [];
+  const h = { "profile.set": (a) => seen.push(a) };
+  assert.deepEqual(await runCommand(h, "profile.set", { name: " ", emoji: "x" }), { ok: false, error: "bad profile" });
+  assert.deepEqual(await runCommand(h, "profile.set", { name: "Kapitan", emoji: "" }), { ok: false, error: "bad profile" });
+  assert.deepEqual(await runCommand(h, "profile.set", { name: "Kapitan ".repeat(9), emoji: "\u{1F98A}", st: "W pracy", x: 1 }), { ok: true });
+  assert.equal([...seen[0].name].length <= 24, true);
+  assert.deepEqual(Object.keys(seen[0]), ["name", "emoji", "st"]);
+  await runCommand(h, "profile.set", { name: "K", emoji: "x", hue: 210 });
+  await runCommand(h, "profile.set", { name: "K", emoji: "x", hue: "red" });
+  assert.deepEqual(seen.slice(1).map((a) => a.hue), [210, undefined]);
+  assert.deepEqual(buildSnapshot({ profile: { name: "Kapitan", emoji: "\u{1F98A}", hue: 36, secret: 1 } }).profile, { name: "Kapitan", emoji: "\u{1F98A}", st: "", hue: 36 });
+});

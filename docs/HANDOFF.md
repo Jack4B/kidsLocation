@@ -6,6 +6,18 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R5: pewne wezwanie, ochrona przed zamknięciem, mój profil (2.3.0)
+
+- Testy przed: 1372, 1338 ok, 0 błędów. Po: 1375, 1341 ok, 0 błędów, 34 pominięte. E2E `native_home` rozszerzone o drugie wezwanie, nasłuch na żądanie i profil.
+- Właściciel: „Zadzwonił raz, wiadomości nie przyszły”, „Nie szło odklikać, menu się nie uaktualniało”, „Nie widzę też ustawień swojego profilu”, „Zaimplementuj najnowsze funkcje chroniące aplikacje przed zamknięciem”.
+- Przyczyna u wysyłającego: ekran „Telefon” to osobne okno, więc strona z silnikiem była ukryta i Chromium ją zamrażał. Polecenia czekały, a ekran pokazywał stary stan. Teraz strona działa, dopóki otwarty jest dowolny ekran Blisko (`PageHost.onScreen`).
+- Przyczyna u odbiorcy: leżący telefon budził stronę zegarem, który w uśpieniu stoi. Teraz co 2 minuty budzi go dokładny alarm (`Alarms.kt`, `onListen`). Wezwanie jest ważne 30 minut, a nieodebrane jest opisane.
+- Ochrona: strażnik na dokładnym alarmie, krótki strażnik także po zamknięciu z listy, wykrycie siłowego zatrzymania (Android 15) i wyłączonego Autostartu (Xiaomi), ekran z krokami (`Protection.kt`, `ProtectionPage.kt`), ukrycie na liście ostatnich, u właściciela urządzenia `setUserControlDisabledPackages`.
+- Nowe uprawnienia: `USE_EXACT_ALARM` (Android 13+), `SCHEDULE_EXACT_ALARM` (do Androida 12).
+- Obie przyczyny wynikają z kodu. Emulator (Android 15) przez 100 sekund nie zamroził strony ani po poprawce, ani po wyłączeniu jej, więc potwierdzi je dopiero prawdziwy telefon.
+- Granica: po siłowym zatrzymaniu żadna aplikacja nie wstaje sama. Zużycie baterii przez budzenie co 2 minuty niezmierzone. Odczyt Autostartu i okna nad blokadą na HyperOS niesprawdzony na prawdziwym telefonie.
+- Na telefonie: zaktualizuj oba. Ustawienia, Ochrona przed zamknięciem, przejdź kroki. Zostaw drugi telefon zablokowany na 10 minut, zadzwoń, odwołaj, wyślij wiadomość. Zmień emoji w Ustawienia, Mój profil.
+
 ## 2026-12-23, Claude, R4: szukanie telefonu, stan telefonów, dojazd, tydzień, szybkie odpowiedzi (2.2.0)
 
 - Testy przed: 1356, 1322 ok, 0 błędów. Po: 1372, 1338 ok, 0 błędów, 34 pominięte. E2E `native_home` rozszerzone o wezwanie, wiadomość dla znalazcy, szybką odpowiedź i tydzień, zielone.

@@ -3,6 +3,7 @@ package app.starlingmap.ui
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -54,6 +55,7 @@ import app.starlingmap.Engine
 import app.starlingmap.FamilyWidget
 import app.starlingmap.LocationService
 import app.starlingmap.MainActivity
+import app.starlingmap.Protection
 import app.starlingmap.Screens
 import app.starlingmap.Updater
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +73,11 @@ class SettingsActivity : ComponentActivity() {
         // The page whose row opened a web page, to come back to (StarlingBridge).
         @Volatile
         internal var back: String? = null
+
+        internal fun openProtection(a: Activity) {
+            back = Page.Protection.name
+            a.startActivity(Intent(a, SettingsActivity::class.java))
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,7 +101,9 @@ private fun String.toSnapshot(): JSONObject? =
 
 private enum class Page(val title: String) {
     Menu("Ustawienia"),
+    Profile("Mój profil"),
     Sharing("Udostępnianie"),
+    Protection("Ochrona przed zamknięciem"),
     Alerts("Powiadomienia"),
     Safety("Bezpieczeństwo"),
     Family("Rodzina"),
@@ -154,7 +163,9 @@ private fun SettingsScreen(snap: JSONObject?, leave: () -> Unit) {
                         ScreenTitle(page.title, if (page == Page.Menu) null else up)
                         when (page) {
                             Page.Menu -> MenuPage(snap, c) { page = it }
+                            Page.Profile -> ProfilePage(snap, up)
                             Page.Sharing -> SharingPage(snap, c)
+                            Page.Protection -> ProtectionPage()
                             Page.Alerts -> AlertsPage(c)
                             Page.Safety -> SafetyPage(c)
                             Page.Family -> FamilyPage(snap, c)
@@ -196,8 +207,19 @@ private fun MenuPage(snap: JSONObject?, c: Ctl, open: (Page) -> Unit) {
         "dark" -> "Ciemny motyw"
         else -> "Motyw jak w telefonie"
     }
+    snap?.optJSONObject("profile")?.let { me ->
+        Group {
+            LinkRow(
+                me.optString("name").ifEmpty { "Mój profil" },
+                me.optString("st").ifEmpty { "Imię, emoji i status" },
+                lead = { Face(me.optString("emoji"), me.optString("name"), me.optInt("hue", 160), 54.dp) },
+            ) { open(Page.Profile) }
+        }
+    }
     Group {
         LinkRow("Udostępnianie", "$sharing, $how", Icons.Share, Look.green) { open(Page.Sharing) }
+        Divider()
+        LinkRow("Ochrona przed zamknięciem", protectionLeft(), Icons.Lock, Look.blue) { open(Page.Protection) }
         Divider()
         LinkRow("Powiadomienia", "Miejsca, bateria, szybka jazda", Icons.Bell, Look.orange) { open(Page.Alerts) }
         Divider()
@@ -213,6 +235,15 @@ private fun MenuPage(snap: JSONObject?, c: Ctl, open: (Page) -> Unit) {
         Divider()
         LinkRow("Aplikacja", "Wersja, aktualizacja, zaawansowane", Icons.Phone, Look.slate) { open(Page.App) }
     }
+}
+
+// Counted again after every visit to the system settings.
+@Composable
+private fun protectionLeft(): String {
+    val ctx = LocalContext.current
+    var left by remember { mutableStateOf(0) }
+    OnResume { left = Protection.steps(ctx).count { it.ok != true } }
+    return if (left == 0) "Wszystko ustawione" else "Do ustawienia: $left"
 }
 
 @Composable
@@ -274,7 +305,7 @@ private fun SafetyPage(c: Ctl) {
 
 // A setting of this phone alone, kept by the wrapper; the page never sees it.
 @Composable
-private fun NativeSwitch(key: String, def: Boolean, title: String, note: String?, changed: () -> Unit) {
+internal fun NativeSwitch(key: String, def: Boolean, title: String, note: String?, changed: () -> Unit) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE) }
     var on by remember { mutableStateOf(prefs.getBoolean(key, def)) }

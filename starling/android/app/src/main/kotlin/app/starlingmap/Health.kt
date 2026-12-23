@@ -118,6 +118,8 @@ object Health {
         o.put("exits", exits(ctx))
         o.put("systemKill", SystemKill.record(ctx) ?: JSONObject.NULL)
         o.put("fgsDenied", SystemKill.fgsDenied(ctx))
+        o.put("autostart", Protection.autostart(ctx))
+        o.put("exactAlarms", Alarms.exact(ctx))
         o.put("resumeSkip", ShareResume.skipRecord(ctx) ?: JSONObject.NULL)
         o.put(
             "batteryIgnoring",

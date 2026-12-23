@@ -52,6 +52,8 @@ object ChildLock {
         val a = admin(ctx)
         for (r in RESTRICTIONS) runCatching { if (on) d.addUserRestriction(a, r) else d.clearUserRestriction(a, r) }
         runCatching { d.setUninstallBlocked(a, ctx.packageName, on) }
+        // No force stop and no app standby for this app, by the system's own word.
+        if (Build.VERSION.SDK_INT >= 30) runCatching { d.setUserControlDisabledPackages(a, if (on) listOf(ctx.packageName) else emptyList()) }
         val grant = if (on) DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED else DevicePolicyManager.PERMISSION_GRANT_STATE_DEFAULT
         for (p in PERMISSIONS) runCatching { d.setPermissionGrantState(a, ctx.packageName, p, grant) }
         if (on && Build.VERSION.SDK_INT >= 30) runCatching { d.setLocationEnabled(a, true) }
