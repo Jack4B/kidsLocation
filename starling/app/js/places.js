@@ -50,7 +50,23 @@ export const APPROACH_COOLDOWN_MS = 15 * 60 * 1000;
 // cruise near 250 m/s but hand out no fixes mid-flight; cars and trains stay
 // far under it.
 export const MAX_SPEED_MS = 90;
+// Drawing only: how close to a place's middle a fix must be to be drawn there.
+// Twice the reported accuracy holds the true spot about 19 times in 20; the cap
+// keeps someone at the far end of a big place where they are.
+export const GATHER_MIN_M = 40;
+export const GATHER_MAX_M = 120;
 export const PLACE_ALERTS = ["both", "arrive", "leave", "off"];
+
+// The middle of the place for someone resting there within the error of their
+// fix, else null. `was` keeps a drawn person from hopping at the edge.
+export function gatherPoint(place, rec, was = false) {
+  if (!place || rec.mode === "coarse" || ["w", "c", "d"].includes(rec.act)) return null;
+  if (Number.isFinite(rec.spd) && rec.spd > 1.5) return null;
+  if (!Number.isFinite(rec.lat) || !Number.isFinite(rec.lon)) return null;
+  const reach = Math.min(GATHER_MAX_M, Math.max(GATHER_MIN_M, 2 * (Number.isFinite(rec.acc) ? rec.acc : 0)));
+  const d = haversineMeters(place.lat, place.lon, rec.lat, rec.lon);
+  return d <= (was ? reach * 1.5 : reach) ? { lat: place.lat, lon: place.lon } : null;
+}
 
 export function newPlaceId() {
   const b = new Uint8Array(4);

@@ -48,6 +48,8 @@ internal data class Person(
     val verified: Boolean,
     val phone: PhoneInfo?,
     val eta: String?,
+    val lat: Double?,
+    val lon: Double?,
 )
 
 // What the engine knows about someone's phone (phone.js phoneView).
@@ -78,6 +80,8 @@ internal fun people(snap: JSONObject?): List<Person> {
             verified = m.optBoolean("verified"),
             phone = m.optJSONObject("phone")?.let { PhoneInfo(it.optBoolean("can"), it.text("why"), it.text("vendor") ?: "other", it.text("ring"), it.text("lost"), it.text("pin")) },
             eta = m.optJSONObject("eta")?.let { "${it.text("place") ?: "Cel"} za ok. ${it.optInt("min")} min" },
+            lat = m.optDouble("lat").takeIf { it.isFinite() },
+            lon = m.optDouble("lon").takeIf { it.isFinite() },
         )
     }.sortedBy { RANK[it.status] ?: 9 }
 }

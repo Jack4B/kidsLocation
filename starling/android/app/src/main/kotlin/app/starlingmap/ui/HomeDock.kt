@@ -81,8 +81,8 @@ import org.json.JSONObject
 
 // R2-5b: the home screen as in the mockup the owner picked on 2026-12-23. The
 // Leaflet map stays in the WebView under it; this panel replaces the web sheet,
-// tab bar and person card while the page says the map is plain (no alert, no
-// SOS, no dialog).
+// tab bar and person card for good (R7-1): alerts, an active SOS and everything
+// about a person are drawn here, so the old look never shows beside the new one.
 object HomeDock {
     // Set by the page through the bridge, read by the dock.
     var shown by mutableStateOf(false)
@@ -159,8 +159,10 @@ private fun DockBody(snap: JSONObject?, wide: Boolean, setWide: (Boolean) -> Uni
     Column {
         val person = people.firstOrNull { it.id == picked }
         Handle(wide) { setWide(!wide) }
+        Alerts(snap)
         when {
-            person != null -> PersonPanel(person, now, snap?.optString("ask") == "ready", wide)
+            snap?.optBoolean("sos") == true -> SosPanel(snap)
+            person != null -> PersonPanel(person, snap?.optJSONObject("me"), now, snap?.optString("ask") == "ready", wide)
             wide || people.isEmpty() -> ListPanel(snap, people, now)
             else -> SmallPanel(snap, people) { setWide(true) }
         }
@@ -211,16 +213,6 @@ private fun ListPanel(snap: JSONObject?, people: List<Person>, now: Long) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                // The web sheet with the timer, the check-in and the rest.
-                Text(
-                    "Więcej",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(role = Role.Button) { Engine.command("home.more") }
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
-                )
             }
         }
         // Three cards in sight, a bigger family scrolls inside the panel.
@@ -236,6 +228,7 @@ private fun ListPanel(snap: JSONObject?, people: List<Person>, now: Long) {
             ShareState(snap?.optBoolean("sharing") == true, snap?.optString("note").orEmpty(), Modifier.weight(1f))
             SosHold()
         }
+        Extras(snap)
         HomeTabs(snap)
     }
 }
@@ -346,7 +339,7 @@ private fun openTab(tab: String) = Engine.command("tab.open", JSONObject().put("
 
 private const val WIDE = "home_panel_wide"
 
-// Down folds the panel, up opens it, up again brings the web sheet with the rest.
+// Down folds the panel, up opens it.
 private fun Modifier.drags(wide: Boolean, setWide: (Boolean) -> Unit): Modifier = pointerInput(wide) {
     var moved = 0f
     detectVerticalDragGestures(
@@ -354,7 +347,7 @@ private fun Modifier.drags(wide: Boolean, setWide: (Boolean) -> Unit): Modifier 
         onDragEnd = {
             val far = 24.dp.toPx()
             if (moved > far && wide) setWide(false)
-            if (moved < -far) if (wide) Engine.command("home.more") else setWide(true)
+            if (moved < -far && !wide) setWide(true)
         },
     ) { change, dy ->
         change.consume()
@@ -378,7 +371,7 @@ private fun Handle(wide: Boolean, toggle: () -> Unit) {
 }
 
 @Composable
-private fun PersonPanel(p: Person, now: Long, canAsk: Boolean, wide: Boolean) {
+private fun PersonPanel(p: Person, me: JSONObject?, now: Long, canAsk: Boolean, wide: Boolean) {
     val ctx = LocalContext.current
     Column(
         Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
@@ -435,18 +428,155 @@ private fun PersonPanel(p: Person, now: Long, canAsk: Boolean, wide: Boolean) {
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
             Column {
-                p.acc?.let {
-                    Row(Modifier.fillMaxWidth().padding(16.dp, 13.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Dokładność", style = MaterialTheme.typography.bodyLarge)
-                        Text("około ${it.toInt().coerceAtLeast(1)} m", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                if (p.lat != null && p.lon != null) {
+                    LinkRow("Prowadź do tej osoby", spot(p, me)) { navigate(ctx, p) }
                     Divider()
                 }
                 LinkRow("Znajdź telefon", "Głośne wezwanie, wiadomość dla znalazcy") { openPhone(ctx, p.id) }
                 Divider()
-                LinkRow("Więcej o tej osobie") { Engine.command("home.more") }
+                LinkRow("Numer bezpieczeństwa", if (p.verified) "Sprawdzony" else "Jeszcze niesprawdzony") {
+                    Engine.command("settings.web", JSONObject().put("focus", "keys"))
+                }
             }
         }
+    }
+}
+
+// How far away, and how sure the phone is of the spot.
+private fun spot(p: Person, me: JSONObject?): String {
+    val lat = me?.optDouble("lat")?.takeIf { it.isFinite() }
+    val lon = me?.optDouble("lon")?.takeIf { it.isFinite() }
+    val away = if (lat == null || lon == null) null else {
+        val out = FloatArray(1)
+        android.location.Location.distanceBetween(lat, lon, p.lat!!, p.lon!!, out)
+        val m = out[0].toInt()
+        val near = (p.acc ?: 0.0).coerceAtLeast(50.0)
+        if (m <= near) "Tuż obok" else if (m < 1000) "$m m stąd" else String.format(java.util.Locale("pl"), "%.1f km stąd", m / 1000f)
+    }
+    val sure = p.acc?.let { "dokładność około ${it.toInt().coerceAtLeast(1)} m" }
+    return listOfNotNull(away, sure).joinToString(", ").replaceFirstChar { it.uppercase() }
+}
+
+// The map app the person uses; nothing leaves until they start it there.
+private fun navigate(ctx: Context, p: Person) {
+    val at = "${p.lat},${p.lon}"
+    val uri = android.net.Uri.parse("geo:$at?q=$at(${android.net.Uri.encode(p.name)})")
+    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+        .onFailure { android.widget.Toast.makeText(ctx, "Brak aplikacji z mapami", android.widget.Toast.LENGTH_SHORT).show() }
+}
+
+// What asks for attention: one line, opened by a tap into the words and the buttons.
+@Composable
+private fun Alerts(snap: JSONObject?) {
+    val all = snap?.optJSONArray("alerts") ?: return
+    val first = all.optJSONObject(0) ?: return
+    val id = first.optString("id")
+    var open by remember(id) { mutableStateOf(false) }
+    val c = when (first.optString("kind")) {
+        "sos" -> MaterialTheme.colorScheme.error
+        "info" -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.tertiary
+    }
+    Column(
+        Modifier
+            .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(c.copy(alpha = 0.16f).compositeOver(MaterialTheme.colorScheme.surface))
+            .clickable(role = Role.Button) { open = !open }
+            .padding(16.dp, 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(c))
+            Text(
+                first.optString("title"),
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = if (open) 4 else 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                if (open) "Zwiń" else if (all.length() > 1) "Zobacz (${all.length()})" else "Zobacz",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (open) {
+            Text(
+                first.optString("text"),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()),
+            )
+            val actions = first.optJSONArray("actions")
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (i in 0 until (actions?.length() ?: 0)) Chip(actions!!.optString(i), i == 0) {
+                    Engine.command("alert.act", JSONObject().put("id", id).put("action", i))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Chip(label: String, on: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .clip(CircleShape)
+            .background(if (on) colors.primary else colors.surfaceVariant)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, style = MaterialTheme.typography.labelLarge, color = if (on) colors.onPrimary else colors.onSurface) }
+}
+
+// Under the switch: a word to the family, a check-in by a set time, a share that ends by itself.
+@Composable
+private fun Extras(snap: JSONObject?) {
+    val sharing = snap?.optBoolean("sharing") == true
+    val until = snap?.optLong("shareUntil", 0L) ?: 0L
+    var pick by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 12.dp).clip(CircleShape).horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (pick && sharing) {
+            for ((label, ms) in listOf("Bez końca" to 0L, "1 godz." to 3_600_000L, "2 godz." to 7_200_000L, "4 godz." to 14_400_000L)) {
+                Chip(label, ms == 0L && until == 0L) {
+                    pick = false
+                    Engine.command("share.window", JSONObject().put("ms", ms))
+                }
+            }
+        } else {
+            Chip("Daj znać, że OK", false) { Engine.command("checkin") }
+            if (sharing) {
+                val end = if (until > 0L) java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(java.util.Date(until)) else null
+                Chip(if (end != null) "Udostępniasz do $end" else "Udostępniaj na czas", end != null) { pick = true }
+            }
+            Chip("Minutnik", false) { Engine.command("timer.open") }
+        }
+    }
+}
+
+// This phone sent an SOS: what the family sees, and the way out of it.
+@Composable
+private fun SosPanel(snap: JSONObject) {
+    Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Look.sos).padding(18.dp, 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text("SOS jest aktywny", style = MaterialTheme.typography.headlineSmall, color = Color.White)
+            Text("Rodzina dostaje Twoją pozycję co 15 sekund.", style = MaterialTheme.typography.bodyMedium, color = Color.White)
+            val note = snap.optString("note")
+            if (note.isNotEmpty()) Text(note, style = MaterialTheme.typography.titleSmall, color = Color.White)
+        }
+        MainButton("Jestem bezpieczny, odwołaj SOS", Modifier.fillMaxWidth()) { Engine.command("sos.cancel") }
+        if (snap.optBoolean("sosHelp")) Chip("Link dla kogoś w pobliżu", false) { Engine.command("sos.help") }
+        HomeTabs(snap)
     }
 }
 

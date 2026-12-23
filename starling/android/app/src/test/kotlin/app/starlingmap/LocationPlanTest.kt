@@ -82,6 +82,13 @@ class LocationPlanTest {
         assertEquals("a countdown needs the minute", 60 * s, LocationPlan.tickMs(300 * s, true, true))
     }
 
+    @Test fun aPhoneAtRestIsSharpenedOnceAndThenSparingly() {
+        assertTrue(LocationPlan.sharpenDue(0, true, 60f))
+        assertFalse("sharp enough already", LocationPlan.sharpenDue(0, true, 12f))
+        assertFalse(LocationPlan.sharpenDue(5 * 60 * s, false, 60f))
+        assertTrue(LocationPlan.sharpenDue(15 * 60 * s, false, 60f))
+    }
+
     @Test fun rewatchWaitsOutTwoHeartbeats() {
         assertEquals(300 * s, LocationPlan.rewatchMs(15 * s, false))
         assertEquals(600 * s, LocationPlan.rewatchMs(300 * s, false))

@@ -747,6 +747,9 @@ a.land-download {
   pointer-events: none;
 }
 
+.place-tag[hidden] {
+  display: none;
+}
 .place-tag-pin {
   width: 14px;
   height: 14px;

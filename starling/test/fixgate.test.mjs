@@ -165,6 +165,31 @@ test("a pure network fix does not yank a sharp GPS fix during the hold window", 
   assert.equal(r.fix.lat, gps.lat);
 });
 
+test("lying still, scattered fixes settle on their middle instead of wandering", () => {
+  const g = createFixGate();
+  g.take(fix(0, 30, 0), 0);
+  const off = [40, -20, 30, 10, 25, 15, 28, 12, 22, 18];
+  let last = null;
+  const steps = [];
+  for (let i = 0; i < 60; i++) {
+    const t = (i + 1) * 60000;
+    const r = g.take(fix(off[i % 10] - 9, 30 + (i % 3), t), t, { still: true });
+    if (last) steps.push(haversineMeters(last.lat, last.lon, r.fix.lat, r.fix.lon));
+    last = r.fix;
+    assert.equal(r.fix.ts, t);
+  }
+  assert.ok(haversineMeters(last.lat, last.lon, north(9), LON) < 6, "near the middle of the readings");
+  assert.ok(Math.max(...steps.slice(20)) < 4, "and it no longer jumps");
+  assert.equal(last.acc, 30);
+});
+
+test("a clearly sharper fix of a still phone wins at once", () => {
+  const g = createFixGate();
+  g.take(fix(0, 60, 0), 0);
+  const sharp = fix(45, 8, 1000);
+  assert.equal(g.take(sharp, 1000, { still: true }).fix, sharp);
+});
+
 test("onFix in main.js routes every fix through the gate", () => {
   const src = readFileSync(new URL("../app/js/main.js", import.meta.url), "utf8");
   const body = src.slice(src.indexOf("function onFix(fix)"));
