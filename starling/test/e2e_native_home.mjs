@@ -159,6 +159,8 @@ try {
   await waitFor(home, "the native panel is on");
   check("the web sheet and tab bar are gone", !(await shown("#sheet")) && !(await shown("#tabbar")));
 
+  // A tap during the last step of joining is ignored by design, so wait for it to settle.
+  await sleep(2500);
   await b.click("share-toggle");
   await waitFor(async () => (await b.state())?.sharing === true, "B shares").catch(async (e) => {
     await b.page.screenshot({ path: path.join(SHOTS, "native-b.png") });
