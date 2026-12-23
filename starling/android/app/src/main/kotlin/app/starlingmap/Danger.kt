@@ -1,12 +1,10 @@
 package app.starlingmap
 
-import android.Manifest
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -14,7 +12,6 @@ import android.hardware.SensorManager
 import android.os.Handler
 import android.os.Looper
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import kotlin.math.sqrt
 
 // Danger events (R2-6): a possible crash or fall seen by this phone's
@@ -154,7 +151,8 @@ object Danger {
     private fun alarm(ctx: Context, kind: DangerLogic.Kind) {
         if (pending != null) return
         val app = ctx.applicationContext
-        notifyAsk(app, kind)
+        // Never an SOS nobody was asked about: with notifications off there is no question to answer.
+        if (!notifyAsk(app, kind)) return
         val r = Runnable {
             pending = null
             cancelAsk(app)
@@ -194,10 +192,11 @@ object Danger {
         nm.cancel(TAG, NOTIF_ID)
     }
 
-    private fun notifyAsk(ctx: Context, kind: DangerLogic.Kind) {
-        if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+    private fun notifyAsk(ctx: Context, kind: DangerLogic.Kind): Boolean {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (!nm.areNotificationsEnabled()) return false
         val channel = Events.ensureSosChannel(ctx)
+        if (nm.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return false
         val okIntent = PendingIntent.getBroadcast(
             ctx, 7, Intent(ctx, DangerReceiver::class.java).setAction(ACTION_OK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -222,6 +221,7 @@ object Danger {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .build()
         nm.notify(TAG, NOTIF_ID, n)
+        return true
     }
 
     const val ACTION = ACTION_OK

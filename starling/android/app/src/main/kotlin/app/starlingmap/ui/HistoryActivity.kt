@@ -5,31 +5,38 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,20 +45,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.starlingmap.Engine
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
+import app.starlingmap.Screens
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.coroutines.resume
@@ -71,6 +76,7 @@ class HistoryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        Screens.apply(this)
         val first = intent.getStringExtra(EXTRA_MEMBER)?.takeIf { Regex("^[0-9a-f]{32}$").matches(it) }
         val theme = runCatching { JSONObject(Engine.latest).optJSONObject("settings")?.optString("theme") }.getOrNull() ?: "auto"
         setContent { BliskoTheme(theme) { HistoryScreen(first) { finish() } } }
@@ -100,7 +106,6 @@ private val DAY = SimpleDateFormat("EEE d MMM", Locale.forLanguageTag("pl"))
 private fun hm(t: Long) = HM.format(Date(t))
 private fun km(m: Int) = if (m < 1000) "$m m" else String.format(Locale.forLanguageTag("pl"), "%.1f km", m / 1000.0)
 
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 private fun HistoryScreen(firstMember: String?, back: () -> Unit) {
     var days by remember { mutableStateOf<List<String>?>(null) }
@@ -130,41 +135,26 @@ private fun HistoryScreen(firstMember: String?, back: () -> Unit) {
         if (ms != null && (member == null || !ms.has(member))) member = ms.keys().asSequence().firstOrNull()
     }
 
-    val haze = remember { HazeState() }
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+    Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground, modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
             val members = data?.optJSONObject("members")
             val mine = member?.let { members?.optJSONObject(it) }
             val list = entries(mine?.optJSONArray("timeline"))
             LazyColumn(
-                modifier = Modifier.fillMaxSize().hazeSource(haze),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 104.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = WindowInsets.systemBars.add(WindowInsets(left = 16.dp, right = 16.dp, bottom = 16.dp)).asPaddingValues(),
             ) {
-                item {
-                    Text(
-                        "Historia jest tylko na tym telefonie: to, co odebrał przez ostatnie $keep dni, gdy był włączony.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                item { ScreenTitle(mine?.optString("name").orEmpty().ifEmpty { "Historia podróży" }, back) }
                 error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
                 item {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (d in days.orEmpty()) {
-                            val label = runCatching { DAY.format(SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(d)!!) }.getOrDefault(d)
-                            FilterChip(selected = d == day, onClick = { day = d }, label = { Text(label) }, modifier = Modifier.heightIn(min = 48.dp))
-                        }
-                    }
+                    Chips(days.orEmpty().map { it to dayLabel(it) }, day) { day = it }
                 }
                 if (members != null && members.length() > 1) {
                     item {
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (id in members.keys().asSequence().toList()) {
-                                val name = members.optJSONObject(id)?.optString("name").orEmpty().ifEmpty { "Osoba" }
-                                FilterChip(selected = id == member, onClick = { member = id }, label = { Text(name) }, modifier = Modifier.heightIn(min = 48.dp))
-                            }
-                        }
+                        Chips(
+                            members.keys().asSequence().map { it to members.optJSONObject(it)?.optString("name").orEmpty().ifEmpty { "Osoba" } }.toList(),
+                            member,
+                        ) { member = it }
                     }
                 }
                 if (days != null && days!!.isEmpty() && error == null) {
@@ -177,49 +167,85 @@ private fun HistoryScreen(firstMember: String?, back: () -> Unit) {
                     val sum = data?.optJSONObject("summary")?.optJSONObject(member!!)
                     item {
                         Text(
-                            "Razem ${km(sum?.optInt("meters") ?: 0)}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            km(sum?.optInt("meters") ?: 0) + " w ciągu dnia",
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(vertical = 16.dp),
                         )
                     }
                 }
-                items(list) { e -> EntryCard(e) }
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .hazeEffect(state = haze, style = HazeMaterials.thin())
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .heightIn(min = 64.dp)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = back, modifier = Modifier.heightIn(min = 48.dp)) { Text("Wróć") }
-                Text("Historia podróży", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                itemsIndexed(list) { i, e -> EntryLine(e, i == list.lastIndex) }
+                item {
+                    Spacer(Modifier.height(20.dp))
+                    Note("Historia jest tylko na tym telefonie: to, co odebrał przez ostatnie $keep dni, gdy był włączony.")
+                }
             }
         }
     }
 }
 
+private fun dayLabel(d: String): String {
+    val date = runCatching { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(d)!! }.getOrNull() ?: return d
+    val key = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
+    val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }.time
+    return when (d) {
+        key.format(Date()) -> "Dziś"
+        key.format(yesterday) -> "Wczoraj"
+        else -> DAY.format(date)
+    }
+}
+
 @Composable
-private fun EntryCard(e: Entry) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            val title = if (e.stay) (e.place ?: "Postój") else "W drodze"
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            val mins = max(1L, (e.end - e.start) / 60000)
-            val detail = if (e.stay) {
-                "${hm(e.start)} do ${hm(e.end)}, $mins min"
-            } else {
-                buildString {
-                    append("${hm(e.start)} do ${hm(e.end)}, $mins min, ${km(e.meters)}")
-                    e.maxKmh?.let { append(", maks. $it km/h") }
-                }
+private fun Chips(choices: List<Pair<String, String>>, value: String?, pick: (String) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((id, label) in choices) {
+            val on = id == value
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+                    .selectable(selected = on, role = Role.RadioButton) { pick(id) }
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                )
             }
+        }
+    }
+}
+
+// One stop or trip on the day's line: when, what, how long.
+@Composable
+private fun EntryLine(e: Entry, last: Boolean) {
+    val mins = max(1L, (e.end - e.start) / 60000)
+    val span = if (mins < 60) "$mins min" else "${mins / 60} h ${mins % 60} min"
+    val detail = if (e.stay) {
+        "do ${hm(e.end)}, $span"
+    } else {
+        "$span, ${km(e.meters)}" + (e.maxKmh?.let { ", najwięcej $it km/h" } ?: "")
+    }
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(
+            hm(e.start),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.widthIn(min = 40.dp).padding(top = 9.dp),
+        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(if (e.stay) Icons.Pin else Icons.Route, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
+            }
+            if (!last) Box(Modifier.width(2.dp).weight(1f).background(MaterialTheme.colorScheme.outlineVariant))
+        }
+        Column(Modifier.weight(1f).padding(top = 1.dp, bottom = 22.dp)) {
+            Text(if (e.stay) (e.place ?: "Postój") else "W drodze", style = MaterialTheme.typography.bodyLarge)
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

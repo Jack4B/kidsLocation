@@ -745,7 +745,6 @@ export const fr = {
   "Kilometers": "Kilomètres",
   "Miles": "Miles",
   "Show everyone": "Afficher tout le monde",
-  "Family list": "Liste de la famille",
   "Use the map center": "Utiliser le centre de la carte",
   "At {place} since {time}": "À {place} depuis {time}",
   "Here now: {names}": "Ici en ce moment : {names}",

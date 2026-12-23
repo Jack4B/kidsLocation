@@ -6,6 +6,21 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R2-7: ekran główny i ustawienia według wybranej makiety
+
+- Testy przed: 1350, 1316 ok, 0 błędów. Po: 1351, 1317 ok, 0 błędów, 34 pominięte.
+- Właściciel wybrał z makiet wariant „Panel z listą osób”. Ekran główny (`ui/HomeDock.kt`) jest teraz stały, bez przełącznika próbnego: wiersze osób (imię, pod nim miejsce z ikoną, bateria), przełącznik „Rodzina Cię widzi”, SOS (przytrzymaj 1,5 s), pasek Mapa, Czat, Miejsca, Ustawienia. Dotknięcie osoby otwiera jej panel: Napisz, Zapytaj, czy OK, Trasa.
+- Gdy lokalizacja jest wyłączona albo nic nie dociera do rodziny, panel mówi to zamiast „Rodzina Cię widzi” (`note` w migawce silnika).
+- Ustawienia (`ui/SettingsActivity.kt`): krótkie menu i osobny ekran dla każdej z siedmiu kategorii, cofanie wraca do menu.
+- „Zezwalaj na zrzuty ekranu” w Bezpieczeństwie (`Screens.kt`), domyślnie wyłączone. Historia i ustawienia też są teraz chronione przed zrzutami.
+- Osobna lista rodziny (`FamilyActivity`) usunięta, zastępuje ją panel.
+- Wypadek i upadek: gdy powiadomienia są wyłączone, telefon nie może zapytać, więc nie wysyła SOS (wcześniej wysłałby bez pytania).
+- Fonty Figtree i Bricolage Grotesque (OFL, licencje w `app/vendor/fonts`) w `res/font`.
+- Nowe komendy silnika: `member.unfocus`, `member.ask`, `map.style`. Protokół bez zmian.
+- Sprawdzone zrzutami z emulatora w CI (jasny, ciemny, duża czcionka) na zmyślonych danych. Niesprawdzone: prawdziwy telefon z prawdziwym kręgiem, wykrywanie upadku przy zgaszonym ekranie.
+- Czat, miejsca, alarm i krąg są nadal ekranami webowymi.
+- Na telefonie: otwórz aplikację, dotknij osoby, „Wróć do mapy”, potem Ustawienia i każda kategoria.
+
 ## 2026-12-23, Claude: wersje testowe 2.0 jako pre-release
 
 - Testy bez zmian (zmiana tylko w CI): 1350, 1316 ok, 0 błędów.

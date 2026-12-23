@@ -106,11 +106,6 @@
             android:name=".DangerReceiver"
             android:exported="false" />
 
-        <!-- The circle at a glance (Compose). Not exported. -->
-        <activity
-            android:name=".ui.FamilyActivity"
-            android:exported="false" />
-
         <!-- Travel history (Compose). Not exported. -->
         <activity
             android:name=".ui.HistoryActivity"

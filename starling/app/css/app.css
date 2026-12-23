@@ -3796,11 +3796,39 @@ button.you-info {
 /* R2-5b: the wrapper's native dock stands in for the sheet and the tab bar.
    --native-dock is its height, set by the wrapper. */
 body.native-home #sheet,
-body.native-home #tabbar {
+body.native-home #tabbar,
+body.native-home #focus-card {
   display: none;
 }
 
-body.native-home .leaflet-bottom.leaflet-left,
-body.native-home .leaflet-bottom.leaflet-right {
-  bottom: max(8px, calc(var(--native-dock, 180px) - var(--nav-h) - var(--safe-bottom)));
+/* In the app the fourth tab is Settings, as on the native bar; the circle's
+   page opens from Settings, Rodzina. In a browser it stays Circle. */
+body:not(.native-shell) .tab[data-tab="settings"],
+body.native-shell .tab[data-tab="circle"] {
+  display: none;
+}
+
+body.native-shell #map {
+  bottom: 0;
+}
+
+body.native-shell .leaflet-bottom.leaflet-left {
+  bottom: calc(var(--peek, 200px) + var(--nav-h) + var(--safe-bottom));
+}
+
+body.native-home .leaflet-bottom.leaflet-left {
+  bottom: var(--native-dock, 240px);
+}
+
+/* Light status bar icons over light map tiles: a soft shade behind them. */
+body.native-shell #screen-map::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--safe-top) + 12px);
+  z-index: 20;
+  pointer-events: none;
+  background: linear-gradient(var(--surface-glass), transparent);
 }
