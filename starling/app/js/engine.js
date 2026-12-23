@@ -19,7 +19,11 @@ export const COMMANDS = Object.freeze([
   "chat.open",
   "settings.set",
   "settings.open",
+  "settings.web",
 ]);
+
+// Groups of the web settings sheet a native screen may open directly.
+export const WEB_FOCUS = Object.freeze(["lock", "keys", "rekey", "advanced"]);
 
 // Settings a native screen may change through "settings.set", with the
 // values each accepts. Everything else stays behind the web settings sheet.
@@ -120,6 +124,7 @@ export async function runCommand(handlers, name, args) {
     if (a.id != null && !/^[0-9a-f]{32}$/.test(String(a.id))) return { ok: false, error: "bad id" };
   }
   if (name === "settings.set" && !settingOk(a.key, a.value)) return { ok: false, error: "bad setting" };
+  if (name === "settings.web" && a.focus != null && !WEB_FOCUS.includes(a.focus)) a = { ...a, focus: null };
   const fn = handlers[name];
   if (typeof fn !== "function") return { ok: false, error: "not available" };
   try {

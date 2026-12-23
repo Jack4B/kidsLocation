@@ -7,6 +7,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import app.starlingmap.ui.SettingsActivity
 import org.json.JSONObject
 
 // The page's window into the platform. Only bundled app code can call this:
@@ -35,6 +36,13 @@ class StarlingBridge(private val app: Context) {
     // The page's plain snapshot for native screens (see Engine.kt).
     @JavascriptInterface
     fun onEngineState(json: String) = Engine.publish(json)
+
+    // Settings as a native Compose screen (R2-2). The page asks only after its
+    // own child-mode PIN check.
+    @JavascriptInterface
+    fun openNativeSettings() = ui { a ->
+        a.startActivity(android.content.Intent(a, SettingsActivity::class.java))
+    }
 
     @JavascriptInterface
     fun version(): String = runCatching {

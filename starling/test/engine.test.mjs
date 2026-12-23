@@ -69,3 +69,18 @@ test("main.js wires a handler for every command and pushes to the wrapper", () =
   assert.match(main, /native\(\)\.onEngineState\(json\)/);
   assert.match(main, /globalThis\.__bliskoEngine = /);
 });
+
+test("settings.web passes only known groups of the web sheet", async () => {
+  const seen = [];
+  const h = { "settings.web": (a) => seen.push(a.focus) };
+  await runCommand(h, "settings.web", { focus: "lock" });
+  await runCommand(h, "settings.web", { focus: "<script>" });
+  await runCommand(h, "settings.web", {});
+  assert.deepEqual(seen, ["lock", null, undefined]);
+});
+
+test("Android opens native settings only past the child-mode PIN", () => {
+  const main = readFileSync(new URL("../app/js/main.js", import.meta.url), "utf8");
+  const body = main.slice(main.indexOf("async function openSettings("), main.indexOf("const bioOk = await bioAvailable();"));
+  assert.ok(body.indexOf("askGuardPin") < body.indexOf("openNativeSettings"));
+});

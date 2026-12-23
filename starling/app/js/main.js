@@ -5917,11 +5917,19 @@ async function openInvite() {
 // -------------------------------------------------------------- settings
 
 // `focus` opens Settings at one group: "lock", "keys", "rekey", "advanced" or "panic".
-async function openSettings(focus = null) {
+async function openSettings(focus = null, { web = false } = {}) {
   if (typeof focus !== "string") focus = null;
   // Child mode keeps the keys, the relay, the wipe and the circle itself out
   // of a child's reach: every one of them can drop the phone out of the circle.
   if (shareGuard && !(await askGuardPin(t("Settings")))) return;
+  // Android 2.0: the plain settings are a native screen (SettingsActivity),
+  // opened only past the same PIN. Its rows for keys, lock and advanced come
+  // back here with web set, to the sheet below.
+  if (!web && !focus && !state.demo && typeof native()?.openNativeSettings === "function") {
+    scheduleEngineState();
+    native().openNativeSettings();
+    return;
+  }
   const bioOk = await bioAvailable();
   const n = native();
   let tor = null;
@@ -8644,6 +8652,7 @@ const engineHandlers = {
   "chat.open": ({ id }) => (id ? openChatWith(id) : openChat()),
   "settings.set": ({ key, value }) => onSettingChange(key, value),
   "settings.open": () => openSettings(),
+  "settings.web": ({ focus }) => openSettings(focus || null, { web: true }),
 };
 
 globalThis.__bliskoEngine = {

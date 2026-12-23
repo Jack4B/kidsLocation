@@ -23,7 +23,7 @@ Najpierw `AGENTS.md`. Ten plik tylko go uzupełnia.
 
 - Kod aplikacji to fork Starlinga w `starling/` (GPL-3.0-or-later), aktualizacje upstreamu
   według `docs/AKTUALIZACJE-UPSTREAM.md`.
-- Android: `compileSdk = 36` (`starling/android/app/build.gradle.kts`).
+- Android: `compileSdk` 37.1, `targetSdk` 36 (`starling/android/app/build.gradle.kts`).
 - `starling/app/js/main.js` ma około 7900 linii. Szukaj po nazwach funkcji, nie czytaj całości.
 - Relay działa na CT8 (`docs/WDROZENIE-CT8.md`).
 - APK budowane i podpisywane przez `.github/workflows/aplikacja.yml`, publikowane jako
