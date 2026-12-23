@@ -7,6 +7,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import app.starlingmap.ui.SettingsActivity
 import org.json.JSONObject
 
 // The page's window into the platform. Only bundled app code can call this:
@@ -40,7 +41,7 @@ class StarlingBridge(private val app: Context) {
     // own child-mode PIN check.
     @JavascriptInterface
     fun openNativeSettings() = ui { a ->
-        a.startActivity(android.content.Intent(a, app.starlingmap.ui.SettingsActivity::class.java))
+        a.startActivity(android.content.Intent(a, SettingsActivity::class.java))
     }
 
     @JavascriptInterface
