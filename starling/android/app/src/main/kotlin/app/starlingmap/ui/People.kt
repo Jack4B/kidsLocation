@@ -51,7 +51,7 @@ internal data class Person(
 )
 
 // What the engine knows about someone's phone (phone.js phoneView).
-internal class PhoneInfo(val can: Boolean, val why: String?, val vendor: String, val ring: String?, val lost: String?)
+internal class PhoneInfo(val can: Boolean, val why: String?, val vendor: String, val ring: String?, val lost: String?, val pin: String?)
 
 private val ID = Regex("^[0-9a-f]{32}$")
 
@@ -76,7 +76,7 @@ internal fun people(snap: JSONObject?): List<Person> {
             act = m.text("act"),
             acc = if (m.isNull("acc")) null else m.optDouble("acc"),
             verified = m.optBoolean("verified"),
-            phone = m.optJSONObject("phone")?.let { PhoneInfo(it.optBoolean("can"), it.text("why"), it.text("vendor") ?: "other", it.text("ring"), it.text("lost")) },
+            phone = m.optJSONObject("phone")?.let { PhoneInfo(it.optBoolean("can"), it.text("why"), it.text("vendor") ?: "other", it.text("ring"), it.text("lost"), it.text("pin")) },
             eta = m.optJSONObject("eta")?.let { "${it.text("place") ?: "Cel"} za ok. ${it.optInt("min")} min" },
         )
     }.sortedBy { RANK[it.status] ?: 9 }

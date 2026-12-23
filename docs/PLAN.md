@@ -156,9 +156,10 @@ trafiają do `wydanie/2.0`, do `main` tylko gotowe wydanie.
 | R4-3 | Czas dojazdu do zapisanego miejsca | C | właściciel: bez recenzji | Scalone (PR #62) |
 | R4-4 | Szybkie odpowiedzi w powiadomieniu | C | właściciel: bez recenzji | Scalone (PR #62) |
 | R4-5 | Podsumowanie 7 dni | C | właściciel: bez recenzji | Scalone (PR #62) |
-| R5-1 | Pewne wezwanie i wiadomość: budzenie co 2 minuty, praca pod innymi ekranami | C | właściciel: bez recenzji | PR otwarty |
-| R5-2 | Ochrona przed zamknięciem: dokładny alarm, wykrywanie, ekran z krokami | C | właściciel: bez recenzji | PR otwarty |
-| R5-3 | Mój profil w Ustawieniach | C | właściciel: bez recenzji | PR otwarty |
+| R5-1 | Pewne wezwanie i wiadomość: budzenie co 2 minuty, praca pod innymi ekranami | C | właściciel: bez recenzji | Scalone (PR #63) |
+| R5-2 | Ochrona przed zamknięciem: dokładny alarm, wykrywanie, ekran z krokami | C | właściciel: bez recenzji | Scalone (PR #63) |
+| R5-3 | Mój profil w Ustawieniach | C | właściciel: bez recenzji | Scalone (PR #63) |
+| R6-1 | Nowy PIN rodzica ustawiany z telefonu rodzica | C | właściciel: bez recenzji | PR otwarty |
 
 ## Co celowo jest poza zakresem
 

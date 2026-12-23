@@ -885,6 +885,7 @@ export const de = {
   "Turn on child mode": "Turn on child mode",
   "Use 4 to 8 digits.": "Use 4 to 8 digits.",
   "Wrong PIN.": "Wrong PIN.",
+  "{name} set a new parent PIN.": "{name} hat eine neue Eltern-PIN gesetzt.",
   "Child mode is on.": "Child mode is on.",
   "Child mode is off.": "Child mode is off.",
   "Child mode is on. Enter the parent PIN.": "Child mode is on. Enter the parent PIN.",

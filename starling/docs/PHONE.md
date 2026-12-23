@@ -12,13 +12,16 @@ or size. After the sender's `v` and `ts`:
 
     { t: "phone", op: "ring" | "quiet" | "found", to, w }
     { t: "phone", op: "lost", to, w, tel, x }
-    { t: "phone", op: "state", p, m, rc, ri, lc, lo }
+    { t: "phone", op: "pin", to, w, k, h }
+    { t: "phone", op: "state", p, m, rc, ri, lc, lo, pc, g }
 
 - `to`: member id of the phone the order is for. `w`: time of the order, in ms.
 - `tel`: at most 20 characters, digits with an optional leading `+`, spaces,
   brackets and dashes. `x`: at most 140 characters and 280 bytes as JSON.
 - `p`: problems, any of `location-off`, `restricted`, `killed`, `autostart`, `saver`,
   `coarse`, `optimized`. `m`: maker, for the right instructions.
+- `k`, `h`: salt and PBKDF2 hash of a new parent PIN (`shareguard.js`), in base64.
+- `pc`: `w` of the last PIN order obeyed. `g`: 1 while the phone is in child mode.
 - `rc`, `lc`: `w` of the last ring and lost order this phone obeyed. `ri`, `lo`: 1
   while it rings or shows the message.
 
@@ -35,6 +38,9 @@ The longest message fits the 512-byte pad with the usual 24-byte reserve
   alarm, because the page's own timers stand still while the phone sleeps.
 - While one of the app's own screens is open over the map, the page is kept running
   (`PageHost.onScreen`): a frozen page neither sends an order nor reports what became of it.
+- A new PIN is taken only by a phone that is in child mode, and only for 24 hours. It
+  replaces the old one, so child mode never lapses. A PIN set on the phone itself
+  makes every earlier order void. A phone in child mode cannot send one.
 - An order that was not answered is sent again every 3 hours, for 14 days, because
   the relay forgets after 24 hours. A resend keeps its `w`. An answer, or a newer
   order from anyone, ends it.
@@ -45,6 +51,9 @@ The longest message fits the 512-byte pad with the usual 24-byte reserve
 
 - Anyone in the circle can ring any phone in it and write on its lock screen. That
   is the point, and it is the same trust as seeing each other on the map.
+- Anyone in the circle whose own phone is not in child mode can replace the parent PIN.
+  The circle also gets the hash of the new PIN, and a short PIN can be guessed from it.
+  Child mode guards against a child, not against the family.
 - The number and the text are for a stranger: they are shown on a locked phone on
   purpose. No map, name or button there leads into the app. Taking the message down
   on the phone needs its unlock, if it has one.

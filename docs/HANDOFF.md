@@ -6,6 +6,14 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R6-1: nowy PIN rodzica z telefonu rodzica (2.4.0)
+
+- Testy przed: 1375, 1341 ok, 0 błędów. Po: 1376, 1342 ok, 0 błędów, 34 pominięte. E2E `native_home` rozszerzone o zmianę PIN-u.
+- Właściciel zapomniał PIN-u na telefonie córki i wybrał na karcie „Dodaj reset z mojego telefonu”.
+- Nowe polecenie `op: "pin"` w `t: "phone"` (`starling/docs/PHONE.md`): niesie sól i skrót, nigdy sam PIN. Przyjmuje je tylko telefon w trybie dziecka. Tryb dziecka i blokady administratora zostają włączone.
+- Granica: PIN zmieni każdy z rodziny, kto sam nie ma trybu dziecka. Krótki PIN da się odgadnąć ze skrótu, który widzi krąg.
+- Na telefonie: zaktualizuj oba. Dotknij dziecka, rozwiń panel, Znajdź telefon, PIN rodzica, wpisz nowy. Po około 2 minutach sprawdź go na telefonie dziecka.
+
 ## 2026-12-23, Claude, R5: pewne wezwanie, ochrona przed zamknięciem, mój profil (2.3.0)
 
 - Testy przed: 1372, 1338 ok, 0 błędów. Po: 1375, 1341 ok, 0 błędów, 34 pominięte. E2E `native_home` rozszerzone o drugie wezwanie, nasłuch na żądanie i profil.
