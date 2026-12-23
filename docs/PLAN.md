@@ -140,7 +140,7 @@ trafiają do `wydanie/2.0`, do `main` tylko gotowe wydanie.
 | R2-2 | Nowy układ ustawień w sześciu grupach (ekran Compose) | C | właściciel: bez recenzji | Scalone (PR #48) |
 | R2-3 | Lokalna historia 30 dni na telefonie, ekran Historia w Compose | C | właściciel: bez recenzji | PR otwarty |
 | R2-4 | Warstwa silnika JS dla interfejsu natywnego (`engine.js`, `Engine.kt`) | C | właściciel: bez recenzji | Scalone (PR #47) |
-| R2-5 | Powłoka Compose: mapa, ustawienia, historia (decyzja: Compose z silnikiem JS w tle) | C | właściciel: bez recenzji | Ustawienia (#48), historia (#50), lista rodziny (R2-5a). Dalej: (b) ekran główny, (c) czat i miejsca |
+| R2-5 | Powłoka Compose: mapa, ustawienia, historia (decyzja: Compose z silnikiem JS w tle) | C | właściciel: bez recenzji | Ustawienia (#48), historia (#50), lista rodziny (R2-5a). ekran główny próbny (R2-5b). Dalej: (c) czat i miejsca |
 | R2-6 | Niebezpieczne zdarzenia (wypadek, upadek) i alerty dziecka bez zmiany protokołu | C | Forge | Zrobione (wypadek, upadek, wyłączona lokalizacja) |
 
 ## Co celowo jest poza zakresem

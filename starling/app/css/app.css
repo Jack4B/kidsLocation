@@ -3792,3 +3792,15 @@ button.you-info {
   color: var(--warn);
 }
 
+
+/* R2-5b: the wrapper's native dock stands in for the sheet and the tab bar.
+   --native-dock is its height, set by the wrapper. */
+body.native-home #sheet,
+body.native-home #tabbar {
+  display: none;
+}
+
+body.native-home .leaflet-bottom.leaflet-left,
+body.native-home .leaflet-bottom.leaflet-right {
+  bottom: max(8px, calc(var(--native-dock, 180px) - var(--nav-h) - var(--safe-bottom)));
+}

@@ -6,6 +6,15 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R2-5b: nowy ekran główny (próbny)
+
+- Testy przed: 1349, 1315 ok, 0 błędów. Po: 1350, 1316 ok, 0 błędów, 34 pominięte.
+- `ui/HomeDock.kt`: szklany panel Compose nad mapą: nazwa kręgu, stan udostępniania, SOS (przytrzymaj 1,5 s), awatary osób (dotknięcie pokazuje osobę na mapie), przyciski Rodzina, Czat, Miejsca, Więcej.
+- Strona chowa wtedy swój arkusz i pasek kart (`body.native-home`). Wraca do nich sama przy każdej karcie alertu, SOS, oknie, wybranej osobie, innej karcie i blokadzie. „Więcej” pokazuje webowy arkusz do czasu, aż zsuniesz go w dół.
+- Za przełącznikiem w ustawieniach: Wygląd, „Nowy ekran główny (próbny)”, domyślnie wyłączony. Domyślnie włączę go po teście na telefonie.
+- Nowe komendy silnika: `tab.open` (map, chat, places, circle), `home.more`.
+- Na telefonie: włącz przełącznik, wróć do mapy. Panel na dole, przytrzymanie SOS wysyła SOS i panel znika, pokazuje się karta SOS.
+
 ## 2026-12-23, Claude, R2-5a: lista rodziny w Compose
 
 - Testy przed: 1347, 1313 ok, 0 błędów. Po: 1349, 1315 ok, 0 błędów, 34 pominięte.

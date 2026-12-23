@@ -196,6 +196,8 @@ private fun SettingsScreen(
                 }
                 item {
                     Group("Wygląd") {
+                        NewHomeRow()
+                        Divider()
                         ChoiceRow(
                             "Motyw",
                             listOf("auto" to "Jak telefon", "light" to "Jasny", "dark" to "Ciemny"),
@@ -267,6 +269,19 @@ private fun Label(title: String, note: String?, modifier: Modifier) {
         if (note != null) {
             Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+// R2-5b: a native setting; the page reads it through the bridge.
+@Composable
+private fun NewHomeRow() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences(MainActivity.PREFS, android.content.Context.MODE_PRIVATE) }
+    var on by remember { mutableStateOf(prefs.getBoolean(HomeDock.PREF, false)) }
+    SwitchRow("Nowy ekran główny (próbny)", on, "Szklany panel zamiast arkusza pod mapą") {
+        on = it
+        prefs.edit().putBoolean(HomeDock.PREF, it).apply()
+        if (!it) HomeDock.shown = false
     }
 }
 

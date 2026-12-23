@@ -799,7 +799,12 @@ function ensureMapUI() {
   // loadPlaces first); the freshly built map has to catch up on them.
   mapView.setPlaces(state.places);
   openingView();
-  sheet = ui.createSheet($("#sheet"), $("#sheet-drag"), $("#sheet-body"));
+  sheet = ui.createSheet($("#sheet"), $("#sheet-drag"), $("#sheet-body"), {
+    onSnap: (name) => {
+      if (name === "min" || name === "peek") homeMoreDone();
+    },
+  });
+  ui.onOverlayChange(() => applyNativeHome());
 
   byTestid("share-toggle").addEventListener("click", onShareToggle);
   const winBtns = [...document.querySelectorAll(".share-window-btn")];
@@ -863,6 +868,7 @@ function ensureMapUI() {
 
 function render() {
   scheduleEngineState();
+  applyNativeHome();
   historyTick();
   renderOnboarding();
   for (const s of liveSheets) {
@@ -1592,11 +1598,14 @@ function alertItems() {
 }
 
 let announcedAlerts = new Set();
+let alertCount = 0;
 
 function renderAlerts() {
   // A card built while nobody looks would never be heard, so it waits for the first look.
   if (basemapHeld()) return;
   const items = alertItems();
+  alertCount = items.length;
+  applyNativeHome();
   ui.updateAlerts($("#alerts"), items);
   // The alert cards live in the sheet body, which is aria-hidden and inert
   // while the sheet sits at peek, so their role=alert never reaches a screen
@@ -8849,6 +8858,71 @@ function engineSnapshot() {
   });
 }
 
+// ------------------------------------------------------- native home (R2-5b)
+
+// With the wrapper's "new home screen" on, the map screen drops its own sheet
+// and tab bar and the wrapper draws a native dock over the map instead. Any
+// moment that needs the web flows (an alert card, an SOS, a dialog, a focused
+// person, another tab, the lock) brings the web sheet back at once.
+let homeMore = false;
+let homeOn = null;
+let homeAskedAt = 0;
+let homeWanted = false;
+
+function nativeHomeWanted() {
+  const n = native();
+  if (typeof n?.nativeHome !== "function") return false;
+  if (Date.now() - homeAskedAt > 2000) {
+    homeAskedAt = Date.now();
+    try {
+      homeWanted = n.nativeHome() === true;
+    } catch {
+      homeWanted = false;
+    }
+  }
+  return homeWanted;
+}
+
+function nativeHomeActive() {
+  return (
+    nativeHomeWanted() &&
+    !homeMore &&
+    state.screen === "map" &&
+    !state.locked &&
+    !state.demo &&
+    !state.sosActive &&
+    activeTab === "map" &&
+    !focusedId &&
+    alertCount === 0 &&
+    !ui.overlaysOpen()
+  );
+}
+
+function applyNativeHome() {
+  const on = nativeHomeActive();
+  if (on === homeOn) return;
+  homeOn = on;
+  document.body.classList.toggle("native-home", on);
+  try {
+    native()?.setHome?.(on);
+  } catch {
+    // an older wrapper
+  }
+}
+
+function homeMoreOpen() {
+  homeMore = true;
+  applyNativeHome();
+  if (sheet && ["peek", "min"].includes(sheet.getSnap())) sheet.snapTo("half");
+}
+
+// The web sheet back down to its smallest: the native dock may come back.
+function homeMoreDone() {
+  if (!homeMore) return;
+  homeMore = false;
+  applyNativeHome();
+}
+
 let engineTimer = null;
 let engineLast = "";
 function scheduleEngineState() {
@@ -8872,6 +8946,8 @@ const engineHandlers = {
   "sos.cancel": () => (state.sosActive ? doCheckin() : undefined),
   checkin: () => doCheckin(),
   "member.focus": ({ id }) => focusMember(id),
+  "tab.open": ({ tab }) => openTab(tab),
+  "home.more": () => homeMoreOpen(),
   "chat.open": ({ id }) => (id ? openChatWith(id) : openChat()),
   "settings.set": async ({ key, value }) => {
     await onSettingChange(key, value);

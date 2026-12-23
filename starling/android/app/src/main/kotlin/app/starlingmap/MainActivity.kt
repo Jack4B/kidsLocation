@@ -19,6 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
+import app.starlingmap.ui.HomeDock
 
 // One screen: the bundled web app in a WebView on the fixed asset origin.
 // Everything the page cannot do itself (foreground location, Keystore
@@ -168,7 +169,11 @@ class MainActivity : FragmentActivity() {
         val booted = PageHost.alive
         webView = PageHost.attach(this)
         ShareResume.windowOpened()
-        setContentView(webView)
+        // R2-5b: the native dock sits over the map; it shows only when the page hands it the screen.
+        val root = android.widget.FrameLayout(this)
+        root.addView(webView, android.widget.FrameLayout.LayoutParams(-1, -1))
+        root.addView(HomeDock.view(this), android.widget.FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
         PageHost.barsLight?.let { setBarsLight(it) }
 
         val fragment = intent?.takeIf { it.data?.host == APP_HOST }?.data?.fragment

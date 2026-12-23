@@ -8,6 +8,7 @@ import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import app.starlingmap.ui.FamilyActivity
+import app.starlingmap.ui.HomeDock
 import app.starlingmap.ui.HistoryActivity
 import app.starlingmap.ui.SettingsActivity
 import org.json.JSONObject
@@ -45,6 +46,13 @@ class StarlingBridge(private val app: Context) {
     // A possible crash or fall nobody answered (R2-6): the kind, once, or "".
     @JavascriptInterface
     fun takeDanger(): String = Danger.take(app)
+
+    // R2-5b: whether the page should hand the map screen to the native dock, and when it does.
+    @JavascriptInterface
+    fun nativeHome(): Boolean = HomeDock.wanted(app)
+
+    @JavascriptInterface
+    fun setHome(on: Boolean) = ui { HomeDock.shown = on && HomeDock.wanted(app) }
 
     // The circle at a glance (R2-5).
     @JavascriptInterface
