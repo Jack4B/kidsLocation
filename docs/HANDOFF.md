@@ -6,6 +6,16 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R2-5 i R2-2: pierwszy ekran Compose (ustawienia)
+
+- Zrobiono: Compose w Androidzie (wtyczka `org.jetbrains.kotlin.plugin.compose` 2.2.10, czyli Kotlin, który niesie AGP 9.3; BOM Compose, Material 3, `activity-compose`, Haze do efektu szkła). `compileSdk` 37.1, bo wymagają tego Compose 1.13 i Haze 1.7; `targetSdk` zostaje 36. Nowy `ui/SettingsActivity.kt` (Compose) i `ui/BliskoTheme.kt` (kolory z `tokens.css`): ustawienia w grupach Udostępnianie, Powiadomienia i alerty, Rodzina, Bezpieczeństwo, Wygląd, O aplikacji (wersja, wzmianka o Starlingu i licencji), pasek u góry ze szkłem. Zmiany idą przez `Engine.command("settings.set")`, więc `engine.js` dalej pilnuje dozwolonych kluczy i wartości. Rodzina, blokada i Zaawansowane otwierają stary arkusz w WebView na danej grupie (`settings.web`).
+- `main.js`: `openSettings` na Androidzie z nowym mostkiem otwiera ekran natywny, ale dopiero po PIN-ie trybu dziecka (test w `engine.test.mjs`). Demo i otwarcie z `focus` dalej idą do arkusza WebView.
+- `test/family-build.test.mjs` czyta teraz też podkatalogi Kotlina (wcześniej padał na `ui/`).
+- Lockfile Gradle wygenerowany w CI (`--write-locks`), bo z sesji Claude nie ma dostępu do Google Maven.
+- Czego nie zrobiono: mapa, karta osoby, czat i historia dalej w WebView. Brak zrzutów ekranu z telefonu (nie mam emulatora); do sprawdzenia na telefonie: Krąg, Ustawienia, przełączniki, motyw, powrót.
+- Testy przed zmianą: 1330, 1296 zaliczone, 0 błędów, 34 pominięte. Po zmianie: 1332, 1298 zaliczone, 0 błędów, 34 pominięte. Android CI (assembleRelease, lint, testy JVM) zielone.
+- Następny krok: R2-1 aktualizacja z ustawień, R2-3 historia 30 dni, potem mapa w Compose.
+
 ## 2026-12-23, Claude, R2-4: warstwa silnika pod interfejs Compose
 
 - Decyzja właściciela (2026-12-23): Compose z silnikiem JS w tle; logika, klucze i protokół zostają w JS. Właściciel: „Nie czekamy na żadne recenzje, działaj Sam”, więc PR-y do `wydanie/2.0` scalam bez [Forge]; do `main` dopiero gotowe 2.0, po pytaniu do właściciela.

@@ -81,22 +81,6 @@ jobs:
       # App Links host; Gradle writes it into the APK's js/build-config.js and
       # never prints it. Empty on pull requests from forks: the APK then asks
       # for a relay on first run (docs/WDROZENIE-CT8.md).
-      - name: TEMP R2-5 Gradle diagnostics and lockfile
-        if: github.head_ref == 'zadanie/R2-5-compose'
-        run: |
-          cd android
-          mkdir -p "$RUNNER_TEMP/locks"
-          ./gradlew --no-daemon :app:buildEnvironment > "$RUNNER_TEMP/locks/buildenv.txt" 2>&1 || true
-          grep -iE "kotlin" "$RUNNER_TEMP/locks/buildenv.txt" | sort -u | head -40 || true
-          ./gradlew --no-daemon :app:dependencies --write-locks > /dev/null
-          cp app/gradle.lockfile "$RUNNER_TEMP/locks/"
-          echo "LOCKFILE-BEGIN"; cat app/gradle.lockfile; echo "LOCKFILE-END"
-      - name: TEMP R2-5 upload lockfile
-        if: github.head_ref == 'zadanie/R2-5-compose'
-        uses: actions/upload-artifact@v4
-        with:
-          name: r2-5-lockfile
-          path: ${{ runner.temp }}/locks/
       - name: Build release APK (unsigned)
         env:
           RELAY_URL: ${{ secrets.RELAY_URL }}
