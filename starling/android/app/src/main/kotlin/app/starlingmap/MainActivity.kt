@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.view.WindowManager
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import android.webkit.WebView
@@ -150,12 +149,10 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // The screen holds a live map of the circle and, in the app switcher,
-        // the OS otherwise thumbnails whatever was on screen. Not a setting:
-        // someone at risk who needs this app is exactly the person who cannot
-        // afford a shoulder-surfed or screen-recorded location, so it is on
-        // for everybody, unconditionally.
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        // The screen holds a live map of the circle, and the app switcher
+        // thumbnails whatever was on screen. Blocked unless the person allows
+        // screenshots in Settings (owner's decision, 2026-12-23).
+        Screens.apply(this)
         if (!PageHost.alive && SystemCheck.blockIfWebViewTooOld(this)) return
 
         applyTorPref()
@@ -188,6 +185,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Screens.apply(this)
         PageHost.setShown(this, true)
         // The phone may have switched dark mode while this window was gone.
         PageHost.schemeChanged()

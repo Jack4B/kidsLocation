@@ -138,10 +138,11 @@ trafiają do `wydanie/2.0`, do `main` tylko gotowe wydanie.
 | R2-0 | Porządki: usunięcie plików po Starlingu niepotrzebnych Blisko (sklepy, Cloudflare, CI i szablony upstreamu), krótki README z wzmianką o Starlingu | C | Forge | Scalone (PR #46) |
 | R2-1 | Aktualizacja aplikacji z ustawień (pobranie, sprawdzenie podpisu, instalacja), źródło GitHub Releases | C | właściciel: bez recenzji | Scalone (PR #49) |
 | R2-2 | Nowy układ ustawień w sześciu grupach (ekran Compose) | C | właściciel: bez recenzji | Scalone (PR #48) |
-| R2-3 | Lokalna historia 30 dni na telefonie, ekran Historia w Compose | C | właściciel: bez recenzji | PR otwarty |
+| R2-3 | Lokalna historia 30 dni na telefonie, ekran Historia w Compose | C | właściciel: bez recenzji | Scalone (PR #50) |
 | R2-4 | Warstwa silnika JS dla interfejsu natywnego (`engine.js`, `Engine.kt`) | C | właściciel: bez recenzji | Scalone (PR #47) |
-| R2-5 | Powłoka Compose: mapa, ustawienia, historia (decyzja: Compose z silnikiem JS w tle) | C | właściciel: bez recenzji | Ustawienia (#48), historia (#50), lista rodziny (R2-5a). ekran główny próbny (R2-5b). Dalej: (c) czat i miejsca |
+| R2-5 | Powłoka Compose: mapa, ustawienia, historia (decyzja: Compose z silnikiem JS w tle) | C | właściciel: bez recenzji | Ustawienia (#48), historia (#50), ekran główny (R2-7). Dalej: (c) czat i miejsca |
 | R2-6 | Niebezpieczne zdarzenia (wypadek, upadek) i alerty dziecka bez zmiany protokołu | C | Forge | Zrobione (wypadek, upadek, wyłączona lokalizacja) |
+| R2-7 | Ekran główny i ustawienia według makiety wybranej przez właściciela, zrzuty ekranu za przełącznikiem | C | właściciel: bez recenzji | PR otwarty |
 
 ## Co celowo jest poza zakresem
 

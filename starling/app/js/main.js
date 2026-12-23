@@ -831,7 +831,7 @@ function ensureMapUI() {
   byTestid("circle-open").addEventListener("click", openCircles);
   $("#fab-locate").addEventListener("click", locateMe);
   $("#fab-fit").addEventListener("click", () => fitEveryone());
-  $("#fab-family").addEventListener("click", () => callNative("openFamily"));
+  byTestid("tab-settings").addEventListener("click", () => openSettings());
   $("#fab-style").addEventListener("click", openMapStyle);
   $("#sos-cancel").addEventListener("click", () => doCheckin());
   for (const tab of ["map", "chat", "places", "circle"]) {
@@ -999,6 +999,9 @@ function renderYou() {
   else if (owed.includes("checkin")) sub = t("Check-in queued. Starling keeps trying...");
   else if (owed.includes("bye")) sub = `${t("Not sharing")} · ${t("telling your circle...")}`;
   $("#you-sub").textContent = sub;
+  // The native panel says "the family sees you" only when nothing here disagrees.
+  const unsure = state.sharing && (locationPaused || !hasFix || sent?.stale || state.clockError || state.foreground);
+  state.shareNote = unsure || owed.length ? sub : "";
   const toggle = byTestid("share-toggle");
   toggle.classList.toggle("on", state.sharing);
   toggle.setAttribute("aria-pressed", String(state.sharing));
@@ -1760,7 +1763,7 @@ function renderMarkers(list, now) {
       lat: rec.lat,
       lon: rec.lon,
       name: rec.name || t("Member"),
-      caption: ui.markerCaption(rec, now, displayStatus(rec, now), placeTracker.placeFor(rec.id)?.name || null),
+      caption: memberCaption(rec, now),
       emoji: rec.emoji || "",
       hue: rec.hue ?? hueFromMemberId(rec.id),
       // map.js draws sos, live and stale; a missed check-in keeps its wire look there.
@@ -1790,8 +1793,6 @@ function renderMarkers(list, now) {
     if (!wanted.has(id)) mapView.removeMarker(id);
   }
   $("#fab-fit").hidden = wanted.size < 2;
-  // The native family list (R2-5), only in a wrapper that has it.
-  $("#fab-family").hidden = state.demo || typeof native()?.openFamily !== "function";
   // The map opens on you at street level as soon as there is a you to show,
   // unless the person already moved it somewhere on purpose.
   if (!mapCentered && !mapHandled && wanted.has("me")) {
@@ -1813,6 +1814,15 @@ function renderMarkers(list, now) {
       }
     }
   }
+}
+
+// Beside the native panel, which says where everyone is, a live person inside a
+// place needs only their name on the map: "Ola, Dom" read like two names.
+function memberCaption(rec, now) {
+  const status = displayStatus(rec, now);
+  const place = placeTracker.placeFor(rec.id)?.name || null;
+  if (homeWanted && place && rec.name && (status === "live" || status === "checkin")) return rec.name;
+  return ui.markerCaption(rec, now, status, place);
 }
 
 function renderFocus(list, now) {
@@ -1901,6 +1911,7 @@ function openTab(name) {
     unfocus();
     return;
   }
+  if (name === "map") homeMoreDone();
   if (name === activeTab && tabPage) return;
   if (name !== "map" && focusedId) unfocus();
   closeTabPage();
@@ -1951,6 +1962,7 @@ function renderTabs() {
   const changed = state.demo ? 0 : state.keyChanges.size;
   badge.hidden = !changed;
   badge.textContent = changed ? "!" : "";
+  applyNativeHome();
   byTestid("tab-circle")?.setAttribute?.("aria-label", changed ? t("Circle, keys changed") : t("Circle"));
 }
 
@@ -2060,6 +2072,8 @@ function focusMember(id, { keyboard = false } = {}) {
 // Moving or tapping the map folds what covers it: a person's card to its first
 // row, the circle sheet to its peek.
 function makeRoomForMap() {
+  // The native panel has its own way back; there is no web card to fold.
+  if (homeOn) return;
   const card = $("#focus-card");
   if (focusedId && !card.hidden) ui.setFocusCardMin(card, true);
   else if (sheet && sheet.getSnap() !== "min") sheet.snapTo("min");
@@ -2094,6 +2108,7 @@ function unfocus() {
   if (focusedId) mapView.clearTrail(focusedId);
   mapView?.clearAccuracyRing?.();
   focusedId = null;
+  homeMore = false;
   card.hidden = true;
   card.dataset.member = "";
   render();
@@ -8855,15 +8870,19 @@ function engineSnapshot() {
     statusOf: (r) => displayStatus(r, now),
     placeOf: (id) => placeTracker.placeFor(id)?.name || null,
     unreadOf: (id) => (state.locked ? 0 : chat.unread(id)),
+    verifiedOf: (id) => !!state.pinned.get(id)?.verified && !state.keyChanges.has(id),
+    focus: state.locked ? null : focusedId,
+    ask: focusedId && !state.locked ? askState(focusedId) : null,
+    note: state.shareNote || "",
   });
 }
 
 // ------------------------------------------------------- native home (R2-5b)
 
-// With the wrapper's "new home screen" on, the map screen drops its own sheet
+// Inside the Android app the map screen drops its own sheet
 // and tab bar and the wrapper draws a native dock over the map instead. Any
-// moment that needs the web flows (an alert card, an SOS, a dialog, a focused
-// person, another tab, the lock) brings the web sheet back at once.
+// moment that needs the web flows (an alert card, an SOS, a dialog, another
+// tab, the lock) brings the web sheet back at once.
 let homeMore = false;
 let homeOn = null;
 let homeAskedAt = 0;
@@ -8892,13 +8911,20 @@ function nativeHomeActive() {
     !state.demo &&
     !state.sosActive &&
     activeTab === "map" &&
-    !focusedId &&
+    $("#geo-warn").hidden !== false &&
     alertCount === 0 &&
     !ui.overlaysOpen()
   );
 }
 
 function applyNativeHome() {
+  // The dock is not opaque: the map runs under it to the bottom edge for as
+  // long as the setting is on, so it does not jump when the dock comes and goes.
+  const wanted = nativeHomeWanted();
+  if (document.body.classList.contains("native-shell") !== wanted) {
+    document.body.classList.toggle("native-shell", wanted);
+    mapView?.invalidate();
+  }
   const on = nativeHomeActive();
   if (on === homeOn) return;
   homeOn = on;
@@ -8913,7 +8939,9 @@ function applyNativeHome() {
 function homeMoreOpen() {
   homeMore = true;
   applyNativeHome();
-  if (sheet && ["peek", "min"].includes(sheet.getSnap())) sheet.snapTo("half");
+  // With a person open it is their full card that comes back, not the sheet.
+  if (focusedId) ui.setFocusCardMin($("#focus-card"), false);
+  else if (sheet && ["peek", "min"].includes(sheet.getSnap())) sheet.snapTo("half");
 }
 
 // The web sheet back down to its smallest: the native dock may come back.
@@ -8948,6 +8976,9 @@ const engineHandlers = {
   "member.focus": ({ id }) => focusMember(id),
   "tab.open": ({ tab }) => openTab(tab),
   "home.more": () => homeMoreOpen(),
+  "member.unfocus": () => unfocus(),
+  "member.ask": ({ id }) => askToCheckIn(id),
+  "map.style": () => openMapStyle(),
   "chat.open": ({ id }) => (id ? openChatWith(id) : openChat()),
   "settings.set": async ({ key, value }) => {
     await onSettingChange(key, value);

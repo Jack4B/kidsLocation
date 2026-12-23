@@ -23,6 +23,9 @@ export const COMMANDS = Object.freeze([
   "history.clear",
   "tab.open",
   "home.more",
+  "member.unfocus",
+  "member.ask",
+  "map.style",
 ]);
 
 // Tabs a native screen may open (R2-5b).
@@ -72,6 +75,7 @@ function member(r, ctx) {
     due: num(r.due),
     place: ctx.placeOf(r.id),
     unread: ctx.unreadOf(r.id),
+    verified: ctx.verifiedOf(r.id),
   };
 }
 
@@ -82,6 +86,7 @@ export function buildSnapshot(inputs) {
     statusOf: inputs.statusOf || (() => "live"),
     placeOf: (id) => str(inputs.placeOf?.(id), 24),
     unreadOf: (id) => Math.max(0, Number(inputs.unreadOf?.(id)) || 0),
+    verifiedOf: (id) => inputs.verifiedOf?.(id) === true,
   };
   const settings = {};
   for (const key of Object.keys(SETTABLE)) {
@@ -101,6 +106,11 @@ export function buildSnapshot(inputs) {
     me,
     members: (inputs.members || []).map((r) => member(r, ctx)),
     unread: Math.max(0, Number(inputs.unread) || 0),
+    // The person whose panel is open, whether they can be asked to check in,
+    // and why the circle may not see this phone ("" when all is well).
+    focus: str(inputs.focus, 32),
+    ask: ["ready", "asked", "busy"].includes(inputs.ask) ? inputs.ask : null,
+    note: str(inputs.note, 160) || "",
     settings,
   };
 }
@@ -127,7 +137,7 @@ export async function runCommand(handlers, name, args) {
     }
   }
   if (a === null || typeof a !== "object" || Array.isArray(a)) a = {};
-  if (name === "member.focus" || name === "chat.open") {
+  if (name === "member.focus" || name === "member.ask" || name === "chat.open") {
     if (a.id != null && !/^[0-9a-f]{32}$/.test(String(a.id))) return { ok: false, error: "bad id" };
   }
   if (name === "tab.open" && !TABS.includes(a.tab)) return { ok: false, error: "bad tab" };

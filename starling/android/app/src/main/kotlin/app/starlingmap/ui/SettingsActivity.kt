@@ -1,102 +1,78 @@
 package app.starlingmap.ui
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.starlingmap.BuildConfig
-import app.starlingmap.Engine
 import app.starlingmap.Danger
+import app.starlingmap.Engine
 import app.starlingmap.LocationService
 import app.starlingmap.MainActivity
+import app.starlingmap.Screens
 import app.starlingmap.Updater
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
-import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 import org.json.JSONObject
 
-// The first native screen (R2-2): settings in six plain groups. It reads the
-// engine snapshot and changes only what engine.js lets it change; anything
-// that touches keys, the relay, the lock or the circle opens the web sheet at
-// that group, where the existing checks (child mode PIN, confirmations) live.
+// Settings as in the owner's mockup (2026-12-23): a short menu, and one screen
+// per category. It reads the engine snapshot and changes only what engine.js
+// lets it change; anything that touches keys, the relay, the lock or the circle
+// opens the web page at that place, where the existing checks live.
 class SettingsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        Screens.apply(this)
         setContent {
             var snap by remember { mutableStateOf(Engine.latest.toSnapshot()) }
             DisposableEffect(Unit) {
                 val stop = Engine.listen { json -> runOnUiThread { snap = json.toSnapshot() } }
                 onDispose { stop() }
             }
-            val settings = snap?.optJSONObject("settings") ?: JSONObject()
-            BliskoTheme(settings.optString("theme", "auto")) {
-                SettingsScreen(
-                    snap = snap,
-                    settings = settings,
-                    set = { key, value -> Engine.command("settings.set", JSONObject().put("key", key).put("value", value)) },
-                    web = { focus ->
-                        Engine.command("settings.web", JSONObject().apply { if (focus != null) put("focus", focus) })
-                        finish()
-                    },
-                    toggleShare = { Engine.command("share.toggle") },
-                    back = { finish() },
-                    openHistory = { startActivity(Intent(this, HistoryActivity::class.java)) },
-                    openFamily = { startActivity(Intent(this, FamilyActivity::class.java)) },
-                    clearHistory = { Engine.command("history.clear") },
-                )
-            }
+            val theme = snap?.optJSONObject("settings")?.optString("theme", "auto") ?: "auto"
+            BliskoTheme(theme, bars = true) { SettingsScreen(snap, ::finish) }
         }
     }
 }
@@ -104,271 +80,250 @@ class SettingsActivity : ComponentActivity() {
 private fun String.toSnapshot(): JSONObject? =
     if (isEmpty()) null else runCatching { JSONObject(this) }.getOrNull()
 
+private enum class Page(val title: String) {
+    Menu("Ustawienia"),
+    Sharing("Udostępnianie"),
+    Alerts("Powiadomienia"),
+    Safety("Bezpieczeństwo"),
+    Family("Rodzina"),
+    History("Historia podróży"),
+    Look("Wygląd"),
+    App("Aplikacja"),
+}
+
+private class Ctl(private val settings: JSONObject, val leave: () -> Unit) {
+    fun bool(key: String, def: Boolean) = settings.optBoolean(key, def)
+    fun text(key: String, def: String): String = settings.optString(key, def)
+    fun int(key: String, def: Int) = settings.optInt(key, def)
+    fun set(key: String, value: Any) = Engine.command("settings.set", JSONObject().put("key", key).put("value", value))
+
+    // Back on the map, where the page shows what was asked for.
+    fun page(name: String, args: JSONObject = JSONObject()) {
+        Engine.command(name, args)
+        leave()
+    }
+
+    fun web(focus: String?) = page("settings.web", JSONObject().apply { if (focus != null) put("focus", focus) })
+    fun tab(tab: String) = page("tab.open", JSONObject().put("tab", tab))
+}
+
+@Composable
+private fun SettingsScreen(snap: JSONObject?, leave: () -> Unit) {
+    var page by rememberSaveable { mutableStateOf(Page.Menu) }
+    val c = Ctl(snap?.optJSONObject("settings") ?: JSONObject(), leave)
+    BackHandler(enabled = page != Page.Menu) { page = Page.Menu }
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Column {
+            Box(Modifier.weight(1f)) {
+                // A fresh scroll for every page: a category never opens half way down.
+                key(page) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .windowInsetsPadding(if (page == Page.Menu) WindowInsets.statusBars else WindowInsets.systemBars)
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        ScreenTitle(page.title, if (page == Page.Menu) null else ({ page = Page.Menu }))
+                        when (page) {
+                            Page.Menu -> MenuPage(snap, c) { page = it }
+                            Page.Sharing -> SharingPage(snap, c)
+                            Page.Alerts -> AlertsPage(c)
+                            Page.Safety -> SafetyPage(c)
+                            Page.Family -> FamilyPage(snap, c)
+                            Page.History -> HistoryPage(c)
+                            Page.Look -> LookPage(c)
+                            Page.App -> AppPage(c)
+                        }
+                    }
+                }
+            }
+            if (page == Page.Menu) {
+                Surface(color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
+                    Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
+                        BottomTabs(Tab.Settings, snap?.optInt("unread", 0) ?: 0) { tab ->
+                            when (tab) {
+                                Tab.Map -> leave()
+                                Tab.Chat -> c.tab("chat")
+                                Tab.Places -> c.tab("places")
+                                Tab.Settings -> Unit
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuPage(snap: JSONObject?, c: Ctl, open: (Page) -> Unit) {
+    val sharing = if (snap?.optBoolean("sharing") == true) "Włączone" else "Wyłączone"
+    val how = if (c.text("precision", "precise") == "coarse") "tylko okolica" else "dokładna pozycja"
+    val days = c.int("historyDays", 30)
+    val theme = when (c.text("theme", "auto")) {
+        "light" -> "Jasny motyw"
+        "dark" -> "Ciemny motyw"
+        else -> "Motyw jak w telefonie"
+    }
+    Group {
+        LinkRow("Udostępnianie", "$sharing, $how", Icons.Share) { open(Page.Sharing) }
+        Divider()
+        LinkRow("Powiadomienia", "Miejsca, bateria, szybka jazda", Icons.Bell) { open(Page.Alerts) }
+        Divider()
+        LinkRow("Bezpieczeństwo", "Wypadek, blokada, zrzuty ekranu", Icons.Shield) { open(Page.Safety) }
+    }
+    Group {
+        LinkRow("Rodzina", "Osoby, zaproszenia i klucze", Icons.People) { open(Page.Family) }
+        Divider()
+        LinkRow("Historia podróży", if (days == 1) "1 dzień na tym telefonie" else "$days dni na tym telefonie", Icons.Route) { open(Page.History) }
+    }
+    Group {
+        LinkRow("Wygląd", "$theme, mapa", Icons.Sun) { open(Page.Look) }
+        Divider()
+        LinkRow("Aplikacja", "Wersja, aktualizacja, zaawansowane", Icons.Phone) { open(Page.App) }
+    }
+}
+
+@Composable
+private fun SharingPage(snap: JSONObject?, c: Ctl) {
+    Group {
+        // Turning it off is confirmed on the map, so this goes back there.
+        SwitchRow("Udostępniaj moją lokalizację", snap?.optBoolean("sharing") == true, "Rodzina widzi, gdzie jesteś") { c.page("share.toggle") }
+    }
+    Group("Co widzi rodzina") {
+        ChoiceRow("Dokładność", listOf("precise" to "Dokładna", "coarse" to "Okolica"), c.text("precision", "precise")) { c.set("precision", it) }
+        Divider()
+        SwitchRow("Pokazuj, co robię", c.bool("showActivity", false), "Idę, jadę rowerem, jadę autem") { c.set("showActivity", it) }
+    }
+    Group("Działanie") {
+        SwitchRow("Oszczędzaj baterię w bezruchu", c.bool("stillSave", true), "Gdy telefon leży, wysyła rzadziej") { c.set("stillSave", it) }
+        Divider()
+        LinkRow("Praca w tle", "Po zamknięciu aplikacji i po restarcie telefonu") { c.web(null) }
+    }
+}
+
 private val SPEEDS = listOf(0 to "Wył.", 50 to "50", 70 to "70", 90 to "90", 120 to "120")
 
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
-private fun SettingsScreen(
-    snap: JSONObject?,
-    settings: JSONObject,
-    set: (String, Any) -> Unit,
-    web: (String?) -> Unit,
-    toggleShare: () -> Unit,
-    back: () -> Unit,
-    openHistory: () -> Unit,
-    openFamily: () -> Unit,
-    clearHistory: () -> Unit,
-) {
-    val haze = remember { HazeState() }
-    val bool = { key: String, def: Boolean -> settings.optBoolean(key, def) }
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize()) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().hazeSource(haze),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 104.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                item {
-                    Group("Udostępnianie") {
-                        SwitchRow("Udostępniaj moją lokalizację", snap?.optBoolean("sharing") == true, null) { toggleShare() }
-                        Divider()
-                        ChoiceRow(
-                            "Dokładność",
-                            listOf("precise" to "Dokładna", "coarse" to "Okolica"),
-                            settings.optString("precision", "precise"),
-                        ) { set("precision", it) }
-                        Divider()
-                        SwitchRow("Oszczędzaj baterię w bezruchu", bool("stillSave", true), "Gdy telefon leży, wysyła rzadziej") { set("stillSave", it) }
-                        Divider()
-                        SwitchRow("Pokazuj, co robię", bool("showActivity", false), "Idę, jadę rowerem, jadę autem") { set("showActivity", it) }
-                    }
-                }
-                item {
-                    Group("Powiadomienia i alerty") {
-                        SwitchRow("Miejsca", bool("placeAlerts", true), "Gdy ktoś wychodzi lub dociera do miejsca") { set("placeAlerts", it) }
-                        Divider()
-                        SwitchRow("Słaba bateria", bool("batAlerts", true), null) { set("batAlerts", it) }
-                        Divider()
-                        ChoiceRow(
-                            "Szybka jazda (km/h)",
-                            SPEEDS.map { it.first.toString() to it.second },
-                            settings.optInt("speedAlertKmh", 0).toString(),
-                        ) { set("speedAlertKmh", it.toInt()) }
-                        Divider()
-                        SwitchRow("Cisza nocna 22:00 do 7:00", bool("quietHours", false), "SOS zawsze dzwoni") { set("quietHours", it) }
-                        Divider()
-                        SwitchRow("Szczegóły w powiadomieniu", bool("detailAlerts", true), "Kto, gdzie i kiedy") { set("detailAlerts", it) }
-                        Divider()
-                        SwitchRow("Szczegóły na zablokowanym ekranie", bool("detailOnLock", true), null) { set("detailOnLock", it) }
-                        Divider()
-                        SwitchRow("Treść wiadomości czatu", bool("chatPreview", true), null) { set("chatPreview", it) }
-                    }
-                }
-                item {
-                    Group("Wypadek i upadek") { DangerRows() }
-                }
-                item {
-                    Group("Historia podróży") {
-                        LinkRow("Pokaż historię", "Dni, postoje i trasy osób z kręgu") { openHistory() }
-                        Divider()
-                        ChoiceRow(
-                            "Pamiętaj na tym telefonie",
-                            listOf("1" to "1 dzień", "7" to "7 dni", "30" to "30 dni"),
-                            settings.optInt("historyDays", 30).toString(),
-                        ) { set("historyDays", it.toInt()) }
-                        Divider()
-                        ClearHistoryRow { clearHistory() }
-                    }
-                }
-                item {
-                    Group("Rodzina") {
-                        LinkRow("Lista rodziny", "Kto gdzie jest, bateria, czat i historia") { openFamily() }
-                        Divider()
-                        LinkRow("Osoby i klucze", "Kto jest w kręgu, numery bezpieczeństwa") { web("keys") }
-                        Divider()
-                        LinkRow("Krąg i zaproszenia", null) { web("circle") }
-                    }
-                }
-                item {
-                    Group("Bezpieczeństwo") {
-                        LinkRow("Blokada aplikacji i odcisk palca", null) { web("lock") }
-                    }
-                }
-                item {
-                    Group("Wygląd") {
-                        NewHomeRow()
-                        Divider()
-                        ChoiceRow(
-                            "Motyw",
-                            listOf("auto" to "Jak telefon", "light" to "Jasny", "dark" to "Ciemny"),
-                            settings.optString("theme", "auto"),
-                        ) { set("theme", it) }
-                        Divider()
-                        SwitchRow("Ślad na mapie", bool("trail", true), null) { set("trail", it) }
-                    }
-                }
-                item {
-                    Group("O aplikacji") {
-                        InfoRow("Wersja", BuildConfig.VERSION_NAME)
-                        Divider()
-                        UpdateRow()
-                        Divider()
-                        LinkRow("Zaawansowane", "Relay, raport, eksport, wyczyszczenie danych") { web("advanced") }
-                        Divider()
-                        Text(
-                            "Blisko bazuje na otwartym projekcie Starling (munzzyy/starling). Licencja GPL-3.0-or-later.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp),
-                        )
-                    }
-                }
-            }
-            // Glass top bar: the list scrolls under it, blurred (Android 12+;
-            // Haze falls back to a translucent scrim on older phones).
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .hazeEffect(state = haze, style = HazeMaterials.thin())
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .heightIn(min = 64.dp)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = back, modifier = Modifier.heightIn(min = 48.dp)) { Text("Wróć") }
-                Text("Ustawienia", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            }
+private fun AlertsPage(c: Ctl) {
+    Group("Powiadamiaj mnie") {
+        SwitchRow("Miejsca", c.bool("placeAlerts", true), "Ktoś dotarł albo wyszedł") { c.set("placeAlerts", it) }
+        Divider()
+        SwitchRow("Słaba bateria", c.bool("batAlerts", true)) { c.set("batAlerts", it) }
+        Divider()
+        ChoiceRow("Szybka jazda, km/h", SPEEDS.map { it.first.toString() to it.second }, c.int("speedAlertKmh", 0).toString()) {
+            c.set("speedAlertKmh", it.toInt())
+        }
+    }
+    Group("Co widać w powiadomieniu") {
+        SwitchRow("Pokazuj, kto i gdzie", c.bool("detailAlerts", true)) { c.set("detailAlerts", it) }
+        Divider()
+        SwitchRow("Także na zablokowanym ekranie", c.bool("detailOnLock", true)) { c.set("detailOnLock", it) }
+        Divider()
+        SwitchRow("Treść wiadomości czatu", c.bool("chatPreview", true)) { c.set("chatPreview", it) }
+    }
+    Group {
+        SwitchRow("Cisza nocna, 22:00 do 7:00", c.bool("quietHours", false), "SOS dzwoni zawsze") { c.set("quietHours", it) }
+    }
+}
+
+@Composable
+private fun SafetyPage(c: Ctl) {
+    val ctx = LocalContext.current
+    Group("Wypadek i upadek") { DangerRows() }
+    Note("Telefon najpierw pyta przez 30 s, czy wszystko w porządku. Bez odpowiedzi wysyła SOS do rodziny. Działa, gdy udostępniasz lokalizację.")
+    Group("Prywatność na tym telefonie") {
+        LinkRow("Blokada aplikacji", "Kod i odcisk palca") { c.web("lock") }
+        Divider()
+        NativeSwitch(Screens.PREF, false, "Zezwalaj na zrzuty ekranu", "Mapa będzie też widoczna na liście ostatnich aplikacji") {
+            (ctx as? ComponentActivity)?.let(Screens::apply)
         }
     }
 }
 
+// A setting of this phone alone, kept by the wrapper; the page never sees it.
 @Composable
-private fun Group(title: String, content: @Composable () -> Unit) {
-    Column {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
-        )
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier.fillMaxWidth(),
-        ) { Column { content() } }
-    }
-}
-
-@Composable
-private fun Divider() = HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-
-@Composable
-private fun Label(title: String, note: String?, modifier: Modifier) {
-    Column(modifier) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        if (note != null) {
-            Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-// R2-5b: a native setting; the page reads it through the bridge.
-@Composable
-private fun NewHomeRow() {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val prefs = remember { ctx.getSharedPreferences(MainActivity.PREFS, android.content.Context.MODE_PRIVATE) }
-    var on by remember { mutableStateOf(prefs.getBoolean(HomeDock.PREF, false)) }
-    SwitchRow("Nowy ekran główny (próbny)", on, "Szklany panel zamiast arkusza pod mapą") {
+private fun NativeSwitch(key: String, def: Boolean, title: String, note: String?, changed: () -> Unit) {
+    val ctx = LocalContext.current
+    val prefs = remember { ctx.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE) }
+    var on by remember { mutableStateOf(prefs.getBoolean(key, def)) }
+    SwitchRow(title, on, note) {
         on = it
-        prefs.edit().putBoolean(HomeDock.PREF, it).apply()
-        if (!it) HomeDock.shown = false
+        prefs.edit().putBoolean(key, it).apply()
+        changed()
     }
 }
 
-// R2-6: on this phone, only while it shares its location. Native settings, the page never sees them.
+// R2-6: on this phone, only while it shares its location.
 @Composable
 private fun DangerRows() {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val prefs = remember { ctx.getSharedPreferences(MainActivity.PREFS, android.content.Context.MODE_PRIVATE) }
-    var crash by remember { mutableStateOf(prefs.getBoolean(Danger.PREFS_CRASH, true)) }
-    var fall by remember { mutableStateOf(prefs.getBoolean(Danger.PREFS_FALL, false)) }
-    fun save(key: String, on: Boolean) {
-        prefs.edit().putBoolean(key, on).apply()
+    val ctx = LocalContext.current
+    val changed = {
         Danger.configure(ctx)
         if (LocationService.running) Danger.armSensor(ctx.applicationContext)
     }
-    SwitchRow("Wykrywaj wypadek w aucie", crash, "Mocne uderzenie w czasie jazdy i nagłe zatrzymanie") {
-        crash = it
-        save(Danger.PREFS_CRASH, it)
-    }
+    NativeSwitch(Danger.PREFS_CRASH, true, "Wykrywaj wypadek w aucie", "Mocne uderzenie i nagłe zatrzymanie", changed)
     Divider()
-    SwitchRow("Wykrywaj upadek", fall, "Spadek, uderzenie i bezruch. Zużywa więcej baterii") {
-        fall = it
-        save(Danger.PREFS_FALL, it)
-    }
-    InfoRow("Najpierw pytamy", "Telefon pyta przez 30 s, czy wszystko w porządku. Bez odpowiedzi wysyła SOS z dopiskiem")
+    NativeSwitch(Danger.PREFS_FALL, false, "Wykrywaj upadek", "Zużywa więcej baterii", changed)
 }
 
 @Composable
-private fun SwitchRow(title: String, value: Boolean, note: String?, onChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clickable(role = Role.Switch) { onChange(!value) }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Label(title, note, Modifier.weight(1f))
-        Spacer(Modifier.padding(4.dp))
-        Switch(checked = value, onCheckedChange = null)
-    }
-}
-
-@Composable
-private fun LinkRow(title: String, note: String?, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Label(title, note, Modifier.weight(1f))
-        Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun InfoRow(title: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun ChoiceRow(title: String, choices: List<Pair<String, String>>, value: String, onPick: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(top = 4.dp).horizontalScroll(rememberScrollState()),
-        ) {
-            for ((id, label) in choices) {
-                FilterChip(
-                    selected = id == value,
-                    onClick = { onPick(id) },
-                    label = { Text(label) },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                )
+private fun FamilyPage(snap: JSONObject?, c: Ctl) {
+    val people = people(snap)
+    if (people.isNotEmpty()) {
+        Group("Osoby") {
+            people.forEachIndexed { i, p ->
+                if (i > 0) Divider()
+                LinkRow(p.name, if (p.verified) "Numer sprawdzony" else "Sprawdź numer bezpieczeństwa", lead = { Avatar(p, 40.dp) }) { c.web("keys") }
             }
         }
     }
+    Group("Krąg") {
+        LinkRow("Zaproś osobę", "Kod QR albo link") { c.tab("circle") }
+        Divider()
+        LinkRow("Nazwa i zarządzanie kręgiem", snap?.optString("circleName")?.ifEmpty { null }) { c.tab("circle") }
+        Divider()
+        LinkRow("Klucze i numery bezpieczeństwa") { c.web("keys") }
+    }
+}
+
+@Composable
+private fun HistoryPage(c: Ctl) {
+    val ctx = LocalContext.current
+    Group {
+        LinkRow("Pokaż historię", "Dni, postoje i trasy") { ctx.startActivity(Intent(ctx, HistoryActivity::class.java)) }
+    }
+    Group {
+        ChoiceRow("Pamiętaj przez", listOf("1" to "1 dzień", "7" to "7 dni", "30" to "30 dni"), c.int("historyDays", 30).toString()) {
+            c.set("historyDays", it.toInt())
+        }
+    }
+    Note("Historia jest tylko na tym telefonie i nigdzie jej nie wysyłamy.")
+    Group { ClearHistoryRow { Engine.command("history.clear") } }
+}
+
+@Composable
+private fun LookPage(c: Ctl) {
+    Group {
+        ChoiceRow("Motyw", listOf("auto" to "Jak telefon", "light" to "Jasny", "dark" to "Ciemny"), c.text("theme", "auto")) { c.set("theme", it) }
+    }
+    Group("Mapa") {
+        LinkRow("Styl mapy", "Zwykła, ciemna albo jak motyw") { c.page("map.style") }
+        Divider()
+        SwitchRow("Ślad ruchu na mapie", c.bool("trail", true)) { c.set("trail", it) }
+    }
+}
+
+@Composable
+private fun AppPage(c: Ctl) {
+    Group { UpdateRow() }
+    Group { LinkRow("Zaawansowane", "Relay, raport, eksport, wyczyszczenie danych") { c.web("advanced") } }
+    Note("Blisko bazuje na otwartym projekcie Starling (munzzyy/starling). Licencja GPL-3.0-or-later.")
 }
 
 private sealed interface UpdateUi {
@@ -407,9 +362,9 @@ private fun UpdateRow() {
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
         val (title, note) = when (val u = ui) {
-            UpdateUi.Idle -> "Aktualizacja" to "Sprawdza GitHub, nic nie wysyła o rodzinie"
+            UpdateUi.Idle -> "Wersja ${BuildConfig.VERSION_NAME}" to "Sprawdza GitHub, nic nie wysyła o rodzinie"
             UpdateUi.Checking -> "Sprawdzam..." to null
-            UpdateUi.Current -> "Masz najnowszą wersję" to null
+            UpdateUi.Current -> "Wersja ${BuildConfig.VERSION_NAME}" to "Masz najnowszą"
             is UpdateUi.Offer -> "Jest wersja ${u.offer.versionName}" to "Android zapyta o zgodę na instalację"
             is UpdateUi.Downloading -> "Pobieram..." to null
             UpdateUi.NeedsPermission -> "Potrzebna zgoda" to "Pozwól Blisko instalować aplikacje, potem wróć tutaj"
@@ -422,7 +377,7 @@ private fun UpdateRow() {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             when (u) {
-                is UpdateUi.Offer -> Button(onClick = { installNow(u.offer) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                is UpdateUi.Offer -> Button(onClick = { installNow(u.offer) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text("Pobierz i zainstaluj")
                 }
                 UpdateUi.NeedsPermission -> Button(
@@ -432,7 +387,7 @@ private fun UpdateRow() {
                         )
                         ui = UpdateUi.Idle
                     },
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) { Text("Otwórz ustawienia") }
                 UpdateUi.Checking, is UpdateUi.Downloading -> Unit
                 else -> Button(
@@ -446,7 +401,7 @@ private fun UpdateRow() {
                             }
                         }
                     },
-                    modifier = Modifier.heightIn(min = 48.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) { Text("Sprawdź aktualizację") }
             }
         }
@@ -458,21 +413,23 @@ private fun UpdateRow() {
 private fun ClearHistoryRow(onClear: () -> Unit) {
     var armed by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf(false) }
-    LinkRow(
+    Text(
         when {
             done -> "Historia usunięta"
-            armed -> "Dotknij jeszcze raz, żeby usunąć"
+            armed -> "Dotknij jeszcze raz, żeby usunąć bez cofania"
             else -> "Wyczyść historię"
         },
-        if (armed) "Usuwa historię z tego telefonu, bez cofania" else null,
-    ) {
-        if (done) return@LinkRow
-        if (armed) {
-            onClear()
-            done = true
-            armed = false
-        } else {
-            armed = true
-        }
-    }
+        style = MaterialTheme.typography.labelLarge,
+        color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = !done, role = Role.Button) {
+                if (armed) {
+                    onClear()
+                    done = true
+                }
+                armed = !armed
+            }
+            .padding(horizontal = 16.dp, vertical = 20.dp),
+    )
 }
