@@ -39,12 +39,19 @@ Po dołączeniu wejdź w **Krąg → Gotowość telefonu**. Zobaczysz 3 zielone/
 - **Alert „nie na czas”:** w **Miejsca** otwórz miejsce i włącz **Powiadom, gdy kogoś nie ma na czas**. Wybierz osobę, godzinę i dni. Działa, gdy Twój telefon też udostępnia lokalizację w tle.
 - **Widżet:** **Ustawienia → Wygląd → Dodaj widżet z rodziną**.
 - **Historia tras:** dotknij osoby i naciśnij **Trasa**. Historia (do 30 dni) jest tylko na Twoim telefonie.
+- **Podsumowanie tygodnia:** w historii wybierz **7 dni**. Liczy się tylko na Twoim telefonie.
+- **Czas dojazdu:** gdy ktoś jedzie prosto do zapisanego miejsca, przy jego imieniu widać na przykład „Dom za ok. 12 min”. To szacunek z prędkości, bez wiedzy o korkach.
+- **Szybkie odpowiedzi:** pod powiadomieniem o wiadomości są przyciski **Już idę**, **Jestem OK** i **Zadzwoń**. Na zablokowanym telefonie najpierw trzeba go odblokować.
+- **Głośne wezwanie:** dotknij osoby, rozwiń panel i wybierz **Znajdź telefon → Zadzwoń głośno**. Telefon zadzwoni nawet wyciszony, przez 3 minuty.
+- **Stan telefonów:** **Ustawienia → Rodzina → Telefony rodziny** mówi, czyj telefon może przestać udostępniać i co na nim przestawić.
 - **Wypadek i upadek:** w **Ustawienia → Bezpieczeństwo**. Telefon pyta przez 30 s, czy wszystko w porządku, a bez odpowiedzi wysyła SOS. To pomoc, nie gwarancja: może nie wykryć zdarzenia.
 - **SOS:** przytrzymaj czerwony przycisk **SOS** na mapie (pojedyncze dotknięcie nic nie wysyła).
 
 ## 5. Zgubiony lub skradziony telefon
 
-Jeśli ktoś z rodziny zgubił telefon:
+**Najpierw spróbuj go odzyskać.** Dotknij osoby na mapie, rozwiń panel i wybierz **Znajdź telefon**. Możesz tam zadzwonić na cały głos albo wpisać swój numer i prośbę o kontakt. Znalazca zobaczy je na zablokowanym ekranie, bez odblokowania telefonu. Działa, gdy na zgubionym telefonie jest Blisko 2.2, internet i włączone udostępnianie. Gdy telefon jest wyłączony, wiadomość czeka do 14 dni.
+
+**Gdy telefon jest skradziony albo nie wróci**, usuń go z kręgu. Po usunięciu nie zobaczysz już jego pozycji ani nie wyślesz na niego wiadomości.
 
 1. Z dowolnego innego telefonu w kręgu otwórz **Krąg → Członkowie i klucze**.
 2. Wybierz zgubiony telefon i kliknij **Usuń z kręgu**.

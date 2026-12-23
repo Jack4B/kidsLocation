@@ -46,37 +46,43 @@ object Find {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE)
 
-    fun ring(ctx: Context, who: String) = main.post {
-        val c = ctx.applicationContext
-        app = c
-        ringing = who
-        main.removeCallbacks(timeout)
-        main.postDelayed(timeout, RING_MS)
-        louder(c)
-        if (player == null) play(c)
-        post(c, RING_ID, c.getString(R.string.find_ring_title), c.getString(R.string.find_ring_text, who), true)
+    fun ring(ctx: Context, who: String) {
+        main.post {
+            val c = ctx.applicationContext
+            app = c
+            ringing = who
+            main.removeCallbacks(timeout)
+            main.postDelayed(timeout, RING_MS)
+            louder(c)
+            if (player == null) play(c)
+            post(c, RING_ID, c.getString(R.string.find_ring_title), c.getString(R.string.find_ring_text, who), true)
+        }
     }
 
     // Silenced here, by whoever holds the phone, or by the family. Telling the page twice does no harm.
-    fun quiet(ctx: Context) = main.post {
-        val c = ctx.applicationContext
-        main.removeCallbacks(timeout)
-        player?.let { p -> runCatching { p.stop() }; p.release() }
-        player = null
-        restoreVolume(c)
-        cancel(c, RING_ID)
-        if (ringing != null) PageHost.eval("globalThis.__bliskoPhone && __bliskoPhone('quiet')")
-        ringing = null
+    fun quiet(ctx: Context) {
+        main.post {
+            val c = ctx.applicationContext
+            main.removeCallbacks(timeout)
+            player?.let { p -> runCatching { p.stop() }; p.release() }
+            player = null
+            restoreVolume(c)
+            cancel(c, RING_ID)
+            if (ringing != null) PageHost.eval("globalThis.__bliskoPhone && __bliskoPhone('quiet')")
+            ringing = null
+        }
     }
 
     // json: {tel, x}, or "" to take the message down.
-    fun setLost(ctx: Context, json: String) = main.post {
-        val c = ctx.applicationContext
-        prefs(c).edit().putString(PREF_LOST, json).apply()
-        lost = read(json)
-        show(c)
-        val l = lost
-        ChildLock.lockScreenInfo(c, l?.let { "${c.getString(R.string.find_lost_title)}\n${it.tel}\n${it.text}".trim() })
+    fun setLost(ctx: Context, json: String) {
+        main.post {
+            val c = ctx.applicationContext
+            prefs(c).edit().putString(PREF_LOST, json).apply()
+            lost = read(json)
+            show(c)
+            val l = lost
+            ChildLock.lockScreenInfo(c, l?.let { "${c.getString(R.string.find_lost_title)}\n${it.tel}\n${it.text}".trim() })
+        }
     }
 
     // The owner has the phone back and says so on it, after unlocking.

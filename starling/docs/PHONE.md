@@ -1,0 +1,48 @@
+# Finding a phone
+
+Someone in the circle can make another phone ring at full volume, or put a number
+to call on its lock screen, and every phone says what may stop it from sharing.
+Code: `app/js/phone.js`, `Find.kt`, `ui/FindActivity.kt`, `ui/PhoneActivity.kt`.
+
+## Wire format
+
+One plaintext type, `t: "phone"`, in the member's own stream: sealed, padded and
+signed like a position or a chat message. The relay cannot tell it apart by type
+or size. After the sender's `v` and `ts`:
+
+    { t: "phone", op: "ring" | "quiet" | "found", to, w }
+    { t: "phone", op: "lost", to, w, tel, x }
+    { t: "phone", op: "state", p, m, rc, ri, lc, lo }
+
+- `to`: member id of the phone the order is for. `w`: time of the order, in ms.
+- `tel`: at most 20 characters, digits with an optional leading `+`, spaces,
+  brackets and dashes. `x`: at most 140 characters and 280 bytes as JSON.
+- `p`: problems, any of `location-off`, `restricted`, `killed`, `saver`, `coarse`,
+  `optimized`. `m`: maker, for the right instructions.
+- `rc`, `lc`: `w` of the last ring and lost order this phone obeyed. `ri`, `lo`: 1
+  while it rings or shows the message.
+
+The longest message fits the 512-byte pad with the usual 24-byte reserve
+(`test/phone.test.mjs`). Older versions drop the type, so an order to one does nothing.
+
+## Rules
+
+- An order is obeyed once. The newest `w` wins, for the ring and for the message
+  separately. An order from more than 5 minutes ahead of the phone's clock is refused.
+- A ring older than 10 minutes stays silent. It rings for 3 minutes at most.
+- An order that was not answered is sent again every 3 hours, for 14 days, because
+  the relay forgets after 24 hours. A resend keeps its `w`. An answer, or a newer
+  order from anyone, ends it.
+- Every phone sends its own state when it changes, at most every 5 minutes, and
+  every 6 hours. Only while it shares. Answers to orders go out at once.
+
+## What this changes in the threat model
+
+- Anyone in the circle can ring any phone in it and write on its lock screen. That
+  is the point, and it is the same trust as seeing each other on the map.
+- The number and the text are for a stranger: they are shown on a locked phone on
+  purpose. No map, name or button there leads into the app. Taking the message down
+  on the phone needs its unlock, if it has one.
+- The orders and the shown message are kept on the phone without encryption at rest,
+  because the page or the wrapper must know them while the app is locked.
+- The relay learns nothing new: it sees one more padded post.
