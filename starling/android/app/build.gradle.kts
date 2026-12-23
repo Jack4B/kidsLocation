@@ -62,6 +62,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
         release {
             // Unsigned on purpose: tools/release-android.sh signs with apksigner
             // so F-Droid's reproducible-build flow can byte-compare the APK and
