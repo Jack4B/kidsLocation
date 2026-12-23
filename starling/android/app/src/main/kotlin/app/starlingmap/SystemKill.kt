@@ -243,6 +243,7 @@ class StarlingApp : android.app.Application() {
         super.onCreate()
         // Before any receiver reads a switch, so a short local write on the main thread.
         runCatching { ShareResume.settleDefaults(this) }
+        runCatching { FamilyWidget.follow(this) }
         // The exit history is an IPC call; it waits for nothing that comes after it.
         appScope.launch { runCatching { SystemKill.onProcessStart(this@StarlingApp) } }
     }

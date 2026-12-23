@@ -156,53 +156,12 @@ export function passcodeNeedsRewrap(record) {
   return record.t < ARGON2_PARAMS.t || record.m < ARGON2_PARAMS.m;
 }
 
-// -------------------------------------------------------------- duress verifier
-// A duress passcode never unlocks anything, so unlike the real passcode it
-// cannot use the GCM tag of a wrapped key as its verifier; it stores an
-// Argon2id hash instead. That record sits on disk in the clear, which means a forensic
-// look at storage can tell a duress code EXISTS. It cannot tell what it is,
-// and someone watching a passcode being typed cannot tell the two apart, which
-// is the property the feature is for. The threat model states this honestly.
-
-export async function makeDuressRecord(passcode, kdf = ARGON2_PARAMS) {
-  const salt = randomBytes(16);
-  const iters = legacyIters(kdf);
-  if (iters !== null) {
-    const base = await subtle.importKey("raw", te.encode(passcode), "PBKDF2", false, ["deriveBits"]);
-    const bits = new Uint8Array(
-      await subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: iters }, base, 256),
-    );
-    return { v: 1, kdf: "pbkdf2-sha256", iters, salt, hash: bits };
-  }
-  if (!validParams(kdf)) throw new RangeError("argon2 parameters out of range");
-  const hash = await argon2Bits(passcode, salt, kdf);
-  return { v: 2, kdf: "argon2id", t: kdf.t, m: kdf.m, p: kdf.p, salt, hash };
-}
-
-export async function matchesDuress(record, passcode) {
-  if (!record || !(record.hash instanceof Uint8Array) || !(record.salt instanceof Uint8Array)) return false;
-  let bits;
-  if (record.kdf === "pbkdf2-sha256") {
-    if (!Number.isInteger(record.iters) || record.iters < 1) return false;
-    const base = await subtle.importKey("raw", te.encode(passcode), "PBKDF2", false, ["deriveBits"]);
-    bits = new Uint8Array(
-      await subtle.deriveBits(
-        { name: "PBKDF2", hash: "SHA-256", salt: record.salt, iterations: record.iters },
-        base,
-        256,
-      ),
-    );
-  } else if (record.kdf === "argon2id") {
-    if (!validParams(record)) return false;
-    bits = await argon2Bits(passcode, record.salt, record);
-  } else {
-    return false;
-  }
-  if (bits.length !== record.hash.length) return false;
-  let diff = 0;
-  for (let i = 0; i < bits.length; i++) diff |= bits[i] ^ record.hash[i];
-  zero(bits);
-  return diff === 0;
+// Earlier versions could hold a second passcode that erased the phone from the
+// lock screen. It is gone, and a stored one must never act again.
+export function withoutDuress(record) {
+  if (!record || !("duress" in record)) return record;
+  const { duress: _gone, ...rest } = record;
+  return rest;
 }
 
 // ------------------------------------------------------------ biometric wrapper

@@ -19,10 +19,11 @@ object Wipe {
         // Deleting the wrap key here is synchronous and in-process, so it is
         // done before the nuke rather than hoped for after it.
         KeystoreVault.deleteKey()
+        runCatching { FamilyWidget.clear(ctx) }
         runCatching { ShareReminder.cancel(ctx) }
         runCatching { ShareResume.disarm(ctx) }
         runCatching { ShareResume.forgetAuto(ctx) }
-        // A wiped app, like the duress passcode's fresh install, keeps no all the time location.
+        // A wiped app, like a fresh install, keeps no all the time location.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             runCatching { ctx.revokeSelfPermissionsOnKill(listOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION)) }
         }

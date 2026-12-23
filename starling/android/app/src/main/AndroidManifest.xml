@@ -106,6 +106,18 @@
             android:name=".DangerReceiver"
             android:exported="false" />
 
+        <!-- The family on the home screen (FamilyWidget.kt). -->
+        <receiver
+            android:name=".FamilyWidget"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/family_widget" />
+        </receiver>
+
         <!-- Travel history (Compose). Not exported. -->
         <activity
             android:name=".ui.HistoryActivity"

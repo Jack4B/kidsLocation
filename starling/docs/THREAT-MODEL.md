@@ -182,9 +182,9 @@ than Cloudflare can run their own relay; see the FAQ and
   fence. It also goes missing when the phone has too few speed readings to
   say, so the gap alone proves nothing, and the withheld accuracy inside a
   fence is already the same kind of hint.
-- An optional duress passcode runs the full panic wipe from the lock screen
-  and comes back up as a fresh install. It can never equal the unlock
-  passcode, in either direction of change.
+- There is no duress passcode any more (removed in 2.1): a second code that
+  erases the phone is a bigger danger in a family than the one it guards
+  against. A code stored by an older version is deleted at the next start.
 
 ## Known limits, stated plainly
 
@@ -310,16 +310,8 @@ than Cloudflare can run their own relay; see the FAQ and
     starlingmap.app. What it does not mean is that F-Droid has every
     release the day it ships: its build cycle can trail a tag by days, and
     a release it has not built yet is only on GitHub and the site.
-15. **A duress passcode's existence is visible in storage.** The unlock
-    passcode's verifier is the GCM tag of a wrapped key, so it stores
-    nothing that says "a passcode exists" beyond the lock itself. A duress
-    code unlocks nothing, so its verifier is an Argon2id hash sitting in the
-    clear (PBKDF2 for a duress code set before 0.16, until it is set again), and anyone who reads the device's storage before the wipe can
-    see that a duress code is configured, though not what it is. What the
-    feature actually defends against is someone watching you type: the two
-    codes are indistinguishable at the keyboard, and by the time storage
-    can be read calmly, the wipe has either run or was never needed. If
-    your threat includes a forensic read BEFORE coercion, do not set one.
+15. **No duress passcode.** Removed in 2.1. Someone made to type the unlock
+    passcode opens the app; the panic wipe is the only quick way to erase it.
 16. **Event notifications go through the OS, and arrive only while the app
     can listen.** On Android, an SOS, arrival, or low-battery alert posted
     while the app is hidden is a system notification. Its title and text
@@ -473,7 +465,7 @@ itself missing.
   the limit in item 16 above. If every phone in your circle is off or has the
   app swiped away, the alert waits for the next one to open the app.
 - Only a check-in tapped on your phone stops it. Stopping sharing, the app
-  lock, leaving the circle, Panic and the duress passcode all leave the deadline
+  lock, leaving the circle and Panic all leave the deadline
   where it is on the other phones, on purpose: someone made to stop sharing or
   wipe the app is exactly who the timer is for. The cost is that a wipe you
   chose still ends in an alert at the deadline unless you check in first.
@@ -684,8 +676,7 @@ app does the GPS work (#10).
   phone would set, so it is never quiet. The sharing notification names the
   host (the private version; the lock screen version stays generic), so does
   the line under your name, and with the app lock on, setting, changing or
-  clearing it needs the passcode. The duress passcode is refused there like
-  any wrong one.
+  clearing it needs the passcode.
 - The address, key included, sits in the wrapper's private preferences like
   its other settings, outside the vault. Settings and the data export show the
   host only, never the address, since servers put their key in its query. The
@@ -705,7 +696,7 @@ What changes, honestly:
   UI keeps saying sharing runs only while the app is open with the screen
   on. A wrapper that claimed more would be lying; this one does not.
 - **No PanicKit, no OS-level wipe, no keystore vault, no Orbot awareness.**
-  The in-app wipe (and the duress code that triggers it) clears everything
+  The in-app wipe clears everything
   the page can reach: IndexedDB, localStorage, and its own state. What it
   cannot reach from JS is WebKit's HTTP cache, where map tiles of viewed
   areas can persist until iOS evicts them; the in-app wipe confirmation

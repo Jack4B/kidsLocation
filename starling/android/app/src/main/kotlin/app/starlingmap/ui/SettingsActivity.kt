@@ -1,5 +1,7 @@
 package app.starlingmap.ui
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import app.starlingmap.BuildConfig
 import app.starlingmap.Danger
 import app.starlingmap.Engine
+import app.starlingmap.FamilyWidget
 import app.starlingmap.LocationService
 import app.starlingmap.MainActivity
 import app.starlingmap.Screens
@@ -63,6 +66,12 @@ import org.json.JSONObject
 // lets it change; anything that touches keys, the relay, the lock or the circle
 // opens the web page at that place, where the existing checks live.
 class SettingsActivity : ComponentActivity() {
+
+    companion object {
+        // The page whose row opened a web page, to come back to (StarlingBridge).
+        @Volatile
+        internal var back: String? = null
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -92,9 +101,10 @@ private enum class Page(val title: String) {
     History("Historia podróży"),
     Look("Wygląd"),
     App("Aplikacja"),
+    Advanced("Zaawansowane"),
 }
 
-private class Ctl(private val settings: JSONObject, val leave: () -> Unit) {
+private class Ctl(private val settings: JSONObject, private val here: Page, val leave: () -> Unit) {
     fun bool(key: String, def: Boolean) = settings.optBoolean(key, def)
     fun text(key: String, def: String): String = settings.optString(key, def)
     fun int(key: String, def: Int) = settings.optInt(key, def)
@@ -106,15 +116,24 @@ private class Ctl(private val settings: JSONObject, val leave: () -> Unit) {
         leave()
     }
 
-    fun web(focus: String?) = page("settings.web", JSONObject().apply { if (focus != null) put("focus", focus) })
+    // One group of the web settings; closing it comes back to this page.
+    fun web(focus: String) {
+        SettingsActivity.back = here.name
+        page("settings.web", JSONObject().put("focus", focus))
+    }
     fun tab(tab: String) = page("tab.open", JSONObject().put("tab", tab))
 }
 
 @Composable
 private fun SettingsScreen(snap: JSONObject?, leave: () -> Unit) {
-    var page by rememberSaveable { mutableStateOf(Page.Menu) }
-    val c = Ctl(snap?.optJSONObject("settings") ?: JSONObject(), leave)
-    BackHandler(enabled = page != Page.Menu) { page = Page.Menu }
+    var page by rememberSaveable {
+        val from = SettingsActivity.back
+        SettingsActivity.back = null
+        mutableStateOf(Page.entries.firstOrNull { it.name == from } ?: Page.Menu)
+    }
+    val up = { page = if (page == Page.Advanced) Page.App else Page.Menu }
+    val c = Ctl(snap?.optJSONObject("settings") ?: JSONObject(), page, leave)
+    BackHandler(enabled = page != Page.Menu) { up() }
     Surface(
         color = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground,
@@ -132,7 +151,7 @@ private fun SettingsScreen(snap: JSONObject?, leave: () -> Unit) {
                             .padding(horizontal = 16.dp),
                     ) {
                         if (page == Page.Menu) Spacer(Modifier.height(16.dp))
-                        ScreenTitle(page.title, if (page == Page.Menu) null else ({ page = Page.Menu }))
+                        ScreenTitle(page.title, if (page == Page.Menu) null else up)
                         when (page) {
                             Page.Menu -> MenuPage(snap, c) { page = it }
                             Page.Sharing -> SharingPage(snap, c)
@@ -141,7 +160,8 @@ private fun SettingsScreen(snap: JSONObject?, leave: () -> Unit) {
                             Page.Family -> FamilyPage(snap, c)
                             Page.History -> HistoryPage(c)
                             Page.Look -> LookPage(c)
-                            Page.App -> AppPage(c)
+                            Page.App -> AppPage { page = it }
+                            Page.Advanced -> AdvancedPage(c)
                         }
                         // The last card clears the floating bar.
                         if (page == Page.Menu) Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars).height(92.dp))
@@ -209,7 +229,7 @@ private fun SharingPage(snap: JSONObject?, c: Ctl) {
     Group("Działanie") {
         SwitchRow("Oszczędzaj baterię w bezruchu", c.bool("stillSave", true), "Gdy telefon leży, wysyła rzadziej") { c.set("stillSave", it) }
         Divider()
-        LinkRow("Praca w tle", "Po zamknięciu aplikacji i po restarcie telefonu") { c.web(null) }
+        LinkRow("Praca w tle", "Po zamknięciu aplikacji i po restarcie telefonu") { c.web("share") }
     }
 }
 
@@ -323,13 +343,41 @@ private fun LookPage(c: Ctl) {
         Divider()
         SwitchRow("Ślad ruchu na mapie", c.bool("trail", true)) { c.set("trail", it) }
     }
+    val ctx = LocalContext.current
+    val mgr = AppWidgetManager.getInstance(ctx)
+    if (mgr?.isRequestPinAppWidgetSupported == true) {
+        Group("Ekran telefonu") {
+            LinkRow("Dodaj widżet z rodziną", "Kto gdzie jest, bez otwierania aplikacji") {
+                runCatching { mgr.requestPinAppWidget(ComponentName(ctx, FamilyWidget::class.java), null, null) }
+            }
+        }
+        Note("Widżet pokazuje imiona i miejsca każdemu, kto widzi ekran telefonu.")
+    }
 }
 
 @Composable
-private fun AppPage(c: Ctl) {
+private fun AppPage(open: (Page) -> Unit) {
     Group { UpdateRow() }
-    Group { LinkRow("Zaawansowane", "Relay, raport, eksport, wyczyszczenie danych") { c.web("advanced") } }
+    Group { LinkRow("Zaawansowane", "Praca w tle, klucze, serwer, Twoje dane") { open(Page.Advanced) } }
     Note("Blisko bazuje na otwartym projekcie Starling (munzzyy/starling). Licencja GPL-3.0-or-later.")
+}
+
+@Composable
+private fun AdvancedPage(c: Ctl) {
+    Group("Gdy coś nie działa") {
+        LinkRow("Praca w tle i raport", "Udostępnianie po zamknięciu aplikacji, bateria") { c.web("share") }
+    }
+    Group("Szyfrowanie i serwer") {
+        LinkRow("Klucze i historia wiadomości", "Numery bezpieczeństwa, nowe klucze") { c.web("keys") }
+        Divider()
+        LinkRow("Serwer rodziny", "Adres, przez który idą zaszyfrowane dane") { c.web("advanced") }
+    }
+    Group("Dane na tym telefonie") {
+        LinkRow("Co Blisko o Tobie wie", "Jeden czytelny plik") { c.web("data") }
+        Divider()
+        LinkRow("Opuść krąg albo wyczyść telefon", "Tego nie da się cofnąć") { c.web("danger") }
+    }
+    Group { LinkRow("O Blisko", "Wersja, licencja, kod źródłowy") { c.web("about") } }
 }
 
 private sealed interface UpdateUi {

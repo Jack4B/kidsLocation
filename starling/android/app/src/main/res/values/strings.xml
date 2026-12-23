@@ -60,4 +60,6 @@
     <string name="danger_fall_title">Czy wszystko w porządku? Możliwy upadek</string>
     <string name="danger_text">Bez odpowiedzi za 30 s Blisko wyśle SOS do rodziny.</string>
     <string name="danger_ok">Nic mi nie jest</string>
+    <string name="widget_empty">Otwórz Blisko, żeby zobaczyć rodzinę</string>
+    <string name="widget_description">Kto gdzie jest i ile ma baterii</string>
 </resources>
