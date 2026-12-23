@@ -37,7 +37,9 @@ class FamilyWidget : AppWidgetProvider() {
 
     companion object {
         private const val ROWS = 4
-        private const val ROW_DP = 54
+        private const val ROW_DP = 48
+        // Our own padding and the margin launchers add around a widget.
+        private const val EDGE_DP = 28
         private const val FACE_PX = 132
         private const val SETTLE_MS = 1_000L
         private val main = Handler(Looper.getMainLooper())
@@ -133,7 +135,7 @@ class FamilyWidget : AppWidgetProvider() {
             val all = family(snap)
             for (id in ids) {
                 val high = mgr.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
-                val fit = if (high <= 0) ROWS else ((high - 12) / ROW_DP).coerceIn(1, ROWS)
+                val fit = if (high <= 0) ROWS else ((high - EDGE_DP) / ROW_DP).coerceIn(1, ROWS)
                 val v = RemoteViews(ctx.packageName, R.layout.widget_family)
                 v.setOnClickPendingIntent(android.R.id.background, open(ctx, null))
                 v.removeAllViews(R.id.widget_rows)
