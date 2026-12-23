@@ -90,6 +90,7 @@ jobs:
           grep -iE "kotlin" "$RUNNER_TEMP/locks/buildenv.txt" | sort -u | head -40 || true
           ./gradlew --no-daemon :app:dependencies --write-locks > /dev/null
           cp app/gradle.lockfile "$RUNNER_TEMP/locks/"
+          echo "LOCKFILE-BEGIN"; cat app/gradle.lockfile; echo "LOCKFILE-END"
       - name: TEMP R2-5 upload lockfile
         if: github.head_ref == 'zadanie/R2-5-compose'
         uses: actions/upload-artifact@v4
