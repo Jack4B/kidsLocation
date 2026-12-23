@@ -4,6 +4,7 @@
 // node tools/extract-strings.mjs
 // Missing entries fall back to English by design.
 export const es = {
+  "Travel history": "Historial de viajes",
   "Scan a code": "Escanear un código",
   "Scan an invite code": "Escanear un código de invitación",
   "Point the camera at the invite code on their screen.": "Apunta la cámara al código de invitación en su pantalla.",

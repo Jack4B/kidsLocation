@@ -9,6 +9,7 @@ export const pl = {
   "Scan an invite code": "Zeskanuj kod zaproszenia",
   "Point the camera at the invite code on their screen.": "Skieruj aparat na kod zaproszenia na ekranie drugiej osoby.",
   "That is a safety number code, not an invite.": "To jest kod numeru bezpieczeństwa, a nie zaproszenie.",
+  "Travel history": "Historia podróży",
   "That is not a Starling invite code.": "To nie jest kod zaproszenia do Blisko.",
   "Remind me if sharing stays off": "Przypomnij, jeśli udostępnianie zostanie wyłączone",
   "If you stop sharing and do not turn it back on, this phone shows a notification after that long. Nothing goes to your circle.": "Jeśli przestaniesz udostępniać i nie włączysz tego ponownie, po tym czasie telefon pokaże powiadomienie. Do kręgu nic nie trafia.",

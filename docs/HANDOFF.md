@@ -6,6 +6,15 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R2-3: historia podróży do 30 dni
+
+- Gdzie: tylko na telefonie. Relay obcina ślad do 240 punktów na osobę (`TRAIL_CAP`), a ratchet kasuje klucze starszych okien, więc z serwera nie da się odczytać 30 dni. Każdy telefon zapisuje to, co sam odebrał (i swoje pozycje), bez zmian w protokole.
+- Zrobiono: `app/js/history.js` (czyste funkcje: dzień według lokalnego kalendarza, przerzedzanie: punkt co 25 m albo co 5 min, limit 3000 punktów na osobę i dzień, łączenie, wygasanie po 1, 7 albo 30 dniach). `main.js`: zapis per krąg i dzień (`hist:<krąg>:<dzień>`, indeks `histIndex:<krąg>`), co minutę, z tą samą zasadą co archiwum czatu: przy blokadzie aplikacji szyfrowane kluczem skarbca (`sealUnderVault`), bez blokady w prywatnej pamięci aplikacji. Przy blokadzie dane wychodzą z pamięci; przy odblokowaniu sprzątane są dni po terminie i kręgi, których już nie ma, a jawne dni są szyfrowane, jeśli blokada doszła później. Ustawienie `historyDays` (domyślnie 30). Polecenie `history.clear`, zapytania `history.days` i `history.day` przez `__bliskoEngine.query` i `StarlingNative.onEngineReply`. `timeline.js`: parametr `max`.
+- Android: `ui/HistoryActivity.kt` (Compose, szklany pasek): wybór dnia i osoby, szkic trasy (Canvas, bez kafelków mapy), lista postojów i przejazdów (czas, km, maks. km/h). W ustawieniach grupa „Historia podróży” (pokaż, ile dni pamiętać, wyczyść dwoma dotknięciami). Na karcie osoby w WebView przycisk „Historia podróży”.
+- Ograniczenia, mówione też w interfejsie: telefon wyłączony dłużej niż okno historii kręgu (ustawienie Historia, domyślnie 1 godzina) ma dziurę; do 60 s punktów może przepaść przy zablokowaniu aplikacji. Bez blokady aplikacji historia nie ma własnego szyfrowania (chroni ją szyfrowanie Androida), tak jak dziś czat.
+- Testy przed zmianą: 1336, 1302 zaliczone, 0 błędów, 34 pominięte. Po zmianie: 1343, 1309 zaliczone, 0 błędów, 34 pominięte (nowy `test/history.test.mjs`). Kotlin sprawdzi CI.
+- Następny krok: R2-6 niebezpieczne zdarzenia i alerty dziecka; potem mapa w Compose (MapLibre).
+
 ## 2026-12-23, Claude, R2-1: aktualizacja aplikacji z ustawień
 
 - Źródło: GitHub Releases (wybór koordynatora wg rekomendacji z przeglądu, właściciel jeszcze nie potwierdził). Sprawdzone: `releases/latest/download/app-version.json` pobiera się bez tokenu (HTTP 200, repo publiczne). Zmiana źródła: zmienna `UPDATE_BASE` przy budowie (`build.gradle.kts`, `BuildConfig.UPDATE_BASE`).
