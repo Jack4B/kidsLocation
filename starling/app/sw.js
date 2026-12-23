@@ -17,6 +17,7 @@ const PRECACHE = [
   "/js/circles.js",
   "/js/ui.js",
   "/js/map.js",
+  "/js/mapstyle.js",
   "/js/net.js",
   "/js/engine.js",
   "/js/history.js",

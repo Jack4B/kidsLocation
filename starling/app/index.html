@@ -8,7 +8,7 @@
      served header pins connect-src to 'self' and browsers enforce the
      intersection of both policies, so the site keeps its strict posture. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https:; manifest-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#f1f4f2">
+<meta name="theme-color" content="#eef3f1">
 <meta name="description" content="Private, end to end encrypted location sharing for your circle. No accounts, no tracking. Free Android app, live demo in the browser.">
 <!-- iOS reads the web manifest's display mode on recent versions but has
      relied on these two meta tags for full-screen, no-Safari-chrome launch
@@ -495,7 +495,7 @@
   <div class="top-chrome">
     <div class="pill" data-testid="circle-pill">
       <button type="button" class="pill-open" data-testid="circle-open" aria-label="Switch circle" data-i18n-attr="aria-label">
-        <svg class="pill-lock" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></g></svg>
+        <span class="pill-faces" id="pill-faces" aria-hidden="true"></span>
         <span class="pill-name" id="pill-name" dir="auto">My circle</span>
         <span class="pill-count" id="pill-count"></span>
         <span class="status-dot dot-idle" id="status-dot" aria-hidden="true"></span>

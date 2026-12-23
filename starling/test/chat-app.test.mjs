@@ -278,7 +278,9 @@ test("with the app open elsewhere a toast names the sender; with the chat open n
   assert.equal(chat.unread(), 1);
 
   internals.openChat();
-  assert.equal(chat.unread(), 0, "opening the chat reads it");
+  assert.equal(chat.unread(), 1, "the list of conversations reads nothing");
+  internals.openChatWith(null);
+  assert.equal(chat.unread(), 0, "opening the conversation reads it");
   await chatFrom(ana, "Już idę", 2);
   assert.equal(harness.node("#toasts").children.length, 1, "no toast over the open chat");
   assert.equal(chat.unread(), 0);

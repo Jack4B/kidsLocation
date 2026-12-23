@@ -1,18 +1,13 @@
 package app.starlingmap.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -20,9 +15,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -102,9 +105,19 @@ internal fun whereText(p: Person): String = when (p.status) {
 @Composable
 internal fun Avatar(p: Person, size: Dp) {
     Box(
-        Modifier.size(size).clip(CircleShape).background(Color.hsv(p.hue.mod(360).toFloat(), 0.45f, 0.85f)),
+        Modifier.size(size).clip(CircleShape).background(Look.face(p.hue)),
         contentAlignment = Alignment.Center,
-    ) { Text(p.emoji.ifEmpty { p.name.take(1) }, fontSize = (size.value * 0.45f).sp, color = Color(0xFF14201C)) }
+    ) { Text(p.emoji.ifEmpty { p.name.take(1) }, fontSize = (size.value * 0.5f).sp, color = Color(0xFF14201C)) }
+}
+
+// Home and school get their own picture, any other place the pin.
+private fun placeIcon(name: String): ImageVector {
+    val n = name.lowercase()
+    return when {
+        n.startsWith("dom") -> Icons.Home
+        "szko" in n || "przedszkol" in n -> Icons.School
+        else -> Icons.Pin
+    }
 }
 
 // A pin before a place, a route before a movement: a place is never read as a name.
@@ -114,12 +127,13 @@ internal fun WhereLine(p: Person, now: Long) {
     val color = if (alarm) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     val icon = when {
         alarm || p.status == "stopped" -> null
-        p.place != null -> Icons.Pin
-        p.act == "w" || p.act == "c" || p.act == "d" -> Icons.Route
+        p.place != null -> placeIcon(p.place)
+        p.act == "d" -> Icons.Car
+        p.act == "w" || p.act == "c" -> Icons.Route
         else -> Icons.Pin
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (icon != null) Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(15.dp))
+        if (icon != null) Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
         Text(
             "${whereText(p)}, ${ago(now, p.ts)}",
             style = MaterialTheme.typography.bodyMedium,
@@ -130,18 +144,33 @@ internal fun WhereLine(p: Person, now: Long) {
     }
 }
 
+// The battery as a ring around its percent; amber when it is nearly flat.
 @Composable
 internal fun Battery(level: Double) {
     val pct = (level * 100).toInt().coerceIn(0, 100)
-    val color = if (pct <= 20) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        Modifier.clearAndSetSemantics { contentDescription = "Bateria $pct procent" },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    val low = pct <= 20
+    val color = if (low) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    Box(
+        Modifier
+            .size(44.dp)
+            .clearAndSetSemantics { contentDescription = "Bateria $pct procent" }
+            .drawBehind {
+                val w = 4.dp.toPx()
+                val at = Offset(w / 2, w / 2)
+                val box = Size(size.width - w, size.height - w)
+                drawArc(track, 0f, 360f, false, at, box, style = Stroke(w))
+                drawArc(color, -90f, 360f * pct / 100, false, at, box, style = Stroke(w, cap = StrokeCap.Round))
+            },
+        contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.width(20.dp).height(11.dp).border(1.5.dp, color, RoundedCornerShape(3.dp)).padding(3.dp)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(pct / 100f).background(color))
-        }
-        Text("$pct%", style = MaterialTheme.typography.labelMedium, color = color)
+        Text(
+            "$pct%",
+            // Sized by the ring, not the system font scale, so it never spills over.
+            fontSize = with(LocalDensity.current) { (if (pct == 100) 10.5.dp else 12.dp).toSp() },
+            fontWeight = FontWeight.Bold,
+            color = if (low) color else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
     }
 }

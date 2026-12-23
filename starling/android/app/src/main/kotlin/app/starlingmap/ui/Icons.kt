@@ -59,6 +59,9 @@ internal object Icons {
         "M5.6 5.6l1.4 1.4", "M17 17l1.4 1.4", "M18.4 5.6L17 7", "M7 17l-1.4 1.4",
     )
     val Phone = line("phone", "M9.5 3h5a2.5 2.5 0 0 1 2.5 2.5v13a2.5 2.5 0 0 1 -2.5 2.5h-5a2.5 2.5 0 0 1 -2.5 -2.5v-13a2.5 2.5 0 0 1 2.5 -2.5z", "M11 18h2")
+    val Home = line("home", "M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z")
+    val School = line("school", "M3 9l9-5 9 5-9 5z", "M7 11.5V16c3 2.5 7 2.5 10 0v-4.5")
+    val Car = line("car", "M4 16v-4l2-5h12l2 5v4z", "M4 12h16", "M7 16v2", "M17 16v2")
     val Check = line("check", "M5 12.5l4.5 4.5L19 7.5")
     val Back = line("back", "M15 5l-7 7 7 7")
     val Next = line("next", "M9 5l7 7-7 7")

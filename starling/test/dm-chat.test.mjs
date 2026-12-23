@@ -356,8 +356,15 @@ test("chatview renders thread switcher, updates header and DM counter ceiling, a
   });
 
   assert.equal(find(host, "chat-threads").hidden, false);
-  assert.equal(find(host, "chat-title").textContent, "Rodzina");
+  // The screen starts on the list; the family conversation is its first row.
+  assert.equal(view.listing(), true);
+  assert.equal(find(host, "chat-thread-badge").textContent, "2");
+  find(host, "chat-thread-all").dispatchEvent({ type: "click" });
+  assert.equal(view.listing(), false);
+  assert.equal(find(host, "chat-title").textContent, "Whole family");
   assert.equal(find(host, "chat-count").textContent, "0 / 280");
+  assert.equal(view.showList(), true, "Back returns to the list");
+  assert.equal(view.showList(), false);
   assert.equal(find(host, "chat-thread-badge").textContent, "2");
 
   // Switch to Zosia's private thread.

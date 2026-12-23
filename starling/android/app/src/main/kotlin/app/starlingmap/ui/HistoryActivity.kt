@@ -10,8 +10,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.add
@@ -47,14 +47,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.starlingmap.Engine
 import app.starlingmap.Screens
-import org.json.JSONArray
-import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -63,6 +62,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 import kotlin.math.cos
 import kotlin.math.max
+import org.json.JSONArray
+import org.json.JSONObject
 
 // Travel history (R2-3): up to 30 days of what this phone recorded, per day
 // and person. The data stays in the page's store; this asks for one day at a
@@ -136,7 +137,7 @@ private fun HistoryScreen(firstMember: String?, back: () -> Unit) {
     }
 
     Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground, modifier = Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().glow()) {
             val members = data?.optJSONObject("members")
             val mine = member?.let { members?.optJSONObject(it) }
             val list = entries(mine?.optJSONArray("timeline"))
@@ -202,7 +203,7 @@ private fun Chips(choices: List<Pair<String, String>>, value: String?, pick: (St
             Box(
                 Modifier
                     .clip(CircleShape)
-                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+                    .then(if (on) Modifier.background(Look.accent) else Modifier.background(MaterialTheme.colorScheme.surface))
                     .selectable(selected = on, role = Role.RadioButton) { pick(id) }
                     .heightIn(min = 48.dp)
                     .padding(horizontal = 16.dp),
@@ -237,15 +238,15 @@ private fun EntryLine(e: Entry, last: Boolean) {
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                Modifier.size(40.dp).clip(CircleShape).background(if (e.stay) Look.green else Look.violet),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(if (e.stay) Icons.Pin else Icons.Route, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
+                Icon(if (e.stay) Icons.Pin else Icons.Route, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
             }
             if (!last) Box(Modifier.width(2.dp).weight(1f).background(MaterialTheme.colorScheme.outlineVariant))
         }
         Column(Modifier.weight(1f).padding(top = 1.dp, bottom = 22.dp)) {
-            Text(if (e.stay) (e.place ?: "Postój") else "W drodze", style = MaterialTheme.typography.bodyLarge)
+            Text(if (e.stay) (e.place ?: "Postój") else "W drodze", style = MaterialTheme.typography.titleMedium)
             Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -258,7 +259,7 @@ private fun RouteSketch(pts: JSONArray) {
     val lats = (0 until pts.length()).map { pts.getJSONObject(it).optDouble("lat") }
     val lons = (0 until pts.length()).map { pts.getJSONObject(it).optDouble("lon") }
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.fillMaxWidth(),
     ) {
