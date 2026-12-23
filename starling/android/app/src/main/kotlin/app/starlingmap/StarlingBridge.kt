@@ -36,6 +36,13 @@ class StarlingBridge(private val app: Context) {
     @JavascriptInterface
     fun onEngineState(json: String) = Engine.publish(json)
 
+    // Settings as a native Compose screen (R2-2). The page asks only after its
+    // own child-mode PIN check.
+    @JavascriptInterface
+    fun openNativeSettings() = ui { a ->
+        a.startActivity(android.content.Intent(a, app.starlingmap.ui.SettingsActivity::class.java))
+    }
+
     @JavascriptInterface
     fun version(): String = runCatching {
         app.packageManager.getPackageInfo(app.packageName, 0).versionName

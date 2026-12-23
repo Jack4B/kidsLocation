@@ -94,6 +94,12 @@
             </intent-filter>
         </activity>
 
+        <!-- Native settings (Compose). Not exported: only the app opens it. -->
+        <activity
+            android:name=".ui.SettingsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Starling" />
+
         <!-- Never showWhenLocked: starting it is what makes a locked phone ask for the unlock. -->
         <activity
             android:name=".StopShareActivity"
