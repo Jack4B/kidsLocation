@@ -39,6 +39,13 @@ object LocationPlan {
     const val LISTEN_MS = 2 * 60000L
     const val REWATCH_MIN_MS = 5 * 60000L
 
+    // One accurate reading for a phone that came to rest, at most this often.
+    const val SHARPEN_MIN_MS = 15 * 60000L
+    const val SHARP_M = 20f
+
+    fun sharpenDue(sinceMs: Long, first: Boolean, accM: Float): Boolean =
+        accM > SHARP_M && (first || sinceMs >= SHARPEN_MIN_MS)
+
     enum class Quality { HIGH, BALANCED }
 
     data class Req(

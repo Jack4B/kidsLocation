@@ -17,8 +17,11 @@ a=list(map(int,m.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2)" "$1") && adb 
 adb logcat -c
 ls -l starling/android/app/build/outputs/apk/debug/app-debug.apk | sed 's/^/CDP size /'
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
-prev --es screen phone --es pin ready; adb shell input swipe 500 1900 500 300; sleep 1; shot pin
-prev --es screen phone --es pin sent --es theme dark; adb shell input swipe 500 1900 500 300; sleep 1; shot pin2
+prev --es focus a --es wide 1 --es theme dark; shot osoba
+prev --es alert warn --es theme dark; shot alert
+tap Zobacz; shot alert2
+prev --es wide 1; shot lista
+prev --es sos 1; shot sos
 adb logcat -d | grep -A25 "FATAL EXCEPTION" | head -60
 adb logcat -d | grep -i "chromium.*CONSOLE\| PV " | tail -12
 exit 0

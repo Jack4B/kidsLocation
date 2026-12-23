@@ -488,6 +488,9 @@ class LocationService : Service(), LocationListener {
         return START_STICKY
     }
 
+    private var sharpenedAt = 0L
+    private var lastAcc = Float.MAX_VALUE
+
     private fun startWatching() {
         if (watching) return
         val lm = getSystemService(LOCATION_SERVICE) as LocationManager
@@ -614,6 +617,7 @@ class LocationService : Service(), LocationListener {
         // Android drops its own wake lock the moment this returns.
         holdAwake(this)
         lastFixAt = SystemClock.elapsedRealtime()
+        lastAcc = if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE
         fixes++
         when (location.provider) {
             LocationManager.GPS_PROVIDER -> gpsFixes++
@@ -716,6 +720,7 @@ class LocationService : Service(), LocationListener {
         if (!locationOff && now - maxOf(lastFixAt, watchedAt) >= rewatchAfter) rewatch()
         // A frozen page misses its own timer, and the countdown would run on below zero.
         if (countingDown && System.currentTimeMillis() >= ShareResume.deadline(this)) refreshNotification()
+        sharpen()
         PageHost.checkPage()
         armTick()
     }
@@ -841,6 +846,17 @@ class LocationService : Service(), LocationListener {
         lm.removeUpdates(this)
         lm.removeUpdates(heartbeat)
         if (request(lm).isEmpty()) noProvider()
+        sharpen()
+    }
+
+    // A phone that settled indoors keeps the spot it settled with, often a wifi guess tens of
+    // meters off. One accurate reading then, and again now and then while the guess stays vague.
+    private fun sharpen() {
+        if (!still.on || locationOff) return
+        val now = SystemClock.elapsedRealtime()
+        if (!LocationPlan.sharpenDue(now - sharpenedAt, sharpenedAt == 0L, lastAcc)) return
+        sharpenedAt = now
+        startProbe()
     }
 
     // Swiping the app out of recents kills the page that encrypts and posts

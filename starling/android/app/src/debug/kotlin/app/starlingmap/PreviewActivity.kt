@@ -29,11 +29,13 @@ class PreviewActivity : ComponentActivity() {
             .put("ring", intent.getStringExtra("ring") ?: JSONObject.NULL).put("lost", intent.getStringExtra("lost") ?: JSONObject.NULL).put("pin", intent.getStringExtra("pin") ?: JSONObject.NULL)
         fun m(id: String, n: String, e: String, hue: Int, st: String, min: Int, bat: Double, place: String?, act: String?, ok: Boolean) =
             JSONObject().put("id", id).put("name", n).put("emoji", e).put("hue", hue).put("status", st).put("ts", now - min * 60000L)
-                .put("bat", bat).put("place", place ?: JSONObject.NULL).put("act", act ?: JSONObject.NULL).put("acc", 12).put("verified", ok).put("phone", ph(n))
+                .put("bat", bat).put("place", place ?: JSONObject.NULL).put("act", act ?: JSONObject.NULL).put("acc", 12).put("lat", 40.7711).put("lon", -73.9742).put("verified", ok).put("phone", ph(n))
                 .put("eta", if (n == "Franek") JSONObject().put("place", "Dom").put("min", 12) else JSONObject.NULL)
         val focus = intent.getStringExtra("focus")
         Engine.publish(
-            JSONObject().put("circleName", "Przykład").put("sharing", true).put("profile", JSONObject().put("name", "Mama").put("emoji", "🦊").put("st", "W pracy").put("hue", 330)).put("unread", 2).put("ask", "ready")
+            JSONObject().put("circleName", "Przykład").put("sharing", true).put("profile", JSONObject().put("name", "Mama").put("emoji", "🦊").put("st", "W pracy").put("hue", 330)).put("unread", 2).put("ask", "ready").put("sos", intent.getStringExtra("sos") != null).put("sosHelp", true)
+                .put("me", JSONObject().put("lat", 40.7790).put("lon", -73.9676))
+                .put("alerts", if (intent.getStringExtra("alert") == null) JSONArray() else JSONArray().put(JSONObject().put("id", "x").put("kind", intent.getStringExtra("alert")).put("title", "Bateria w tym telefonie: 14%").put("text", "Rzadsze wysyłanie pozycji pozwoli telefonowi działać dłużej.").put("actions", JSONArray().put("Co 5 minut").put("Nie teraz"))))
                 .put("note", intent.getStringExtra("note") ?: "").put("focus", if (focus == "c") c else if (focus != null) a else JSONObject.NULL)
                 .put("members", JSONArray().put(m(a, "Zosia", "\uD83E\uDD8A", 30, "live", 2, .81, "Szkoła", null, true))
                     .put(m(b, "Franek", "\uD83D\uDC3B", 210, "live", 0, .16, null, "d", false))
