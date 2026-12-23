@@ -8,6 +8,7 @@
 // and must be safe to hold there.
 
 import { cleanTel } from "./phone.js";
+import { cleanText } from "./wire.js";
 
 export const ENGINE_VERSION = 1;
 
@@ -32,6 +33,7 @@ export const COMMANDS = Object.freeze([
   "phone.quiet",
   "phone.lost",
   "phone.found",
+  "profile.set",
 ]);
 
 // Tabs a native screen may open (R2-5b).
@@ -122,6 +124,10 @@ export function buildSnapshot(inputs) {
     demo: !!inputs.demo,
     circleName: str(inputs.circleName, 24) || "",
     me,
+    // What the circle sees of this phone's owner, for the profile screen.
+    profile: inputs.profile
+      ? { name: str(inputs.profile.name, 24) || "", emoji: str(inputs.profile.emoji, 8) || "", st: str(inputs.profile.st, 24) || "", hue: num(inputs.profile.hue) }
+      : null,
     members: (inputs.members || []).map((r) => member(r, ctx)),
     unread: Math.max(0, Number(inputs.unread) || 0),
     // The person whose panel is open, whether they can be asked to check in,
@@ -161,6 +167,10 @@ export async function runCommand(handlers, name, args) {
   if (name.startsWith("phone.")) {
     if (!/^[0-9a-f]{32}$/.test(String(a.id))) return { ok: false, error: "bad id" };
     if (name === "phone.lost" && !cleanTel(a.tel)) return { ok: false, error: "bad phone" };
+  }
+  if (name === "profile.set") {
+    a = { name: cleanText(a.name, 24).trim(), emoji: cleanText(a.emoji, 8).trim(), st: cleanText(a.st, 24).trim() };
+    if (!a.name || !a.emoji) return { ok: false, error: "bad profile" };
   }
   if (name === "tab.open" && !TABS.includes(a.tab)) return { ok: false, error: "bad tab" };
   if (name === "settings.set" && !settingOk(a.key, a.value)) return { ok: false, error: "bad setting" };

@@ -24,12 +24,29 @@ function fn(src, name) {
 
 test("a frozen page is thawed by showing the WebView its window, and only while nobody is looking", () => {
   const nudge = fn(kt("PageHost.kt"), "nudge");
-  assert.match(nudge, /if \(windowShown\) return true/, "a page on screen is never frozen and needs nothing");
+  assert.match(nudge, /if \(windowShown \|\| screenOpen\) return true/, "a page on screen is never frozen and needs nothing");
   assert.match(nudge, /isAttachedToWindow/, "there has to be a window to do it in");
   assert.match(nudge, /dispatchWindowVisibilityChanged\(View\.VISIBLE\)/);
   // Hidden again afterwards, unless the person opened the app meanwhile.
-  assert.match(nudge, /if \(webView === v && !windowShown\) v\.dispatchWindowVisibilityChanged\(View\.GONE\)/);
+  assert.match(nudge, /if \(webView === v && !windowShown && !screenOpen\) v\.dispatchWindowVisibilityChanged\(View\.GONE\)/);
   assert.match(nudge, /NUDGE_GAP_MS/, "rate limited");
+});
+
+test("behind another of the app's screens the page keeps running, and it listens at once", () => {
+  const src = kt("PageHost.kt");
+  assert.match(fn(src, "onScreen"), /keepUp\.run\(\)\s*eval\("globalThis\.__bliskoListen && __bliskoListen\(\)"\)/);
+  assert.match(src, /val keepUp = object : Runnable[\s\S]*?if \(!screenOpen\) return[\s\S]*?!windowShown[\s\S]*?View\.VISIBLE/);
+  assert.match(kt("SystemKill.kt"), /onActivityStarted\(a: android\.app\.Activity\) \{\s*if \(a !is MainActivity\) PageHost\.onScreen\(true\)/);
+  assert.match(kt("Engine.kt"), /fun command[\s\S]*PageHost\.evalAwake\(/);
+});
+
+test("a sharing phone wakes on time to hear the circle, inside the busy count", () => {
+  const svc = kt("LocationService.kt");
+  assert.match(fn(svc, "onListen"), /Alarms\.after\(this, LocationPlan\.LISTEN_MS, listenIntent\)[\s\S]*holdAwake\(this\)[\s\S]*"listen", true/);
+  assert.match(fn(svc, "onDestroy"), /cancel\(listenIntent\)/);
+  assert.match(kt("Alarms.kt"), /canScheduleExactAlarms\(\)[\s\S]*setExactAndAllowWhileIdle[\s\S]*if \(!done\)[\s\S]*setAndAllowWhileIdle/);
+  const main = readFileSync(new URL("../app/js/main.js", import.meta.url), "utf8");
+  assert.match(main, /async function listenNow[\s\S]*?sendBusy\+\+[\s\S]*?coalesce[\s\S]*?await phoneTick\(\)[\s\S]*?sendBusy--/);
 });
 
 test("thawing is for shares only: a page with no share running is left to freeze", () => {
@@ -270,7 +287,7 @@ test("a share that ends behind a frozen page thaws it once, so the goodbye still
 
 test("opening the app mid-thaw still gives the page a return it can see", () => {
   const shown = fn(kt("PageHost.kt"), "setShown");
-  const at = shown.indexOf("if (nudging)");
+  const at = shown.indexOf("if (nudging || held)");
   assert.ok(at >= 0, "setShown looks for a thaw in progress");
   const body = shown.slice(at);
   const gone = body.indexOf("dispatchWindowVisibilityChanged(View.GONE)");

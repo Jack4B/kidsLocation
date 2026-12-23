@@ -39,6 +39,16 @@ export function pageShown() {
   }
 }
 
+// One of the app's own native screens is open over the page and shows what the
+// page knows: the page is not seen, yet someone is waiting for its answers.
+export function screenOpen() {
+  try {
+    return native()?.screenOpen?.() === true;
+  } catch {
+    return false;
+  }
+}
+
 // The iOS wrapper serves this same bundle on its own scheme. There is no
 // StarlingNative there, and must not be until iOS can actually deliver what
 // the bridge names (background fixes, notifications, the OS wipe), so

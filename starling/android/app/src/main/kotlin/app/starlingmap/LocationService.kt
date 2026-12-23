@@ -54,6 +54,7 @@ class LocationService : Service(), LocationListener {
         internal const val ACTION_STOP = "app.starlingmap.STOP_SHARE"
         internal const val ACTION_CHECKIN = "app.starlingmap.CHECKIN_SHARE"
         private const val ACTION_TICK = "app.starlingmap.SHARE_TICK"
+        private const val ACTION_LISTEN = "app.starlingmap.SHARE_LISTEN"
         private const val ACTION_REPOST = "app.starlingmap.REPOST_SHARE_NOTIFICATION"
         private const val ACTION_RESUME = "app.starlingmap.RESUME_SHARE"
         private const val EXTRA_WHY = "why"
@@ -370,8 +371,17 @@ class LocationService : Service(), LocationListener {
         )
     }
 
+    private val listenIntent by lazy {
+        PendingIntent.getBroadcast(
+            this,
+            9,
+            Intent(ACTION_LISTEN).setPackage(packageName),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
     private val tickReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = onTick()
+        override fun onReceive(context: Context, intent: Intent) = if (intent.action == ACTION_LISTEN) onListen() else onTick()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -506,10 +516,11 @@ class LocationService : Service(), LocationListener {
         ContextCompat.registerReceiver(
             this,
             tickReceiver,
-            IntentFilter(ACTION_TICK),
+            IntentFilter(ACTION_TICK).apply { addAction(ACTION_LISTEN) },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         armTick()
+        Alarms.after(this, LocationPlan.LISTEN_MS, listenIntent)
         if (stillWanted) {
             still.restart(SystemClock.elapsedRealtime())
             armMotion()
@@ -709,6 +720,17 @@ class LocationService : Service(), LocationListener {
         armTick()
     }
 
+    // The page's own timers stand still while the phone sleeps, so orders and an SOS from the
+    // circle waited for the next post, up to five minutes and more in Doze. This wakes the page
+    // to listen; a post on its way listens by itself.
+    private fun onListen() {
+        if (!running || !watching) return
+        Alarms.after(this, LocationPlan.LISTEN_MS, listenIntent)
+        if (PageHost.windowShown || SystemClock.elapsedRealtime() - lastFixAt < LocationPlan.LISTEN_MS / 4) return
+        holdAwake(this)
+        sink?.invoke(JSONObject().put("listen", true).toString())
+    }
+
     private fun onMotion() {
         if (!watching) return
         motionTriggers++
@@ -829,7 +851,9 @@ class LocationService : Service(), LocationListener {
         if (PageHost.keepSharing(this) && PageHost.alive) {
             // The window is gone and the share is not. Nothing to write down
             // and nothing to stop: the page is still here, still holding the
-            // keys, and the fixes below still reach it.
+            // keys, and the fixes below still reach it. A cleaner that takes the whole
+            // process a moment later (SwipeUpClean) finds the watchdog already armed short.
+            ShareResume.armWatchdog(this, ShareResume.AFTER_SWIPE_MS)
             super.onTaskRemoved(rootIntent)
             return
         }
@@ -886,6 +910,7 @@ class LocationService : Service(), LocationListener {
             runCatching { (getSystemService(ALARM_SERVICE) as AlarmManager).cancel(tickIntent) }
             tickArmed = false
         }
+        runCatching { (getSystemService(ALARM_SERVICE) as AlarmManager).cancel(listenIntent) }
         locationOff = false
         letSleep()
         super.onDestroy()

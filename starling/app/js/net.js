@@ -23,7 +23,7 @@ import {
 import { openMessage, sealMessage, buildPost } from "./crypto.js";
 import { admitPinned, keyChangeVerdict } from "./roster.js";
 import { EPOCH_MS, epochAt } from "./ratchet.js";
-import { apiUrl, isWrapped, pageShown } from "./env.js";
+import { apiUrl, isWrapped, pageShown, screenOpen } from "./env.js";
 import { askFrom, dueFrom, okFrom, overdue } from "./checkin.js";
 import { ACTIVITIES } from "./geo.js";
 
@@ -382,7 +382,7 @@ export function createPoller({ channelId, roster, ratchet, onChange, onStatus, o
 
   const bgCapable = isWrapped();
   // Shown, not visible: a thaw must not switch the poll to the foreground pace.
-  const cadence = () => pollDelay(!pageShown(), bgCapable, isStill());
+  const cadence = () => pollDelay(!pageShown() && !screenOpen(), bgCapable, isStill());
 
   async function poll() {
     if (!running) return;

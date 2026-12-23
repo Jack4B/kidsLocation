@@ -68,7 +68,7 @@ object Find {
             player = null
             restoreVolume(c)
             cancel(c, RING_ID)
-            if (ringing != null) PageHost.eval("globalThis.__bliskoPhone && __bliskoPhone('quiet')")
+            if (ringing != null) tell(c, "globalThis.__bliskoPhone && __bliskoPhone('quiet')")
             ringing = null
         }
     }
@@ -88,7 +88,13 @@ object Find {
     // The owner has the phone back and says so on it, after unlocking.
     fun found(ctx: Context) {
         setLost(ctx, "")
-        PageHost.eval("globalThis.__bliskoPhone && __bliskoPhone('found')")
+        tell(ctx, "globalThis.__bliskoPhone && __bliskoPhone('found')")
+    }
+
+    // Awake until the page has told the family.
+    private fun tell(c: Context, script: String) {
+        LocationService.holdAwake(c)
+        PageHost.evalAwake(script)
     }
 
     fun lostShown(ctx: Context): Boolean = read(prefs(ctx).getString(PREF_LOST, "") ?: "") != null

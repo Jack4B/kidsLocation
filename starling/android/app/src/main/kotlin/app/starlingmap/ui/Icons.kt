@@ -47,6 +47,7 @@ internal object Icons {
     )
     val Bell = line("bell", "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z", "M10 21h4")
     val Shield = line("shield", "M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6l7-3z")
+    val Lock = line("lock", "M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z", "M8 11V8a4 4 0 0 1 8 0v3")
     val Route = line(
         "route",
         "M4 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M16 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",

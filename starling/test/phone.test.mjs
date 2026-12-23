@@ -84,12 +84,22 @@ test("reasons: the worst first, a kill only while fresh", () => {
 });
 
 test("what a screen says about a phone", () => {
-  const base = { bat: 0.5, state: null, orders: [], self: ME, id: KID };
+  const base = { now: NOW, bat: 0.5, state: null, orders: [], self: ME, id: KID };
   assert.deepEqual(phoneView({ ...base, status: "live" }), { can: false, why: null, vendor: "other", ring: null, lost: null });
   assert.equal(phoneView({ ...base, status: "stale" }).why, "silent");
   assert.equal(phoneView({ ...base, status: "stale", bat: 0.03 }).why, "battery");
-  const state = { p: ["killed"], m: "xiaomi", rc: NOW, ring: true, lc: NOW, lost: true };
+  const state = { p: ["killed"], m: "xiaomi", rc: NOW, ring: true, lc: NOW, lost: true, ts: NOW };
   assert.deepEqual(phoneView({ ...base, status: "stale", state }), { can: true, why: "killed", vendor: "xiaomi", ring: "on", lost: "on" });
+  assert.equal(phoneView({ ...base, status: "live", state, now: NOW + 5 * 60_000 }).ring, null, "a ring whose end got lost is over");
+  const ring = addOrder([], { op: "ring", to: KID, c: ME }, NOW);
+  const late = NOW + RING_KEEP_MS;
+  const see = (orders, now) => phoneView({ ...base, status: "live", state: { ...state, ring: false, rc: 0 }, orders, now }).ring;
+  assert.equal(see(ring, NOW), "sending");
+  assert.equal(see([{ ...ring[0], at: NOW }], NOW), "sent");
+  assert.equal(see([{ ...ring[0], at: NOW }], late), "missed");
+  assert.equal(dueOrders(ring, ME, late).length, 0, "too late to be sent");
+  assert.equal(settleOrders(ring, { self: ME, stateOf: () => null, now: late }).length, 1, "still said to be missed");
+  assert.equal(settleOrders(ring, { self: ME, stateOf: () => null, now: late + 3_600_000 }).length, 0);
   const orders = addOrder([], { op: "found", to: KID, c: ME, after: NOW }, NOW);
   assert.equal(phoneView({ ...base, status: "live", state, orders }).lost, "ending");
 });
