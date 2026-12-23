@@ -252,6 +252,9 @@ try {
   // ---- the way back: the back arrow, and the Map tab
   await a.click("chat-close");
   check("A: Back returns to the list of conversations", await a.page.isVisible('[data-testid="chat-thread-all"]'));
+  await shot(a, "czat-lista-jasny.png");
+  await a.page.evaluate(() => (document.documentElement.dataset.theme = "dark"));
+  await shot(a, "czat-lista-ciemny.png");
   await a.click("tab-map");
   await waitFor(() => a.page.evaluate(() => document.querySelector('[data-testid="chat-screen"]').hidden), "A chat closed");
   check(

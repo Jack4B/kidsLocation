@@ -2412,6 +2412,10 @@ a.land-download {
   transform: scale(0.94);
 }
 
+#screen-map[hidden] ~ .tabbar {
+  display: none;
+}
+
 /* Only the open tab says its name; the others keep it for a screen reader. */
 .tab:not([aria-current="page"]) .tab-label {
   position: absolute;

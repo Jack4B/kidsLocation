@@ -245,7 +245,8 @@ internal fun BottomTabs(on: Tab, unread: Int, modifier: Modifier = Modifier, ope
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
             ) {
-                BadgedBox(badge = { if (tab == Tab.Chat && unread > 0) Badge { Text(if (unread > 99) "99+" else "$unread") } }) {
+                // Unread is news, not an alarm: the accent, never the red of SOS.
+                BadgedBox(badge = { if (tab == Tab.Chat && unread > 0) Badge(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Text(if (unread > 99) "99+" else "$unread") } }) {
                     Icon(icon, contentDescription = if (sel) null else label, tint = color, modifier = Modifier.size(23.dp))
                 }
                 if (sel) Text(label, style = MaterialTheme.typography.titleSmall, color = color, maxLines = 1, softWrap = false)

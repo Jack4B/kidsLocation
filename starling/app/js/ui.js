@@ -2183,7 +2183,7 @@ export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFenc
     sum.setAttribute("aria-expanded", String(openId === place.id));
     sum.setAttribute("aria-controls", editId);
     const badge = el("span", "place-badge");
-    badge.append(icon("pin", 22));
+    badge.append(icon(/^(dom|home|casa|zuhause|maison)/i.test(place.name) ? "home" : "pin", 24));
     const text = el("span", "place-sum-text");
     text.append(
       el("span", "place-sum-name", place.name),
@@ -2218,7 +2218,7 @@ export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFenc
     edit.id = editId;
     edit.hidden = openId !== place.id;
     const nameField = el("label", "field");
-    nameField.append(el("span", "field-label", "Name"));
+    nameField.append(el("span", "field-label", "Place name"));
     const nameIn = el("input", "text-input place-name");
     nameIn.type = "text";
     nameIn.maxLength = MAX_NAME_LEN;
