@@ -22,6 +22,15 @@ val relayOrigin: String = (System.getenv("RELAY_URL") ?: "").trim().trimEnd('/')
         "RELAY_URL must be a bare https origin, like https://relay.example.org"
     }
 }
+// Where in-app updates come from (Updater.kt): app-version.json and the APK
+// it names. GitHub Releases of this public repository unless a build sets
+// UPDATE_BASE, for example the family relay's https://<relay>/downloads/.
+val updateBase: String = (System.getenv("UPDATE_BASE") ?: "").trim().ifEmpty {
+    "https://github.com/Jack4B/kidsLocation/releases/latest/download/"
+}.let { if (it.endsWith("/")) it else "$it/" }.also {
+    require(it.startsWith("https://")) { "UPDATE_BASE must be https" }
+}
+
 val relayHost: String =
     if (relayOrigin.isEmpty()) "relay.invalid" else relayOrigin.removePrefix("https://").substringBefore(':')
 
@@ -44,6 +53,7 @@ android {
         versionName = "0.22.0"
         manifestPlaceholders["relayHost"] = relayHost
         buildConfigField("String", "RELAY_HOST", "\"$relayHost\"")
+        buildConfigField("String", "UPDATE_BASE", "\"$updateBase\"")
     }
 
     buildFeatures {
