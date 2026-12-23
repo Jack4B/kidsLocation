@@ -158,12 +158,14 @@ export function openOverlay({ title, testid, className, onClose, page = false } 
   overlayListener?.();
   scrim.addEventListener("click", close);
   x.addEventListener("click", close);
-  return { panel, body, close, setTitle: (t) => (titleEl.textContent = t) };
+  return { panel, body, close, setTitle: (t) => (titleEl.textContent = t), setBack: (fn) => (entry.back = fn) };
 }
 
 export function closeTopOverlay() {
   const top = overlayStack[overlayStack.length - 1];
   if (!top) return false;
+  // A page with an inner step (one place open) gives that up first.
+  if (top.back?.()) return true;
   top.close();
   return true;
 }
@@ -196,7 +198,7 @@ export function openMapStyleSheet({ value, onChange, onClose }) {
   ov.body.append(
     segControl({
       label: "Basemap",
-      note: "Street maps load tiles from OpenStreetMap, which sees your map viewport. Off-grid loads nothing.",
+      note: "Street maps load from OpenFreeMap (or OpenStreetMap when that fails), which sees your map viewport. Off-grid loads nothing.",
       options: BASEMAP_CHOICES,
       value,
       onChange,
@@ -2163,10 +2165,17 @@ export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFenc
 
   // Which place is open for editing; one at a time.
   let openId = null;
+  ov.setBack(() => {
+    if (openId === null) return false;
+    openId = null;
+    paint();
+    return true;
+  });
 
   function placeRow(place) {
     const row = el("div", "place-row");
     row.dataset.place = place.id;
+    row.classList.toggle("open", openId === place.id);
     const editId = `place-edit-${place.id}`;
 
     // The row itself: what a glance needs, and a tap opens the rest.
@@ -2174,7 +2183,7 @@ export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFenc
     sum.setAttribute("aria-expanded", String(openId === place.id));
     sum.setAttribute("aria-controls", editId);
     const badge = el("span", "place-badge");
-    badge.append(icon("pin", 22));
+    badge.append(icon(/^(dom|home|casa|zuhause|maison)/i.test(place.name) ? "home" : "pin", 24));
     const text = el("span", "place-sum-text");
     text.append(
       el("span", "place-sum-name", place.name),
@@ -2209,7 +2218,7 @@ export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFenc
     edit.id = editId;
     edit.hidden = openId !== place.id;
     const nameField = el("label", "field");
-    nameField.append(el("span", "field-label", "Name"));
+    nameField.append(el("span", "field-label", "Place name"));
     const nameIn = el("input", "text-input place-name");
     nameIn.type = "text";
     nameIn.maxLength = MAX_NAME_LEN;
@@ -2299,6 +2308,8 @@ export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFenc
     if (nextSig === sig) return;
     sig = nextSig;
     hereEls.clear();
+    if (!places.some((p) => p.id === openId)) openId = null;
+    b.parentNode?.classList?.toggle("place-open", openId !== null);
     listEl.replaceChildren(...places.map(placeRow));
     listEl.hidden = !places.length;
     addBox.replaceChildren();
@@ -3150,7 +3161,7 @@ export function openSettingsSheet({ api, values, demo, tor, keepSharing, guard =
   gMap.append(
     segControl({
       label: "Basemap",
-      note: "Street maps load tiles from OpenStreetMap, which sees your map viewport. Off-grid loads nothing.",
+      note: "Street maps load from OpenFreeMap (or OpenStreetMap when that fails), which sees your map viewport. Off-grid loads nothing.",
       options: BASEMAP_CHOICES,
       value: values.settings.basemap,
       onChange: (v) => onChange("basemap", v),

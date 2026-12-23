@@ -21,8 +21,8 @@ test("the panel only sends engine commands, and names its text colour", () => {
   for (const c of ["sos.fire", "member.focus", "member.unfocus", "member.ask", "chat.open", "settings.open", "home.more"]) {
     assert.ok(dock.includes(`Engine.command("${c}"`), c);
   }
-  // A translucent surface has no colour pair in Material: without this the names were black on dark.
-  assert.match(dock, /alpha = 0\.94f\),[\s\S]{0,200}contentColor = MaterialTheme\.colorScheme\.onSurface/);
+  // The panel is solid (nothing can blur the WebView under it) and names its text colour.
+  assert.match(dock, /color = MaterialTheme\.colorScheme\.surface,\s*contentColor = MaterialTheme\.colorScheme\.onSurface/);
 });
 
 test("the snapshot carries the open person and the share trouble, and no more", async () => {

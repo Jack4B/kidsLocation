@@ -606,7 +606,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = t;
   // Match the browser chrome (status bar, address bar) to the active theme.
   const bar = document.querySelector('meta[name="theme-color"]');
-  if (bar) bar.setAttribute("content", t === "light" ? "#f1f4f2" : "#12141c");
+  if (bar) bar.setAttribute("content", t === "light" ? "#eef3f1" : "#0f131d");
   // The wrapper has no theme-color; its bar icons have to be told.
   try {
     native()?.setBarsLight?.(t === "light");
@@ -910,12 +910,32 @@ function quietMembers(list) {
     .map(([id, r]) => ({ id, name: r.nick || r.name || "", hue: hueFromMemberId(id) }));
 }
 
+// Up to three people as overlapping discs in front of the circle's name.
+let facesSig = "";
+function paintFaces(host) {
+  if (!host) return;
+  const list = members().slice(0, 3);
+  const sig = JSON.stringify(list.map((r) => [r.id, r.emoji, r.name, r.hue]));
+  if (sig === facesSig) return;
+  facesSig = sig;
+  host.replaceChildren(
+    ...list.map((r) => {
+      const n = document.createElement("span");
+      n.className = "face";
+      n.style.setProperty("--m-hue", String(r.hue ?? hueFromMemberId(r.id)));
+      n.textContent = r.emoji || (Array.from(String(r.name || "").trim())[0] || "").toUpperCase();
+      return n;
+    }),
+  );
+}
+
 function renderChrome() {
   const circleName = state.demo ? t("Demo circle") : ui.circleLabel(state.circleName);
   $("#pill-name").textContent = circleName;
   $("#sheet-title").textContent = circleName;
   // You plus everyone this phone knows of, live or quiet.
   const people = 1 + (state.demo ? demoMembers.length : new Set([...members().map((r) => r.id), ...quietMembers(members()).map((r) => r.id)]).size);
+  paintFaces($("#pill-faces"));
   $("#pill-count").textContent = t(people === 1 ? "{n} person" : "{n} people", { n: people });
   byTestid("circle-open")?.setAttribute?.("aria-label", t("Switch circle: {name}, {n} people", { name: circleName, n: people }));
   const dotState = state.demo ? "ok" : state.netStatus;
@@ -1912,7 +1932,10 @@ function openTab(name) {
     return;
   }
   if (name === "map") homeMoreDone();
-  if (name === activeTab && tabPage) return;
+  if (name === activeTab && tabPage) {
+    if (name === "chat") chatView?.showList();
+    return;
+  }
   if (name !== "map" && focusedId) unfocus();
   closeTabPage();
   ui.closeAllOverlays();
@@ -3561,7 +3584,8 @@ async function forgetChat(memberId) {
   }
 }
 
-const chatVisible = () => !!chatLayer && !chatLayer.hidden && pageShown();
+// Only an open conversation counts: on the list nothing is read yet.
+const chatVisible = () => !!chatLayer && !chatLayer.hidden && !!chatView && !chatView.listing() && pageShown();
 
 // A message from someone else just landed. On screen in the chat it is
 // simply read; elsewhere in the app a toast names who wrote; with the app in
@@ -3623,7 +3647,8 @@ function chatDeps() {
     people: () =>
       [...state.pinned.keys()]
         .filter((id) => id !== state.identity?.memberId)
-        .map((id) => ({ id, name: displayName(id, ""), hue: hueFromMemberId(id) })),
+        .map((id) => ({ id, name: displayName(id, ""), hue: hueFromMemberId(id), emoji: members().find((r) => r.id === id)?.emoji || "" })),
+    onView: (view) => document.body.classList.toggle("chat-talk", view === "talk" && !!chatLayer && !chatLayer.hidden),
     circleName: () => ui.circleLabel(state.circleName),
     post: (text, peer = null) => chat.post(text, peer),
     retry: (id) => chat.retry(id),
@@ -3652,8 +3677,8 @@ function openChat() {
 }
 
 function openChatWith(peerId) {
-  activeChatPeer = peerId && state.pinned.has(peerId) ? peerId : null;
   openTab("chat");
+  if (chatView && chatLayer && !chatLayer.hidden) chatView.openTalk(peerId && state.pinned.has(peerId) ? peerId : null);
 }
 
 function showChatLayer() {
@@ -3670,9 +3695,7 @@ function showChatLayer() {
   ui.closeAllOverlays();
   if (activeChatPeer && !state.pinned.has(activeChatPeer)) activeChatPeer = null;
   chatLayer.hidden = false;
-  chatView.scrollToEnd();
-  chatView.update();
-  chat.markRead(activeChatPeer);
+  if (!chatView.showList()) chatView.update();
   renderChatBadge();
   return { close: closeChat };
 }
@@ -3680,6 +3703,7 @@ function showChatLayer() {
 function closeChat() {
   if (!chatLayer || chatLayer.hidden) return;
   chatLayer.hidden = true;
+  document.body.classList.remove("chat-talk");
   renderChatBadge();
   if (activeTab === "chat") {
     tabPage = null;
@@ -9139,6 +9163,7 @@ if (debugHooks()) window.__starlingInternals = {
   writeChatAtRest,
   forgetChat,
   openChat,
+  openChatWith,
   closeChat,
   chatDeps,
   notifyChat,
@@ -9234,6 +9259,7 @@ window.addEventListener("hashchange", () => {
 function stepBack() {
   if (ui.closeTopOverlay()) return true;
   if (chatLayer && !chatLayer.hidden) {
+    if (chatView.showList()) return true;
     closeChat();
     return true;
   }

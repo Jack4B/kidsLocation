@@ -17,10 +17,10 @@ test("map.js guards focusOn, showAt, fitAll, upsert and setTrail against NaN coo
 test("MainActivity system bar colors match tokens.css", () => {
   const kt = read("android/app/src/main/kotlin/app/starlingmap/MainActivity.kt");
   const css = read("app/css/tokens.css");
-  assert.match(css, /--bg: #f1f4f2;/);
-  assert.match(css, /--bg: #12141c;/);
-  assert.match(kt, /BAR_LIGHT = 0xFFF1F4F2\.toInt\(\)/);
-  assert.match(kt, /BAR_DARK = 0xFF12141C\.toInt\(\)/);
+  assert.match(css, /--bg: #eef3f1;/);
+  assert.match(css, /--bg: #0f131d;/);
+  assert.match(kt, /BAR_LIGHT = 0xFFEEF3F1\.toInt\(\)/);
+  assert.match(kt, /BAR_DARK = 0xFF0F131D\.toInt\(\)/);
 });
 
 test("build.gradle.kts uses 10000 multiplier for versionCode (D8)", () => {

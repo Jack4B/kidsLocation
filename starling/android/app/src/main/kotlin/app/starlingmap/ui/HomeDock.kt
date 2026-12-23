@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -25,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -33,10 +33,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -55,6 +53,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -105,13 +106,9 @@ private fun Dock() {
                 enter = slideInVertically { it } + fadeIn(),
                 exit = slideOutVertically { it } + fadeOut(),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                    // Named: Material cannot match a translucent colour and falls back to black text.
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
-                    modifier = Modifier
+                // A card floating over the map; the box around it is what the page must keep clear.
+                Box(
+                    Modifier
                         .fillMaxWidth()
                         .onGloballyPositioned { c ->
                             // CSS pixels are dp in the WebView, so the page can keep the map's attribution clear.
@@ -119,9 +116,16 @@ private fun Dock() {
                             if (dp == sentDp) return@onGloballyPositioned
                             sentDp = dp
                             PageHost.eval("document.documentElement.style.setProperty('--native-dock','${dp}px')")
-                        },
+                        }
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(10.dp),
                 ) {
-                    DockBody(snap)
+                    Surface(
+                        shape = RoundedCornerShape(34.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        shadowElevation = 12.dp,
+                    ) { DockBody(snap) }
                 }
             }
         }
@@ -139,63 +143,110 @@ private fun DockBody(snap: JSONObject?) {
             now = System.currentTimeMillis()
         }
     }
-    Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
+    Column {
         val person = people.firstOrNull { it.id == picked }
         if (person != null) PersonPanel(person, now, snap?.optString("ask") == "ready") else ListPanel(snap, people, now)
     }
 }
 
+// The panel's headline: an alarm first, then whether everyone can be seen.
+private fun headline(people: List<Person>): String {
+    val alarm = people.firstOrNull { it.status == "sos" } ?: people.firstOrNull { it.status == "overdue" }
+    val seen = people.count { it.status == "live" || it.status == "checkin" }
+    return when {
+        alarm != null -> "${alarm.name}: ${if (alarm.status == "sos") "SOS" else "brak znaku na czas"}"
+        seen == people.size -> if (seen == 1) "${people[0].name} na mapie" else "Wszyscy widoczni"
+        seen == 0 -> "Teraz nikogo nie widać"
+        else -> "Widać $seen z ${people.size}"
+    }
+}
+
+private fun count(n: Int): String = when {
+    n == 1 -> "1 osoba"
+    n % 10 in 2..4 && n % 100 !in 12..14 -> "$n osoby"
+    else -> "$n osób"
+}
+
 @Composable
 private fun ListPanel(snap: JSONObject?, people: List<Person>, now: Long) {
     Handle()
-    if (people.isEmpty()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Label("Nikogo tu jeszcze nie ma", "Zaproś rodzinę kodem albo linkiem", Modifier.weight(1f))
-            Button(onClick = { openTab("circle") }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Zaproś") }
-        }
-    }
-    // Three rows in sight, a bigger family scrolls inside the panel.
-    Column(Modifier.heightIn(max = 216.dp).verticalScroll(rememberScrollState())) {
-        for (p in people) {
+    Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp)) {
+        if (people.isEmpty()) {
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(role = Role.Button) { Engine.command("member.focus", JSONObject().put("id", p.id)) }
-                    .heightIn(min = 60.dp)
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().padding(start = 6.dp, end = 2.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Avatar(p, 44.dp)
                 Column(Modifier.weight(1f)) {
-                    Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    WhereLine(p, now)
+                    Text("Nikogo tu jeszcze nie ma", style = MaterialTheme.typography.titleLarge)
+                    Text("Zaproś rodzinę kodem albo linkiem", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                p.bat?.let { Battery(it) }
+                MainButton("Zaproś") { openTab("circle") }
+            }
+        } else {
+            Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp)) {
+                Text(headline(people), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val last = people.maxOf { it.ts }
+                Text(
+                    "${count(people.size)}, " + if (last <= 0) "brak sygnału" else if (now - last < 120_000) "dane sprzed chwili" else "ostatni sygnał ${ago(now, last)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        // Three cards in sight, a bigger family scrolls inside the panel.
+        Column(
+            Modifier.heightIn(max = 246.dp).clip(RoundedCornerShape(24.dp)).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) { for (p in people) PersonCard(p, now) }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            ShareState(snap?.optBoolean("sharing") == true, snap?.optString("note").orEmpty(), Modifier.weight(1f))
+            SosHold()
+        }
+        BottomTabs(
+            Tab.Map,
+            snap?.optInt("unread", 0) ?: 0,
+            Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).padding(5.dp),
+        ) { tab ->
+            when (tab) {
+                Tab.Map -> Unit
+                Tab.Chat -> openTab("chat")
+                Tab.Places -> openTab("places")
+                // The page asks for the PIN first in child mode.
+                Tab.Settings -> Engine.command("settings.open")
             }
         }
     }
-    HorizontalDivider(Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+// Tinted with the person's own colour, the one of their pin on the map.
+@Composable
+private fun PersonCard(p: Person, now: Long) {
+    val surface = MaterialTheme.colorScheme.surface
+    val quiet = p.status == "stale" || p.status == "stopped"
+    val alarm = p.status == "sos" || p.status == "overdue"
+    val c = if (alarm) MaterialTheme.colorScheme.error else if (quiet) MaterialTheme.colorScheme.outline else Look.person(p.hue)
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp),
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.horizontalGradient(listOf(c.copy(alpha = 0.24f).compositeOver(surface), c.copy(alpha = 0.07f).compositeOver(surface))))
+            .clickable(role = Role.Button) { Engine.command("member.focus", JSONObject().put("id", p.id)) }
+            .heightIn(min = 72.dp)
+            .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ShareState(snap?.optBoolean("sharing") == true, snap?.optString("note").orEmpty(), Modifier.weight(1f))
-        SosHold()
-    }
-    BottomTabs(Tab.Map, snap?.optInt("unread", 0) ?: 0) { tab ->
-        when (tab) {
-            Tab.Map -> Unit
-            Tab.Chat -> openTab("chat")
-            Tab.Places -> openTab("places")
-            // The page asks for the PIN first in child mode.
-            Tab.Settings -> Engine.command("settings.open")
+        Avatar(p, 52.dp)
+        Column(Modifier.weight(1f)) {
+            Text(p.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            WhereLine(p, now)
         }
+        p.bat?.let { Battery(it) }
     }
 }
 
@@ -216,10 +267,10 @@ private fun Handle() {
                 ) { _, dy -> moved += dy }
             }
             .semantics { contentDescription = "Więcej: minutnik i dawanie znać" }
-            .height(28.dp),
+            .height(24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outline))
+        Box(Modifier.width(36.dp).height(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outlineVariant))
     }
 }
 
@@ -227,29 +278,29 @@ private fun Handle() {
 private fun PersonPanel(p: Person, now: Long, canAsk: Boolean) {
     val ctx = LocalContext.current
     Column(
-        Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
+        Modifier.padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Avatar(p, 56.dp)
+            Avatar(p, 68.dp)
             Column(Modifier.weight(1f)) {
-                Text(p.name, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(p.name, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 WhereLine(p, now)
             }
             p.bat?.let { Battery(it) }
         }
         p.st?.let { Text("„$it”", style = MaterialTheme.typography.bodyLarge) }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Action(Icons.Chat, "Napisz", true, Modifier.weight(1f)) { Engine.command("chat.open", JSONObject().put("id", p.id)) }
-            Action(Icons.Check, if (canAsk) "Zapytaj, czy OK" else "Zapytano", canAsk, Modifier.weight(1f)) {
+            Action(Icons.Chat, Look.blue, "Napisz", true, Modifier.weight(1f)) { Engine.command("chat.open", JSONObject().put("id", p.id)) }
+            Action(Icons.Check, Look.green, if (canAsk) "Zapytaj, czy OK" else "Zapytano", canAsk, Modifier.weight(1f)) {
                 Engine.command("member.ask", JSONObject().put("id", p.id))
             }
-            Action(Icons.Route, "Trasa", true, Modifier.weight(1f)) {
+            Action(Icons.Route, Look.violet, "Trasa", true, Modifier.weight(1f)) {
                 ctx.startActivity(Intent(ctx, HistoryActivity::class.java).putExtra(HistoryActivity.EXTRA_MEMBER, p.id))
             }
         }
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceVariant,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) {
@@ -264,27 +315,28 @@ private fun PersonPanel(p: Person, now: Long, canAsk: Boolean) {
                 LinkRow("Więcej o tej osobie") { Engine.command("home.more") }
             }
         }
-        OutlinedButton(onClick = { Engine.command("member.unfocus") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text("Wróć do mapy", color = MaterialTheme.colorScheme.onSurface)
-        }
+        MainButton("Wróć do mapy", Modifier.fillMaxWidth()) { Engine.command("member.unfocus") }
     }
 }
 
 @Composable
-private fun Action(icon: ImageVector, label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun Action(icon: ImageVector, tint: Brush, label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .heightIn(min = 72.dp)
+            .heightIn(min = 88.dp)
             .fillMaxHeight()
-            .padding(4.dp, 8.dp),
+            .padding(6.dp, 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically),
     ) {
-        Icon(icon, contentDescription = null, tint = if (enabled) MaterialTheme.colorScheme.primary else soft)
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).then(if (enabled) Modifier.background(tint) else Modifier.background(MaterialTheme.colorScheme.outlineVariant)),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, contentDescription = null, tint = if (enabled) Color.White else soft, modifier = Modifier.size(21.dp)) }
         Text(label, style = MaterialTheme.typography.labelLarge, color = if (enabled) MaterialTheme.colorScheme.onSurface else soft, textAlign = TextAlign.Center)
     }
 }
@@ -300,7 +352,7 @@ private fun ShareState(sharing: Boolean, note: String, modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Switch(checked = sharing, onCheckedChange = null)
+        Toggle(sharing)
         Column {
             val trouble = note.isNotEmpty()
             Text(
@@ -321,13 +373,13 @@ private fun ShareState(sharing: Boolean, note: String, modifier: Modifier) {
 private fun SosHold() {
     val scope = rememberCoroutineScope()
     var progress by remember { mutableFloatStateOf(0f) }
-    val fill = MaterialTheme.colorScheme.onError.copy(alpha = 0.28f)
+    val fill = Color.White.copy(alpha = 0.34f)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
-            .clip(RoundedCornerShape(26.dp))
-            .background(MaterialTheme.colorScheme.error)
+            .clip(CircleShape)
+            .background(Look.sos)
             .drawBehind { drawRect(fill, size = Size(size.width * progress, size.height)) }
             .semantics(mergeDescendants = true) { contentDescription = "Przytrzymaj, aby wysłać SOS" }
             .pointerInput(Unit) {
@@ -345,10 +397,10 @@ private fun SosHold() {
                     progress = 0f
                 })
             }
-            .heightIn(min = 52.dp)
-            .padding(horizontal = 24.dp),
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 20.dp),
     ) {
-        Text("SOS", color = MaterialTheme.colorScheme.onError, style = MaterialTheme.typography.titleMedium)
-        Text("przytrzymaj", color = MaterialTheme.colorScheme.onError, style = MaterialTheme.typography.labelSmall)
+        Text("SOS", color = Color.White, style = MaterialTheme.typography.titleMedium)
+        Text("przytrzymaj", color = Color.White, style = MaterialTheme.typography.labelSmall)
     }
 }

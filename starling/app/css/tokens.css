@@ -14,9 +14,9 @@
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
 
   --r-sm: 12px;
-  --r-md: 16px;
-  --r-lg: 20px;
-  --r-xl: 28px;
+  --r-md: 18px;
+  --r-lg: 26px;
+  --r-xl: 34px;
   --r-full: 999px;
 
   /* The bottom navigation bar; the map, the sheet and the tab pages all
@@ -41,33 +41,34 @@
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f1f4f2;
+  --bg: #eef3f1;
   --surface: #ffffff;
-  --surface-2: #e8edea;
-  --surface-3: #dce3df;
-  --ink: #14201c;
-  --ink-2: #4b5a54;
-  --line: #d3dbd7;
+  --surface-2: #f0f4f2;
+  --surface-3: #e3eae7;
+  --ink: #10201b;
+  --ink-2: #52625c;
+  --line: #e3eae7;
   --outline: #8a9690;
-  --accent: #0b7a64;
+  --accent: #087a62;
   --accent-ink: #ffffff;
-  --accent-soft: #d6efe8;
+  --accent-soft: #d9f3ea;
   --sos: #c62b22;
   --sos-ink: #ffffff;
   --sos-soft: #fbe3e1;
   --warn: #95500a;
   --warn-soft: #fbeedb;
 
-  --m-land: #e9eee9;
+  --m-land: #f5f5ef;
   --m-water: #bdd8e6;
   --m-park: #cde5d2;
   --m-label: #5b6b65;
 
   --surface-glass: rgba(255, 255, 255, 0.86);
+  --page-glow: radial-gradient(420px 260px at 32% -40px, color-mix(in srgb, var(--accent) 26%, transparent), transparent);
   --shadow-1: 0 2px 6px rgba(20, 32, 28, 0.08), 0 6px 18px rgba(20, 32, 28, 0.08);
   --shadow-2: 0 -4px 24px rgba(20, 32, 28, 0.14);
-  --shadow-float: 0 4px 16px rgba(20, 32, 28, 0.16), 0 1px 3px rgba(20, 32, 28, 0.1);
-  --shadow-card: 0 2px 10px rgba(20, 32, 28, 0.06);
+  --shadow-float: 0 10px 30px rgba(20, 50, 42, 0.16), 0 2px 6px rgba(20, 50, 42, 0.08);
+  --shadow-card: 0 6px 20px rgba(20, 50, 42, 0.08);
   /* Floating controls over the map keep a crisp subtle border on light tiles. */
   --float-ring: 0 0 0 1px rgba(20, 32, 28, 0.08);
 
@@ -82,7 +83,14 @@
   --live: var(--accent);
   --stale: var(--ink-2);
   --accent-2: var(--accent);
-  --accent-grad: linear-gradient(var(--accent), var(--accent));
+  --accent-grad: linear-gradient(120deg, #087a62, #0f9478);
+  --sos-grad: linear-gradient(145deg, #e8483b, #c9251d);
+  /* The coloured discs behind icons, one per subject. */
+  --g-blue: linear-gradient(145deg, #4fd6ff, #2786f0);
+  --g-green: linear-gradient(145deg, #3fe0b6, #0a9a7a);
+  --g-violet: linear-gradient(145deg, #b9a6ff, #7a5cf5);
+  --g-orange: linear-gradient(145deg, #ffc44d, #ff8a1f);
+  --g-pink: linear-gradient(145deg, #ffa6c9, #ee5a94);
 }
 
 /* ------------------------------------------------------------- dark theme */
@@ -90,24 +98,25 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #12141c;
-    --surface: #1c2030;
-    --surface-2: #272c41;
-    --surface-3: #30364c;
-    --surface-glass: rgba(28, 32, 48, 0.86);
-    --ink: #eef1f6;
-    --ink-2: #a9b1c4;
-    --line: #30364c;
+    --bg: #0f131d;
+    --surface: #1b2130;
+    --surface-2: #252c3e;
+    --surface-3: #2f374b;
+    --surface-glass: rgba(27, 33, 48, 0.9);
+    --ink: #f3f6fb;
+    --ink-2: #a5b0c6;
+    --line: #2a3246;
     --outline: #666f8a;
-    --accent: #45d9b5;
-    --accent-ink: #06251d;
-    --accent-soft: #17372f;
+    --accent: #46dcb7;
+    --accent-ink: #04231c;
+    --accent-grad: linear-gradient(120deg, #46dcb7, #2bb8d6);
+    --accent-soft: #173c37;
     --sos: #ff7a6e;
     --sos-ink: #2a0705;
     --sos-soft: #3a1c1c;
-    --warn: #f0b35a;
+    --warn: #ffb95e;
     --warn-soft: #3a2c17;
-    --m-land: #1a1e2b;
+    --m-land: #171d2c;
     --m-water: #17283a;
     --m-park: #1b3027;
     --m-label: #8c95ad;
@@ -115,30 +124,31 @@
     --shadow-2: 0 -4px 24px rgba(0, 0, 0, 0.5);
     --shadow-float: 0 4px 18px rgba(0, 0, 0, 0.48), 0 1px 4px rgba(0, 0, 0, 0.32);
     --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.28);
-    --float-ring: 0 0 0 1px var(--outline);
+    --float-ring: 0 0 0 1px var(--line);
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #12141c;
-  --surface: #1c2030;
-  --surface-2: #272c41;
-  --surface-3: #30364c;
-  --surface-glass: rgba(28, 32, 48, 0.86);
-  --ink: #eef1f6;
-  --ink-2: #a9b1c4;
-  --line: #30364c;
+  --bg: #0f131d;
+  --surface: #1b2130;
+  --surface-2: #252c3e;
+  --surface-3: #2f374b;
+  --surface-glass: rgba(27, 33, 48, 0.9);
+  --ink: #f3f6fb;
+  --ink-2: #a5b0c6;
+  --line: #2a3246;
   --outline: #666f8a;
-  --accent: #45d9b5;
-  --accent-ink: #06251d;
-  --accent-soft: #17372f;
+  --accent: #46dcb7;
+  --accent-ink: #04231c;
+    --accent-grad: linear-gradient(120deg, #46dcb7, #2bb8d6);
+  --accent-soft: #173c37;
   --sos: #ff7a6e;
   --sos-ink: #2a0705;
   --sos-soft: #3a1c1c;
-  --warn: #f0b35a;
+  --warn: #ffb95e;
   --warn-soft: #3a2c17;
-  --m-land: #1a1e2b;
+  --m-land: #171d2c;
   --m-water: #17283a;
   --m-park: #1b3027;
   --m-label: #8c95ad;
@@ -148,7 +158,7 @@
   --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.28);
   /* The dark map and the dark surface sit at about 1:1, so every floating
      control carries a ring in the outline color (review point 3). */
-  --float-ring: 0 0 0 1px var(--outline);
+  --float-ring: 0 0 0 1px var(--line);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -490,7 +490,7 @@ a.land-download {
 }
 
 .btn-primary {
-  background: var(--accent);
+  background: var(--accent-grad);
   color: var(--accent-ink);
 }
 
@@ -515,8 +515,8 @@ a.land-download {
 }
 
 .btn-danger {
-  background: var(--sos);
-  color: var(--sos-ink);
+  background: var(--sos-grad);
+  color: #ffffff;
 }
 
 .btn-danger-ghost {
@@ -708,10 +708,10 @@ a.land-download {
 /* A saved place: the dashed ring the design is built around. */
 .place-ring {
   stroke: var(--accent);
+  stroke-opacity: 0.5;
   stroke-width: 2px;
-  stroke-dasharray: 6 5;
-  fill: var(--accent-soft);
-  fill-opacity: 0.6;
+  fill: var(--accent);
+  fill-opacity: 0.16;
 }
 
 /* GPS accuracy radius around the focused member. */
@@ -783,15 +783,13 @@ a.land-download {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 48px;
+  min-height: 52px;
   max-width: 100%;
-  padding: 0 14px 0 16px;
-  border-radius: 24px;
-  background: var(--surface-glass);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  padding: 0 14px 0 8px;
+  border-radius: 26px;
+  background: var(--surface);
   color: var(--ink);
-  box-shadow: var(--shadow-float), var(--float-ring);
+  box-shadow: var(--shadow-float);
   transition: transform var(--t-fast);
 }
 
@@ -802,6 +800,40 @@ a.land-download {
 .pill-lock {
   flex: none;
   color: var(--accent);
+}
+
+/* The people of the circle, their discs overlapping. */
+.pill-faces {
+  flex: none;
+  display: flex;
+}
+
+.pill-faces:empty {
+  width: 8px;
+}
+
+.face {
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, hsl(var(--m-hue, 160) 95% 86%), hsl(var(--m-hue, 160) 88% 68%));
+  color: var(--person-ink);
+  font-family: var(--font-head);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.pill-faces .face {
+  border: 2.5px solid var(--surface);
+}
+
+.pill-faces .face + .face {
+  margin-left: -12px;
 }
 
 .pill-name {
@@ -1066,32 +1098,33 @@ a.land-download {
   z-index: 30;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  border-radius: 26px;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
 }
 
 .fab {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
+  width: 52px;
+  height: 52px;
   display: grid;
   place-items: center;
-  background: var(--surface-glass);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  box-shadow: var(--shadow-float), var(--float-ring);
+  background: none;
   color: var(--ink);
-  transition: transform var(--t-fast);
+  transition: background-color var(--t-fast);
 }
 
 .fab:active {
-  transform: scale(0.94);
+  background: var(--surface-2);
 }
 
-/* "My position" is the one the thumb looks for: filled with the accent. */
+.fab + .fab {
+  border-top: 1px solid var(--line);
+}
+
+/* "My position" is the one the thumb looks for: in the accent. */
 #fab-locate {
-  background: var(--accent);
-  color: var(--accent-ink);
-  box-shadow: var(--shadow-float);
+  color: var(--accent);
 }
 
 .fab[hidden] {
@@ -2117,81 +2150,98 @@ a.land-download {
   border: 0;
 }
 
-/* The badge's center is the position; the caption hangs below it. */
+/* A pin: the tip under the badge is the position; the caption hangs below it. */
 .mk {
   --m-hue: 205;
   position: absolute;
   left: 0;
   top: 0;
-  transform: translate(-50%, -22px);
+  transform: translate(calc(-50% + var(--dx, 0px)), -66px);
+  transition: transform var(--t-fast);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 16px;
   pointer-events: auto;
   cursor: pointer;
 }
 
 .mk-ava {
-  width: 44px;
-  height: 44px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: hsl(var(--m-hue) 75% 77%);
+  background: linear-gradient(145deg, hsl(var(--m-hue) 95% 86%), hsl(var(--m-hue) 88% 68%)) padding-box, #ffffff;
   color: var(--person-ink);
-  border: 3px solid var(--surface);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28), 0 0 0 1px rgba(0, 0, 0, 0.08);
+  border: 4px solid #ffffff;
+  filter: drop-shadow(0 5px 6px rgba(10, 30, 40, 0.3));
   font-family: var(--font-head);
-  font-size: 1.125rem;
+  font-size: 1.625rem;
   font-weight: 700;
   line-height: 1;
   position: relative;
   z-index: 2;
 }
 
+/* The tail of the pin. */
+.mk-ava::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -13px;
+  width: 22px;
+  height: 12px;
+  margin-left: -11px;
+  background: #ffffff;
+  clip-path: path("M0 0 Q7 2 11 12 Q15 2 22 0 Z");
+}
+
 .mk-name {
-  padding: 5px 10px;
+  padding: 6px 11px;
   border-radius: 999px;
   background: var(--surface-glass);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   color: var(--ink);
-  font: 600 12px/1 var(--font);
+  font: 700 13px/1 var(--font);
   white-space: nowrap;
-  box-shadow: var(--shadow-float), var(--float-ring);
+  box-shadow: var(--shadow-float);
   z-index: 2;
 }
 
 .mk-halo {
   display: none;
   position: absolute;
-  top: -26px;
+  top: -20px;
   width: 96px;
   height: 96px;
   border-radius: 50%;
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-  opacity: 0.85;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   z-index: 1;
   pointer-events: none;
 }
 
 /* You: the accent dot in its soft ring, with "You" in accent under it. */
 .mk-self {
-  transform: translate(-50%, -11px);
+  transform: translate(calc(-50% + var(--dx, 0px)), -14px);
+  gap: 8px;
 }
 
 .mk-self .mk-ava {
-  width: 22px;
-  height: 22px;
-  background: var(--accent);
-  border-width: 4px;
+  width: 28px;
+  height: 28px;
+  background: var(--accent-grad) padding-box, #ffffff;
+  border-width: 5px;
+}
+
+.mk-self .mk-ava::after {
+  display: none;
 }
 
 .mk-self .mk-halo {
   display: block;
-  top: -37px;
+  top: -34px;
 }
 
 .mk-self .mk-name {
@@ -2213,8 +2263,12 @@ a.land-download {
 }
 
 .mk-sos .mk-ava {
-  box-shadow: 0 0 0 3px var(--sos), 0 2px 6px rgba(0, 0, 0, 0.35);
+  border-color: var(--sos);
   animation: sos-throb 1.2s ease-in-out infinite;
+}
+
+.mk-sos .mk-ava::after {
+  background: var(--sos);
 }
 
 .mk-sos .mk-name {
@@ -2237,17 +2291,17 @@ a.land-download {
    This rule must stay ABOVE .mk-stale, whose discrete look wins once a member
    goes stale. */
 .mk .mk-ava {
-  filter: saturate(calc(1 - 0.6 * var(--age, 0)));
+  filter: saturate(calc(1 - 0.6 * var(--age, 0))) drop-shadow(0 5px 6px rgba(10, 30, 40, 0.3));
   transition: filter 600ms linear;
 }
 
-/* No signal: grey badge, dashed ring, grey caption with the time. */
+/* No signal: grey pin, grey caption with the time. */
 .mk-stale .mk-ava {
-  background: var(--surface-2);
+  background: var(--surface-3);
   color: var(--ink-2);
-  border: 2px dashed var(--ink-2);
+  border: 4px solid #ffffff;
   box-shadow: none;
-  filter: none;
+  filter: grayscale(1) opacity(0.85) drop-shadow(0 4px 5px rgba(10, 30, 40, 0.25));
 }
 
 .mk-stale .mk-name {
@@ -2317,69 +2371,77 @@ a.land-download {
 
 .tabbar {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 10px;
+  right: 10px;
+  bottom: calc(var(--safe-bottom) + 10px);
   z-index: 55;
   display: flex;
-  height: calc(var(--nav-h) + var(--safe-bottom));
-  padding-bottom: var(--safe-bottom);
-  background: var(--surface-glass);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  border-top: 1px solid var(--line);
+  height: 60px;
+  padding: 6px;
+  border-radius: 30px;
+  background: var(--surface);
+  box-shadow: var(--shadow-float), var(--float-ring);
 }
 
 .tab {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding-top: 12px;
-  font-size: 0.78125rem;
-  font-weight: 500;
+  justify-content: center;
+  gap: 7px;
+  height: 48px;
+  border-radius: 24px;
+  font-size: 0.9375rem;
+  font-weight: 700;
   color: var(--ink-2);
   transition: color var(--t-fast);
 }
 
 .tab-ico {
   position: relative;
-  width: 64px;
-  height: 32px;
-  border-radius: 16px;
+  flex: none;
+  width: 24px;
+  height: 24px;
   display: grid;
   place-items: center;
-  transition: background-color var(--t-fast), transform var(--t-fast);
+  transition: transform var(--t-fast);
 }
 
 .tab:active .tab-ico {
   transform: scale(0.94);
 }
 
+#screen-map[hidden] ~ .tabbar {
+  display: none;
+}
+
+/* Only the open tab says its name; the others keep it for a screen reader. */
+.tab:not([aria-current="page"]) .tab-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
 .tab-label {
-  max-width: 100%;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .tab[aria-current="page"] {
-  color: var(--ink);
-  font-weight: 700;
-}
-
-.tab[aria-current="page"] .tab-ico {
-  background: var(--accent-soft);
-  color: var(--accent);
+  flex-grow: 1.9;
+  background: var(--accent-grad);
+  color: var(--accent-ink);
 }
 
 /* Unread messages are not an alarm: accent, never the SOS red (review 9). */
 .tab-badge {
   position: absolute;
-  left: 34px;
-  top: -2px;
+  left: 13px;
+  top: -7px;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
@@ -2390,6 +2452,7 @@ a.land-download {
   font-weight: 700;
   line-height: 18px;
   text-align: center;
+  box-shadow: 0 0 0 2px var(--surface);
 }
 
 .tab-badge[hidden] {
@@ -2543,7 +2606,7 @@ a.land-download {
 /* A tab page: the whole screen above the navigation bar, the page's color,
    a big title, and the navigation bar still in reach under it. */
 .ov-page-wrap {
-  bottom: calc(var(--nav-h) + var(--safe-bottom));
+  bottom: 0;
   z-index: 50;
 }
 
@@ -2556,7 +2619,7 @@ a.land-download {
   min-height: 0;
   max-height: none;
   border-radius: 0;
-  background: var(--bg);
+  background: var(--page-glow), var(--bg);
   box-shadow: none;
   transform: none;
   opacity: 1;
@@ -2569,7 +2632,7 @@ a.land-download {
 }
 
 .ov-page .ov-title {
-  font-size: 2rem;
+  font-size: 2.125rem;
   line-height: 1.1;
 }
 
@@ -2581,8 +2644,9 @@ a.land-download {
 .ov-page .ov-body {
   flex: 1;
   min-height: 0;
-  gap: 12px;
-  padding-bottom: 24px;
+  gap: 14px;
+  margin: 0 -16px;
+  padding: 0 16px calc(var(--nav-h) + var(--safe-bottom) + 24px);
 }
 
 /* ------------------------------------------------------- cards and lists */
@@ -2590,7 +2654,7 @@ a.land-download {
 .card {
   border-radius: var(--r-lg);
   background: var(--surface);
-  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
 }
 
 .card-title {
@@ -2859,17 +2923,21 @@ a.land-download {
 
 /* A segmented choice: a quiet track, the chosen cell filled solid with the
    accent, so the choice reads by fill and weight, not by hue alone. */
+/* Choices keep their whole word: when they do not fit side by side (a large
+   system font, six languages) they go on to a second row. */
 .seg {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
-  border-radius: var(--r-full);
+  border-radius: 28px;
   background: var(--surface-2);
 }
 
 .seg-cell {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: max-content;
+  max-width: 100%;
   min-height: 48px;
   padding: 6px 10px;
   border-radius: var(--r-full);
@@ -2881,7 +2949,7 @@ a.land-download {
 }
 
 .seg-cell.sel {
-  background: var(--accent);
+  background: var(--accent-grad);
   color: var(--accent-ink);
   font-weight: 700;
   box-shadow: var(--shadow-1);
@@ -2944,7 +3012,7 @@ a.land-download {
 }
 
 .switch.on::before {
-  background: var(--accent);
+  background: var(--accent-grad);
   box-shadow: none;
 }
 
@@ -2991,7 +3059,7 @@ a.land-download {
 }
 
 .switch-input:checked {
-  background: var(--accent);
+  background: var(--accent-grad);
   box-shadow: none;
 }
 
@@ -3497,6 +3565,10 @@ div.danger-zone,
   margin: 0;
 }
 
+.place-row.open {
+  border-top: 0;
+}
+
 .place-row {
   display: flex;
   flex-direction: column;
@@ -3521,11 +3593,11 @@ div.danger-zone,
   flex: none;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent);
+  width: 48px;
+  height: 48px;
+  border-radius: 17px;
+  background: var(--g-violet);
+  color: #ffffff;
 }
 
 .place-sum-text {
@@ -3569,8 +3641,18 @@ div.danger-zone,
   transition: transform var(--t-fast);
 }
 
+/* One place open: the page is about it alone, and its row leads back. */
+.ov-places.place-open .places-note,
+.ov-places.place-open .place-add,
+.ov-places.place-open .place-row:not(.open),
+.ov-places.place-open .place-sum-meta,
+.ov-places.place-open .place-sum-share {
+  display: none;
+}
+
 .place-sum[aria-expanded="true"] .place-sum-go {
-  transform: rotate(90deg);
+  order: -1;
+  transform: rotate(180deg);
 }
 
 .place-edit {
@@ -3810,6 +3892,11 @@ body.native-shell .tab[data-tab="circle"] {
 
 body.native-shell #map {
   bottom: 0;
+}
+
+/* A conversation has the whole screen; its back arrow returns to the list. */
+body.chat-talk .tabbar {
+  display: none;
 }
 
 body.native-shell .leaflet-bottom.leaflet-left {

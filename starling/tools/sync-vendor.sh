@@ -21,6 +21,19 @@ cp "$SRC/leaflet-src.js.map" "$DST/leaflet-src.js.map"
 cp "$SRC/leaflet.css" "$DST/leaflet.css"
 cp -r "$SRC/images" "$DST/images"
 
+# The vector map renderer (BSD-3-Clause) in its CSP build, whose worker is a
+# file of its own instead of a blob, and the layer that puts it into Leaflet (ISC).
+MLG=node_modules/maplibre-gl
+MLL=node_modules/@maplibre/maplibre-gl-leaflet
+[ -f "$MLG/dist/maplibre-gl-csp.js" ] && [ -f "$MLL/leaflet-maplibre-gl.js" ] || { echo "maplibre-gl is not installed. Run: npm ci"; exit 1; }
+rm -rf app/vendor/maplibre
+mkdir -p app/vendor/maplibre
+sed '/^\/\/# sourceMappingURL=/d' "$MLG/dist/maplibre-gl-csp.js" > app/vendor/maplibre/maplibre-gl.js
+sed '/^\/\/# sourceMappingURL=/d' "$MLG/dist/maplibre-gl-csp-worker.js" > app/vendor/maplibre/maplibre-gl-worker.js
+cp "$MLL/leaflet-maplibre-gl.js" app/vendor/maplibre/
+cp "$MLG/LICENSE.txt" app/vendor/maplibre/LICENSE-maplibre-gl.txt
+cp "$MLL/LICENSE" app/vendor/maplibre/LICENSE-maplibre-gl-leaflet.txt
+
 # Fonts: Figtree (body) and Bricolage Grotesque (headings), both SIL OFL 1.1.
 # Only the upright variable weight axis in the latin and latin-ext subsets
 # (Polish needs latin-ext). app/css/fonts.css declares them; nothing is ever
@@ -40,4 +53,5 @@ cp "$FIG/LICENSE" "$FONTS/LICENSE-figtree.txt"
 cp "$BRI/LICENSE" "$FONTS/LICENSE-bricolage-grotesque.txt"
 
 echo "vendor synced: leaflet $(node -p 'require("leaflet/package.json").version') (unminified)"
+echo "vendor synced: maplibre-gl $(node -p 'require("maplibre-gl/package.json").version')"
 echo "vendor synced: figtree $(node -p 'require("@fontsource-variable/figtree/package.json").version'), bricolage grotesque $(node -p 'require("@fontsource-variable/bricolage-grotesque/package.json").version')"

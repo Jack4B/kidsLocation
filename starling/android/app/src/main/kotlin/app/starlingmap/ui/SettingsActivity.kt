@@ -14,16 +14,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -39,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -117,8 +120,8 @@ private fun SettingsScreen(snap: JSONObject?, leave: () -> Unit) {
         contentColor = MaterialTheme.colorScheme.onBackground,
         modifier = Modifier.fillMaxSize(),
     ) {
-        Column {
-            Box(Modifier.weight(1f)) {
+        Box(Modifier.glow()) {
+            Box {
                 // A fresh scroll for every page: a category never opens half way down.
                 key(page) {
                     Column(
@@ -128,6 +131,7 @@ private fun SettingsScreen(snap: JSONObject?, leave: () -> Unit) {
                             .windowInsetsPadding(if (page == Page.Menu) WindowInsets.statusBars else WindowInsets.systemBars)
                             .padding(horizontal = 16.dp),
                     ) {
+                        if (page == Page.Menu) Spacer(Modifier.height(16.dp))
                         ScreenTitle(page.title, if (page == Page.Menu) null else ({ page = Page.Menu }))
                         when (page) {
                             Page.Menu -> MenuPage(snap, c) { page = it }
@@ -139,13 +143,15 @@ private fun SettingsScreen(snap: JSONObject?, leave: () -> Unit) {
                             Page.Look -> LookPage(c)
                             Page.App -> AppPage(c)
                         }
+                        // The last card clears the floating bar.
+                        if (page == Page.Menu) Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars).height(92.dp))
                     }
                 }
             }
             if (page == Page.Menu) {
-                Surface(color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface) {
-                    Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
-                        BottomTabs(Tab.Settings, snap?.optInt("unread", 0) ?: 0) { tab ->
+                Box(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(10.dp)) {
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = 10.dp) {
+                        BottomTabs(Tab.Settings, snap?.optInt("unread", 0) ?: 0, Modifier.padding(6.dp)) { tab ->
                             when (tab) {
                                 Tab.Map -> leave()
                                 Tab.Chat -> c.tab("chat")
@@ -171,21 +177,21 @@ private fun MenuPage(snap: JSONObject?, c: Ctl, open: (Page) -> Unit) {
         else -> "Motyw jak w telefonie"
     }
     Group {
-        LinkRow("Udostępnianie", "$sharing, $how", Icons.Share) { open(Page.Sharing) }
+        LinkRow("Udostępnianie", "$sharing, $how", Icons.Share, Look.green) { open(Page.Sharing) }
         Divider()
-        LinkRow("Powiadomienia", "Miejsca, bateria, szybka jazda", Icons.Bell) { open(Page.Alerts) }
+        LinkRow("Powiadomienia", "Miejsca, bateria, szybka jazda", Icons.Bell, Look.orange) { open(Page.Alerts) }
         Divider()
-        LinkRow("Bezpieczeństwo", "Wypadek, blokada, zrzuty ekranu", Icons.Shield) { open(Page.Safety) }
+        LinkRow("Bezpieczeństwo", "Wypadek, blokada, zrzuty ekranu", Icons.Shield, Look.red) { open(Page.Safety) }
     }
     Group {
-        LinkRow("Rodzina", "Osoby, zaproszenia i klucze", Icons.People) { open(Page.Family) }
+        LinkRow("Rodzina", "Osoby, zaproszenia i klucze", Icons.People, Look.pink) { open(Page.Family) }
         Divider()
-        LinkRow("Historia podróży", if (days == 1) "1 dzień na tym telefonie" else "$days dni na tym telefonie", Icons.Route) { open(Page.History) }
+        LinkRow("Historia podróży", if (days == 1) "1 dzień na tym telefonie" else "$days dni na tym telefonie", Icons.Route, Look.violet) { open(Page.History) }
     }
     Group {
-        LinkRow("Wygląd", "$theme, mapa", Icons.Sun) { open(Page.Look) }
+        LinkRow("Wygląd", "$theme, mapa", Icons.Sun, Look.blue) { open(Page.Look) }
         Divider()
-        LinkRow("Aplikacja", "Wersja, aktualizacja, zaawansowane", Icons.Phone) { open(Page.App) }
+        LinkRow("Aplikacja", "Wersja, aktualizacja, zaawansowane", Icons.Phone, Look.slate) { open(Page.App) }
     }
 }
 
@@ -279,7 +285,7 @@ private fun FamilyPage(snap: JSONObject?, c: Ctl) {
         Group("Osoby") {
             people.forEachIndexed { i, p ->
                 if (i > 0) Divider()
-                LinkRow(p.name, if (p.verified) "Numer sprawdzony" else "Sprawdź numer bezpieczeństwa", lead = { Avatar(p, 40.dp) }) { c.web("keys") }
+                LinkRow(p.name, if (p.verified) "Numer sprawdzony" else "Sprawdź numer bezpieczeństwa", lead = { Avatar(p, 46.dp) }) { c.web("keys") }
             }
         }
     }
@@ -377,20 +383,21 @@ private fun UpdateRow() {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             when (u) {
-                is UpdateUi.Offer -> Button(onClick = { installNow(u.offer) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text("Pobierz i zainstaluj")
-                }
-                UpdateUi.NeedsPermission -> Button(
+                is UpdateUi.Offer -> MainButton("Pobierz i zainstaluj", Modifier.fillMaxWidth()) { installNow(u.offer) }
+                UpdateUi.NeedsPermission -> MainButton(
+                    "Otwórz ustawienia",
+                    Modifier.fillMaxWidth(),
                     onClick = {
                         ctx.startActivity(
                             Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.packageName)),
                         )
                         ui = UpdateUi.Idle
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text("Otwórz ustawienia") }
+                )
                 UpdateUi.Checking, is UpdateUi.Downloading -> Unit
-                else -> Button(
+                else -> MainButton(
+                    "Sprawdź aktualizację",
+                    Modifier.fillMaxWidth(),
                     onClick = {
                         ui = UpdateUi.Checking
                         scope.launch {
@@ -401,8 +408,7 @@ private fun UpdateRow() {
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text("Sprawdź aktualizację") }
+                )
             }
         }
     }
