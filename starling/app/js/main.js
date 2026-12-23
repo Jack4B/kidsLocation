@@ -7217,8 +7217,13 @@ function onShareSignal(sig) {
   } else if (sig.checkin) {
     checkInFromNotification();
   } else if ("paused" in sig) {
+    const wasOff = locationPaused === "location-off";
     locationPaused = sig.paused || null;
     healthAt = 0;
+    // Tell the circle once, without a position, so the dot does not look live (R2-6).
+    if (!wasOff && locationPaused === "location-off" && state.sharing && !state.demo) {
+      sendMsg("loc", { share: false }).catch(() => {});
+    }
   } else if ("still" in sig && state.sharing && phoneStill !== sig.still) {
     const before = cadenceS();
     phoneStill = sig.still;
@@ -7624,8 +7629,10 @@ async function sendMsg(type, { share = true } = {}) {
     // plaintext as everything else; empty string means no caption.
     st: cleanText(state.profile?.st, 24),
   };
-  // A possible crash or fall rides on the caption of the SOS (R2-6).
+  // A possible crash or fall rides on the caption of the SOS (R2-6), and so
+  // does a location switch turned off: the one post that says so has no position.
   if (state.sosActive && state.dangerNote) fields.st = cleanText(state.dangerNote, 24);
+  else if (!share && type === "loc" && locationPaused === "location-off") fields.st = locationOffNote();
 
   const due = timerDue();
   if (due) fields.due = due;
@@ -7792,6 +7799,11 @@ async function checkInFromNotification() {
 // R2-6: the phone asked "Czy wszystko w porządku?" after a possible crash or
 // fall and nobody answered. An ordinary SOS whose caption says why: no new
 // field on the wire, every phone in the circle already shows it.
+// The caption a phone sends once when its location switch goes off (R2-6).
+function locationOffNote() {
+  return "Lokalizacja wyłączona";
+}
+
 // A function, not a const: alerts can render before this line of the module runs.
 function dangerNotes() {
   return { crash: "Możliwy wypadek", fall: "Możliwy upadek" };
@@ -8275,6 +8287,8 @@ let placeSeq = 0;
 // Members heard within SILENT_MS by this page, and those already announced as silent.
 const heardLive = new Set();
 const silentTold = new Set();
+// R2-6: last caption seen per member, to tell when their location switch went off.
+const locOffSeen = new Map();
 
 function checkAlerts() {
   const now = Date.now();
@@ -8375,6 +8389,20 @@ function checkAlerts() {
           ui.toast(msg, "warn");
           notifyEvent(msg, t("Their phone may have closed Blisko. The last position is on the map."), `silent-${rec.id}`, "other");
         }
+      }
+    }
+
+    // The child turned the location switch off: their phone says so once (R2-6).
+    if (rec.id !== state.identity?.memberId) {
+      const off = rec.st === locationOffNote();
+      const before = locOffSeen.get(rec.id);
+      locOffSeen.set(rec.id, off);
+      if (off && before === false && !muted && st !== "sos") {
+        const msg = `${who}: ${locationOffNote().toLowerCase()}`;
+        ui.toast(msg, "warn");
+        notifyEvent(msg, t("Their last position is on the map."), `locoff-${rec.id}`, "other");
+      } else if (!off && before === true) {
+        cancelEventNotification(`locoff-${rec.id}`);
       }
     }
 
