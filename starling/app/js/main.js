@@ -826,6 +826,7 @@ function ensureMapUI() {
   byTestid("circle-open").addEventListener("click", openCircles);
   $("#fab-locate").addEventListener("click", locateMe);
   $("#fab-fit").addEventListener("click", () => fitEveryone());
+  $("#fab-family").addEventListener("click", () => callNative("openFamily"));
   $("#fab-style").addEventListener("click", openMapStyle);
   $("#sos-cancel").addEventListener("click", () => doCheckin());
   for (const tab of ["map", "chat", "places", "circle"]) {
@@ -1780,6 +1781,8 @@ function renderMarkers(list, now) {
     if (!wanted.has(id)) mapView.removeMarker(id);
   }
   $("#fab-fit").hidden = wanted.size < 2;
+  // The native family list (R2-5), only in a wrapper that has it.
+  $("#fab-family").hidden = state.demo || typeof native()?.openFamily !== "function";
   // The map opens on you at street level as soon as there is a you to show,
   // unless the person already moved it somewhere on purpose.
   if (!mapCentered && !mapHandled && wanted.has("me")) {

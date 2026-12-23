@@ -749,6 +749,7 @@ export const es = {
   "Kilometers": "Kilómetros",
   "Miles": "Millas",
   "Show everyone": "Ver a todos",
+  "Family list": "Lista de la familia",
   "Use the map center": "Usar el centro del mapa",
   "At {place} since {time}": "En {place} desde {time}",
   "Here now: {names}": "Ahora aquí: {names}",

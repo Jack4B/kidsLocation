@@ -93,6 +93,7 @@ class SettingsActivity : ComponentActivity() {
                     toggleShare = { Engine.command("share.toggle") },
                     back = { finish() },
                     openHistory = { startActivity(Intent(this, HistoryActivity::class.java)) },
+                    openFamily = { startActivity(Intent(this, FamilyActivity::class.java)) },
                     clearHistory = { Engine.command("history.clear") },
                 )
             }
@@ -115,6 +116,7 @@ private fun SettingsScreen(
     toggleShare: () -> Unit,
     back: () -> Unit,
     openHistory: () -> Unit,
+    openFamily: () -> Unit,
     clearHistory: () -> Unit,
 ) {
     val haze = remember { HazeState() }
@@ -180,6 +182,8 @@ private fun SettingsScreen(
                 }
                 item {
                     Group("Rodzina") {
+                        LinkRow("Lista rodziny", "Kto gdzie jest, bateria, czat i historia") { openFamily() }
+                        Divider()
                         LinkRow("Osoby i klucze", "Kto jest w kręgu, numery bezpieczeństwa") { web("keys") }
                         Divider()
                         LinkRow("Krąg i zaproszenia", null) { web("circle") }
