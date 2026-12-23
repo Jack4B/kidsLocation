@@ -43,7 +43,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: QR ground-truth tools (dev-only)
-        run: python -m pip install qrcode numpy pillow
+        run: python -m pip install qrcode==8.2 numpy pillow
       - name: zbar, the independent second reader
         run: sudo apt-get install -y --no-install-recommends zbar-tools
       - name: Vendor sync
