@@ -1,11 +1,13 @@
 package app.starlingmap.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
@@ -13,6 +15,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import app.starlingmap.R
 
 // The colours of app/css/tokens.css, so native screens and the web app match.
@@ -96,12 +99,22 @@ private val Type = Typography().run {
 }
 
 // theme: "auto", "light" or "dark", the app's own setting.
+// bars: a screen of its own also sets its clock and battery icons to match.
 @Composable
-fun BliskoTheme(theme: String = "auto", content: @Composable () -> Unit) {
+fun BliskoTheme(theme: String = "auto", bars: Boolean = false, content: @Composable () -> Unit) {
     val dark = when (theme) {
         "light" -> false
         "dark" -> true
         else -> isSystemInDarkTheme()
+    }
+    val activity = LocalActivity.current
+    if (bars && activity != null) {
+        SideEffect {
+            WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
     }
     MaterialTheme(colorScheme = if (dark) Dark else Light, typography = Type, content = content)
 }

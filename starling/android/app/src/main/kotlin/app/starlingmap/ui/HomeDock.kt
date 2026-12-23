@@ -15,8 +15,10 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -109,7 +111,6 @@ private fun Dock() {
                     // Named: Material cannot match a translucent colour and falls back to black text.
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
-                    shadowElevation = 8.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .onGloballyPositioned { c ->
@@ -238,7 +239,7 @@ private fun PersonPanel(p: Person, now: Long, canAsk: Boolean) {
             p.bat?.let { Battery(it) }
         }
         p.st?.let { Text("„$it”", style = MaterialTheme.typography.bodyLarge) }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Action(Icons.Chat, "Napisz", true, Modifier.weight(1f)) { Engine.command("chat.open", JSONObject().put("id", p.id)) }
             Action(Icons.Check, if (canAsk) "Zapytaj, czy OK" else "Zapytano", canAsk, Modifier.weight(1f)) {
                 Engine.command("member.ask", JSONObject().put("id", p.id))
@@ -278,6 +279,7 @@ private fun Action(icon: ImageVector, label: String, enabled: Boolean, modifier:
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .heightIn(min = 72.dp)
+            .fillMaxHeight()
             .padding(4.dp, 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),

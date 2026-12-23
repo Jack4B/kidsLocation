@@ -79,7 +79,7 @@ class HistoryActivity : ComponentActivity() {
         Screens.apply(this)
         val first = intent.getStringExtra(EXTRA_MEMBER)?.takeIf { Regex("^[0-9a-f]{32}$").matches(it) }
         val theme = runCatching { JSONObject(Engine.latest).optJSONObject("settings")?.optString("theme") }.getOrNull() ?: "auto"
-        setContent { BliskoTheme(theme) { HistoryScreen(first) { finish() } } }
+        setContent { BliskoTheme(theme, bars = true) { HistoryScreen(first) { finish() } } }
     }
 }
 

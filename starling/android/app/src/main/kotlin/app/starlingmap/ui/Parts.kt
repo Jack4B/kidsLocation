@@ -185,7 +185,7 @@ internal enum class Tab { Map, Chat, Places, Settings }
 // The bottom bar of the home panel and the settings menu, the same four everywhere.
 @Composable
 internal fun BottomTabs(on: Tab, unread: Int, open: (Tab) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp)) {
         for ((tab, icon, label) in listOf(
             Triple(Tab.Map, Icons.Map, "Mapa"),
             Triple(Tab.Chat, Icons.Chat, "Czat"),
@@ -198,7 +198,8 @@ internal fun BottomTabs(on: Tab, unread: Int, open: (Tab) -> Unit) {
                     .weight(1f)
                     .clip(RoundedCornerShape(16.dp))
                     .selectable(selected = sel, role = Role.Tab) { open(tab) }
-                    .heightIn(min = 56.dp),
+                    .heightIn(min = 60.dp)
+                    .padding(vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
             ) {

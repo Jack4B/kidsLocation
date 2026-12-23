@@ -72,7 +72,7 @@ class SettingsActivity : ComponentActivity() {
                 onDispose { stop() }
             }
             val theme = snap?.optJSONObject("settings")?.optString("theme", "auto") ?: "auto"
-            BliskoTheme(theme) { SettingsScreen(snap, ::finish) }
+            BliskoTheme(theme, bars = true) { SettingsScreen(snap, ::finish) }
         }
     }
 }

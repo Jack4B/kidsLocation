@@ -19,7 +19,6 @@ prev; shot dom
 prev --es theme dark --es note "Lokalizacja jest wyłączona"; shot dom-ciemny
 prev --es focus 1; shot osoba
 prev --es screen settings; shot menu
-for c in Udostępnianie Powiadomienia Bezpieczeństwo Rodzina "Historia podróży" Wygląd Aplikacja; do tap "$c"; shot "$(echo $c | tr ' ' _)"; adb shell input keyevent BACK; sleep 1; done
 prev --es screen settings --es theme dark; shot menu-ciemne
 adb shell settings put system font_scale 1.3
 prev; shot dom-duza-czcionka
@@ -28,4 +27,5 @@ adb shell settings put system font_scale 1.0
 prev --es screen history; shot historia
 adb shell am force-stop $P; adb shell am start -W -n $P/app.starlingmap.MainActivity; sleep 12; shot aplikacja-start
 adb logcat -d | grep -A25 "FATAL EXCEPTION" | head -80
+adb shell am force-stop $P
 exit 0
