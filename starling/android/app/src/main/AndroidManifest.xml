@@ -101,6 +101,11 @@
             android:name=".UpdateReceiver"
             android:exported="false" />
 
+        <!-- Travel history (Compose). Not exported. -->
+        <activity
+            android:name=".ui.HistoryActivity"
+            android:exported="false" />
+
         <!-- Native settings (Compose). Not exported: only the app opens it. -->
         <activity
             android:name=".ui.SettingsActivity"

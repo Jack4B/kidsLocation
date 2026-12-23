@@ -38,7 +38,7 @@ export function peakKmh(pts) {
 //   { kind: "stay", start, end, place } where place is a saved place name or null
 //   { kind: "move", start, end, meters, maxKmh } where maxKmh may be null
 // Only points inside [now - windowMs, now] are read.
-export function buildTimeline(trail, { now, windowMs, places = [] } = {}) {
+export function buildTimeline(trail, { now, windowMs, places = [], max = TIMELINE_MAX } = {}) {
   const from = now - windowMs;
   const pts = (trail || [])
     .filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon) && Number.isFinite(p.ts) && p.ts >= from && p.ts <= now)
@@ -96,5 +96,5 @@ export function buildTimeline(trail, { now, windowMs, places = [] } = {}) {
     .filter((e) => e.kind === "stay" || e.meters >= STAY_RADIUS_M)
     .map(({ lastLat: _a, lastLon: _b, ...e }) => (e.kind === "move" ? { ...e, meters: Math.round(e.meters) } : e))
     .reverse()
-    .slice(0, TIMELINE_MAX);
+    .slice(0, max);
 }

@@ -7,6 +7,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import app.starlingmap.ui.HistoryActivity
 import app.starlingmap.ui.SettingsActivity
 import org.json.JSONObject
 
@@ -36,6 +37,17 @@ class StarlingBridge(private val app: Context) {
     // The page's plain snapshot for native screens (see Engine.kt).
     @JavascriptInterface
     fun onEngineState(json: String) = Engine.publish(json)
+
+    @JavascriptInterface
+    fun onEngineReply(token: String, json: String) = Engine.reply(token, json)
+
+    // Travel history (R2-3), for one member or the first one of the day.
+    @JavascriptInterface
+    fun openHistory(member: String?) = ui { a ->
+        val i = android.content.Intent(a, HistoryActivity::class.java)
+        if (member != null && Regex("^[0-9a-f]{32}$").matches(member)) i.putExtra(HistoryActivity.EXTRA_MEMBER, member)
+        a.startActivity(i)
+    }
 
     // Settings as a native Compose screen (R2-2). The page asks only after its
     // own child-mode PIN check.

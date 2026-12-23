@@ -89,6 +89,8 @@ class SettingsActivity : ComponentActivity() {
                     },
                     toggleShare = { Engine.command("share.toggle") },
                     back = { finish() },
+                    openHistory = { startActivity(Intent(this, HistoryActivity::class.java)) },
+                    clearHistory = { Engine.command("history.clear") },
                 )
             }
         }
@@ -109,6 +111,8 @@ private fun SettingsScreen(
     web: (String?) -> Unit,
     toggleShare: () -> Unit,
     back: () -> Unit,
+    openHistory: () -> Unit,
+    clearHistory: () -> Unit,
 ) {
     val haze = remember { HazeState() }
     val bool = { key: String, def: Boolean -> settings.optBoolean(key, def) }
@@ -153,6 +157,19 @@ private fun SettingsScreen(
                         SwitchRow("Szczegóły na zablokowanym ekranie", bool("detailOnLock", true), null) { set("detailOnLock", it) }
                         Divider()
                         SwitchRow("Treść wiadomości czatu", bool("chatPreview", true), null) { set("chatPreview", it) }
+                    }
+                }
+                item {
+                    Group("Historia podróży") {
+                        LinkRow("Pokaż historię", "Dni, postoje i trasy osób z kręgu") { openHistory() }
+                        Divider()
+                        ChoiceRow(
+                            "Pamiętaj na tym telefonie",
+                            listOf("1" to "1 dzień", "7" to "7 dni", "30" to "30 dni"),
+                            settings.optInt("historyDays", 30).toString(),
+                        ) { set("historyDays", it.toInt()) }
+                        Divider()
+                        ClearHistoryRow { clearHistory() }
                     }
                 }
                 item {
@@ -383,6 +400,30 @@ private fun UpdateRow() {
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text("Sprawdź aktualizację") }
             }
+        }
+    }
+}
+
+// Two taps: the first asks, the second deletes. Nothing to undo afterwards.
+@Composable
+private fun ClearHistoryRow(onClear: () -> Unit) {
+    var armed by remember { mutableStateOf(false) }
+    var done by remember { mutableStateOf(false) }
+    LinkRow(
+        when {
+            done -> "Historia usunięta"
+            armed -> "Dotknij jeszcze raz, żeby usunąć"
+            else -> "Wyczyść historię"
+        },
+        if (armed) "Usuwa historię z tego telefonu, bez cofania" else null,
+    ) {
+        if (done) return@LinkRow
+        if (armed) {
+            onClear()
+            done = true
+            armed = false
+        } else {
+            armed = true
         }
     }
 }

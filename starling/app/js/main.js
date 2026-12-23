@@ -144,6 +144,7 @@ import { createMapView } from "./map.js";
 import { buildTimeline, peakKmh } from "./timeline.js";
 import { createPoller, createRoster, createSender, statusOf, displayStatus, sortMembers, staleAfter, SILENT_MS } from "./net.js";
 import { buildSnapshot, runCommand } from "./engine.js";
+import { addPoint, pointsOf, dayKey, dayStart, isDayKey, expiredDays, daySummary, mergeBuckets, HISTORY_DEFAULT_DAYS } from "./history.js";
 import { createOutbox } from "./outbox.js";
 import { createChatController, chatNotice } from "./chat.js";
 import { sealDm, openDm } from "./dm.js";
@@ -240,6 +241,7 @@ const state = {
     chatOnLock: true, // Android: name the sender in a notification, which a locked screen shows too
     shareReminder: 0, // ms after a stop you chose before the phone says sharing is off; 0 is never
     units: "auto", // "metric", "imperial", or the region in the phone's language
+    historyDays: HISTORY_DEFAULT_DAYS, // days of travel history kept on this phone: 1, 7 or 30
   },
   // Named spots that live only on this device; never sent anywhere. Loaded by
   // loadPlaces() under the same at-rest rule as the chain key.
@@ -860,6 +862,7 @@ function ensureMapUI() {
 
 function render() {
   scheduleEngineState();
+  historyTick();
   renderOnboarding();
   for (const s of liveSheets) {
     try {
@@ -1849,6 +1852,8 @@ function renderFocus(list, now) {
     }),
     // Napisz opens a private 1-on-1 chat with this member (or the circle chat in demo).
     onWrite: () => openChatWith(state.demo ? null : rec.id),
+    // Android 2.0: the 30-day history is a native screen.
+    onHistory: !state.demo && typeof native()?.openHistory === "function" ? () => native().openHistory(rec.id) : null,
     isAndroid: isWrapped() && !isIOSWrapped(),
     verified: state.demo ? true : !!state.pinned.get(rec.id)?.verified,
     keysChanged: state.keyChanges.has(rec.id),
@@ -2132,6 +2137,7 @@ async function enterCircle() {
   if (!state.gen) return;
   await loadPlaces();
   await loadChat().catch((e) => window.__starlingErrors.push(`chat: ${String(e)}`));
+  await loadHistory().catch((e) => window.__starlingErrors.push(`history: ${String(e)}`));
   // A watch-only member is exactly who an SOS notification exists for, and
   // they may never touch the share toggle that used to be the only thing
   // that asked. Ask when a circle becomes real instead. Android silently
@@ -4226,6 +4232,7 @@ function lockNow() {
   closeChat();
   activeChatPeer = null;
   chat.reset();
+  resetHistory();
   // Before the pollers, for the same reason the vault key goes: a generation
   // being held open for a re-key race is chain keys, and a locked device holds
   // none.
@@ -8599,6 +8606,152 @@ const api = {
   addBeaconViewer,
   revokeBeaconViewer,
 };
+// ------------------------------------------------------------ travel history (R2-3)
+
+// Up to 30 days of what this phone saw, one stored blob per circle and day,
+// under the same at-rest rule as the chat archive: sealed under the vault key
+// while app lock is on, plain in the app's own storage otherwise. Never sent.
+const HIST_SAVE_MS = 60 * 1000;
+const histAdded = new Map(); // day -> bucket of points not yet written
+const histSeen = new Map(); // memberId -> newest ts recorded this session
+let histCircle = null;
+let histTimer = null;
+const histKey = (circle, day) => `hist:${circle}:${day}`;
+const histIndexKey = (circle) => `histIndex:${circle}`;
+const historyKeep = () => ([1, 7, 30].includes(state.settings.historyDays) ? state.settings.historyDays : HISTORY_DEFAULT_DAYS);
+
+async function histRead(key, form) {
+  const blob = await dbGet(key);
+  if (!blob || typeof blob !== "object") return { value: null, plain: false };
+  if (blob.s === 1) {
+    if (!form.sealed) return { value: null, plain: false };
+    const bytes = await openUnderVault(form.vaultKey, blob.b);
+    if (!bytes) return { value: null, plain: false };
+    try {
+      return { value: JSON.parse(new TextDecoder().decode(bytes)), plain: false };
+    } catch {
+      return { value: null, plain: false };
+    }
+  }
+  return { value: blob.d ?? null, plain: true };
+}
+
+async function histWrite(key, value, form) {
+  if (form.sealed) await dbSet(key, { s: 1, b: await sealUnderVault(form.vaultKey, te.encode(JSON.stringify(value))) });
+  else await dbSet(key, { s: 0, d: JSON.parse(JSON.stringify(value)) });
+}
+
+async function histDropCircle(circle, form) {
+  const { value: days } = await histRead(histIndexKey(circle), form);
+  for (const d of Array.isArray(days) ? days : []) if (isDayKey(d)) await dbDel(histKey(circle, d));
+  await dbDel(histIndexKey(circle));
+}
+
+// Once per unlock: sweep circles that are gone and days past the limit, and
+// seal plain days if app lock came on since they were written.
+async function loadHistory() {
+  if (!state.identity || state.demo) return;
+  const form = atRestForm(lockCtx());
+  if (!form.ok) return;
+  const circle = state.identity.memberId;
+  const live = chatCircleIds();
+  const known = (await dbGet("histCircles")) || [];
+  for (const c of Array.isArray(known) ? known : []) if (!live.has(c)) await histDropCircle(c, form);
+  await dbSet("histCircles", [...live]);
+  const { value: days, plain } = await histRead(histIndexKey(circle), form);
+  let list = Array.isArray(days) ? days.filter(isDayKey) : [];
+  const gone = expiredDays(list, Date.now(), historyKeep());
+  for (const d of gone) await dbDel(histKey(circle, d));
+  list = list.filter((d) => !gone.includes(d));
+  if (form.sealed) {
+    for (const d of list) {
+      const r = await histRead(histKey(circle, d), form);
+      if (r.plain && r.value) await histWrite(histKey(circle, d), r.value, form);
+    }
+  }
+  if (plain || gone.length || form.sealed) await histWrite(histIndexKey(circle), list, form);
+  histCircle = circle;
+}
+
+function resetHistory() {
+  histAdded.clear();
+  histSeen.clear();
+  histCircle = null;
+  clearTimeout(histTimer);
+  histTimer = null;
+}
+
+function histAdd(id, p) {
+  const day = dayKey(p.ts);
+  if (!histAdded.has(day)) histAdded.set(day, {});
+  if (addPoint(histAdded.get(day), id, p)) histSeen.set(id, p.ts);
+}
+
+// Called on every render: copies points this phone has not recorded yet.
+function historyTick() {
+  if (!histCircle || state.locked || state.demo || histCircle !== state.identity?.memberId) return;
+  const horizon = Date.now() - historyKeep() * 24 * 60 * 60 * 1000;
+  for (const rec of members()) {
+    const seen = Math.max(histSeen.get(rec.id) || 0, horizon);
+    for (const p of rec.trail || []) if (p.ts > seen) histAdd(rec.id, p);
+  }
+  const me = state.me;
+  if (me && Number.isFinite(me.ts) && me.ts > (histSeen.get(histCircle) || 0)) histAdd(histCircle, me);
+  if (histAdded.size && !histTimer) histTimer = setTimeout(() => saveHistory().catch((e) => window.__starlingErrors.push(`history save: ${String(e)}`)), HIST_SAVE_MS);
+}
+
+async function saveHistory() {
+  histTimer = null;
+  const circle = histCircle;
+  if (!circle || !histAdded.size) return;
+  const form = atRestForm(lockCtx());
+  if (!form.ok) return;
+  const { value: days } = await histRead(histIndexKey(circle), form);
+  const list = new Set(Array.isArray(days) ? days.filter(isDayKey) : []);
+  for (const [day, added] of [...histAdded]) {
+    histAdded.delete(day);
+    const { value } = await histRead(histKey(circle, day), form);
+    await histWrite(histKey(circle, day), mergeBuckets(value, added), form);
+    list.add(day);
+  }
+  await histWrite(histIndexKey(circle), [...list].sort(), form);
+}
+
+async function clearHistory() {
+  const form = atRestForm(lockCtx());
+  if (!form.ok || !state.identity) return;
+  histAdded.clear();
+  await histDropCircle(state.identity.memberId, form);
+}
+
+// Read side for native screens: the list of days, and one day in full.
+async function historyQuery(name, args) {
+  const circle = histCircle;
+  const form = atRestForm(lockCtx());
+  if (!circle || !form.ok || state.locked) return { ok: false, error: "locked" };
+  await saveHistory();
+  if (name === "history.days") {
+    const { value: days } = await histRead(histIndexKey(circle), form);
+    return { ok: true, days: (Array.isArray(days) ? days.filter(isDayKey) : []).sort().reverse(), keep: historyKeep() };
+  }
+  if (name === "history.day" && isDayKey(args?.day)) {
+    const { value } = await histRead(histKey(circle, args.day), form);
+    const bucket = value || {};
+    const start = dayStart(args.day);
+    const out = {};
+    for (const id of Object.keys(bucket)) {
+      const pts = pointsOf(bucket, id);
+      out[id] = {
+        name: id === circle ? state.profile?.name || "" : displayName(id, ""),
+        points: pts,
+        timeline: buildTimeline(pts, { now: start + 24 * 60 * 60 * 1000 - 1, windowMs: 24 * 60 * 60 * 1000, places: state.places, max: 200 }),
+      };
+    }
+    return { ok: true, day: args.day, summary: daySummary(bucket), members: out };
+  }
+  return { ok: false, error: "unknown query" };
+}
+
 // ------------------------------------------------------------ engine surface (R2-4)
 
 // What a native screen shows: a plain snapshot, never keys, links or chat
@@ -8650,14 +8803,30 @@ const engineHandlers = {
   checkin: () => doCheckin(),
   "member.focus": ({ id }) => focusMember(id),
   "chat.open": ({ id }) => (id ? openChatWith(id) : openChat()),
-  "settings.set": ({ key, value }) => onSettingChange(key, value),
+  "settings.set": async ({ key, value }) => {
+    await onSettingChange(key, value);
+    if (key === "historyDays") await loadHistory();
+  },
   "settings.open": () => openSettings(),
   "settings.web": ({ focus }) => openSettings(focus || null, { web: true }),
+  "history.clear": () => clearHistory(),
 };
 
 globalThis.__bliskoEngine = {
   snapshot: () => JSON.stringify(engineSnapshot()),
   command: (name, args) => runCommand(engineHandlers, String(name), args).then((r) => JSON.stringify(r)),
+  // A read that answers later: the result goes to StarlingNative.onEngineReply(token, json).
+  query: (token, name, args) => {
+    let a = {};
+    try {
+      a = typeof args === "string" && args ? JSON.parse(args) : {};
+    } catch {
+      a = {};
+    }
+    historyQuery(String(name), a)
+      .catch(() => ({ ok: false, error: "failed" }))
+      .then((r) => native()?.onEngineReply?.(String(token).slice(0, 64), JSON.stringify(r)));
+  },
 };
 
 if (debugHooks()) window.__starlingApi = api;

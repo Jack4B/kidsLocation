@@ -4,6 +4,7 @@
 // Regenerate the key list with: node tools/extract-strings.mjs
 // Missing entries fall back to English by design.
 export const pt = {
+  "Travel history": "Histórico de viagens",
   "Scan a code": "Escanear um código",
   "Scan an invite code": "Escanear um código de convite",
   "Point the camera at the invite code on their screen.": "Aponte a câmera para o código de convite na tela da outra pessoa.",

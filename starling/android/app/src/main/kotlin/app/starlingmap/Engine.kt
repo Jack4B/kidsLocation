@@ -37,6 +37,25 @@ object Engine {
         )
     }
 
+    private val pending = java.util.concurrent.ConcurrentHashMap<String, (String) -> Unit>()
+    private val seq = java.util.concurrent.atomic.AtomicLong()
+
+    // A read that answers later (history). The page calls onEngineReply with
+    // the same token; the callback runs on the bridge thread.
+    fun query(name: String, args: JSONObject = JSONObject(), reply: (String) -> Unit) {
+        val token = "q" + seq.incrementAndGet()
+        if (pending.size > 32) pending.clear()
+        pending[token] = reply
+        PageHost.eval(
+            "globalThis.__bliskoEngine && __bliskoEngine.query(" + JSONObject.quote(token) + "," +
+                JSONObject.quote(name) + "," + JSONObject.quote(args.toString()) + ")",
+        )
+    }
+
+    fun reply(token: String, json: String) {
+        pending.remove(token)?.let { cb -> runCatching { cb(json) } }
+    }
+
     // A circle of 16 with every field at its longest stays far below this.
     const val MAX_SNAPSHOT = 64 * 1024
 }

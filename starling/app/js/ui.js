@@ -4144,7 +4144,9 @@ export function renderFocusCard(root, rec, ctx) {
     const hist = el("section", "fc-history");
     const histHead = el("div", "fc-history-head");
     const trailBtn = btn("btn-chip fc-trail", "Show on map");
-    histHead.append(el("h3", "fc-history-title"), trailBtn);
+    const longBtn = btn("btn-chip fc-history-long", "Travel history");
+    longBtn.hidden = true;
+    histHead.append(el("h3", "fc-history-title"), trailBtn, longBtn);
     const list = el("ol", "tl-list");
     const empty = el("p", "tl-empty", "Nothing in this window yet.");
     hist.append(
@@ -4240,6 +4242,9 @@ export function renderFocusCard(root, rec, ctx) {
   const writeBtn = $(".fc-write", root);
   writeBtn.hidden = !ctx.onWrite;
   writeBtn.onclick = ctx.onWrite || null;
+  const longBtn = $(".fc-history-long", root);
+  longBtn.hidden = !ctx.onHistory;
+  longBtn.onclick = ctx.onHistory || null;
   const trailBtn = $(".fc-trail", root);
   trailBtn.setAttribute("aria-pressed", String(trailOn));
   trailBtn.classList.toggle("on", trailOn);

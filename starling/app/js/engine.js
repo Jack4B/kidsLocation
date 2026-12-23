@@ -20,6 +20,7 @@ export const COMMANDS = Object.freeze([
   "settings.set",
   "settings.open",
   "settings.web",
+  "history.clear",
 ]);
 
 // Groups of the web settings sheet a native screen may open directly.
@@ -42,6 +43,7 @@ export const SETTABLE = Object.freeze({
   theme: ["auto", "light", "dark"],
   precision: ["precise", "coarse"],
   units: ["auto", "metric", "imperial"],
+  historyDays: [1, 7, 30],
 });
 
 const num = (v) => (Number.isFinite(v) ? v : null);
