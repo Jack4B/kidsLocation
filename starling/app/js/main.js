@@ -98,8 +98,7 @@ import {
   openPasscodeRecord,
   makeBioRecord,
   openBioRecord,
-  makeDuressRecord,
-  matchesDuress,
+  withoutDuress,
   passcodeNeedsRewrap,
   KdfUnavailableError,
   sealUnderVault,
@@ -144,6 +143,7 @@ import { createMapView } from "./map.js";
 import { buildTimeline, peakKmh } from "./timeline.js";
 import { createPoller, createRoster, createSender, statusOf, displayStatus, sortMembers, staleAfter, SILENT_MS } from "./net.js";
 import { buildSnapshot, runCommand } from "./engine.js";
+import { checkLate } from "./late.js";
 import { addPoint, pointsOf, dayKey, dayStart, isDayKey, expiredDays, daySummary, mergeBuckets, HISTORY_DEFAULT_DAYS } from "./history.js";
 import { createOutbox } from "./outbox.js";
 import { createChatController, chatNotice } from "./chat.js";
@@ -2627,10 +2627,16 @@ function setupNet() {
       reconcileRoster().catch((e) => window.__starlingErrors.push(`roster: ${String(e)}`));
       // Nobody is looking: coming back to the app polls at once and draws then.
       if (pageShown()) render();
+      // The home screen widget is looked at while the app is not.
+      else scheduleEngineState();
     },
     onStatus: (s) => {
       state.netStatus = s;
-      if (s === "ok") pollOkAt = Date.now();
+      if (s === "ok") {
+        pollOkAt = Date.now();
+        // Someone who sends nothing changes nothing, and is late all the same.
+        checkLatePlaces(pollOkAt);
+      }
       if (state.screen === "map") renderChrome();
     },
     onRetired: onRelayRetired,
@@ -3978,39 +3984,10 @@ async function disableLock(passcode) {
 async function changePasscode(oldPc, newPc) {
   const K = await openPasscodeRecord(state.lock.pass, oldPc);
   if (!K) return false;
-  // A new passcode that collides with the duress code would wipe the device
-  // at the next unlock. Refused here, where the person can still pick again.
-  if (state.lock.duress && (await matchesDuress(state.lock.duress, newPc))) {
-    zero(K);
-    ui.toast("That is your duress passcode. Pick a different one.", "warn");
-    return false;
-  }
   state.lock = { ...state.lock, pass: await makePasscodeRecord(newPc, K) };
   await dbSet("lock", state.lock);
   zero(K);
   return true;
-}
-
-// The duress passcode: a second code that, entered on the lock screen, runs
-// the panic wipe instead of unlocking. Setting one that also unlocks is
-// refused: the two must never be the same keystrokes.
-async function setDuress(pc) {
-  if (!state.lock?.enabled) return false;
-  const K = await openPasscodeRecord(state.lock.pass, pc);
-  if (K) {
-    zero(K);
-    ui.toast("That is your unlock passcode. A duress code has to be different.", "warn");
-    return false;
-  }
-  state.lock = { ...state.lock, duress: await makeDuressRecord(pc) };
-  await dbSet("lock", state.lock);
-  return true;
-}
-
-async function clearDuress() {
-  if (!state.lock) return;
-  state.lock = { ...state.lock, duress: null };
-  await dbSet("lock", state.lock);
 }
 
 async function enableBiometric() {
@@ -4426,22 +4403,6 @@ function ensureLockUI() {
       kdfDown = e instanceof KdfUnavailableError;
     }
     if (ok) await rewrapPasscodeIfNeeded(pc);
-    // The duress path: not an unlock, an erase. It runs the same panic wipe
-    // the settings sheet offers and reloads into a fresh install, with
-    // nothing shown in between: the screen someone is forced to type on must
-    // never flash a hint that a second code exists.
-    if (!ok && !damagedAtRest && !kdfDown && state.lock?.duress) {
-      let hit = false;
-      try {
-        hit = await matchesDuress(state.lock.duress, pc);
-      } catch {
-        hit = false;
-      }
-      if (hit) {
-        await panic();
-        return;
-      }
-    }
     unlockBtn.disabled = false;
     unlockBtn.textContent = t("Unlock");
     input.disabled = false;
@@ -5984,6 +5945,19 @@ async function openInvite() {
 // -------------------------------------------------------------- settings
 
 // `focus` opens Settings at one group: "lock", "keys", "rekey", "advanced" or "panic".
+// A web page opened from the native settings closes back to them, unless
+// something else took over: another page, the lock, a circle that was left.
+function backToNativeSettings() {
+  setTimeout(() => {
+    if (!pageShown() || state.locked || state.screen !== "map" || activeTab !== "map" || ui.overlaysOpen()) return;
+    try {
+      native()?.returnToSettings?.();
+    } catch {
+      // an older wrapper
+    }
+  }, 60);
+}
+
 async function openSettings(focus = null, { web = false } = {}) {
   if (typeof focus !== "string") focus = null;
   // Child mode keeps the keys, the relay, the wipe and the circle itself out
@@ -6002,7 +5976,9 @@ async function openSettings(focus = null, { web = false } = {}) {
   let tor = null;
   if (n?.torSupported) {
     try {
-      if (n.torSupported()) tor = { enabled: !!n.torEnabled() };
+      // Offered only where it is already on: a family has no use for it, and
+      // a phone that runs through Tor must still be able to turn it off.
+      if (n.torSupported() && n.torEnabled()) tor = { enabled: true };
     } catch {
       tor = null;
     }
@@ -6068,7 +6044,10 @@ async function openSettings(focus = null, { web = false } = {}) {
   keepLive((done) =>
     ui.openSettingsSheet({
       api,
-      onClose: done,
+      onClose: () => {
+        done();
+        if (web) backToNativeSettings();
+      },
       onMembers: openMembers,
       values: {
         circleName: state.circleName,
@@ -6110,7 +6089,6 @@ async function openSettings(focus = null, { web = false } = {}) {
       lock: {
         enabled: !!state.lock?.enabled,
         hasBio: !!state.lock?.bio,
-        hasDuress: !!state.lock?.duress,
         bioAvailable: bioOk,
         autolockMs: state.lock?.autolockMs ?? 60000,
       },
@@ -6121,10 +6099,9 @@ async function openSettings(focus = null, { web = false } = {}) {
         enableBio: enableBiometric,
         disableBio: disableBiometric,
         setAutolock,
-        setDuress,
-        clearDuress,
       },
       focus,
+      only: web && !!focus,
       onChange: onSettingChange,
       onInvite: openInvite,
       onPlaces: () => openTab("places"),
@@ -8056,7 +8033,7 @@ function notifyEvent(title, body, tag, kind = "other", detail = null) {
     // With words allowed, every circle event says who and what: the person's
     // name, the place, the battery level, the SOS. A tap opens that person.
     if (state.settings.detailAlerts === true && typeof n.notifyDetail === "function") {
-      const member = detail?.memberId || /^(?:sos|ok|ask|due|bat|speed|place)-(.+)$/.exec(tag)?.[1] || "";
+      const member = detail?.memberId || /^(?:sos|ok|ask|due|bat|speed|place|late)-(.+)$/.exec(tag)?.[1] || "";
       n.notifyDetail(title, body, detail?.tag || tag, DETAIL_KINDS.has(kind) ? kind : "other", member, state.settings.detailOnLock === true);
       return;
     }
@@ -8253,7 +8230,7 @@ function openPlaces({ page = false, onClosed = null } = {}) {
   return keepLive((done) =>
     ui.openPlacesSheet({
       page,
-      api: { places: () => state.places, here: whoIsAt, writer: placeWriter },
+      api: { places: () => state.places, here: whoIsAt, writer: placeWriter, people: latePeople },
       onClose: () => {
         done();
         onClosed?.();
@@ -8279,10 +8256,21 @@ function openPlaces({ page = false, onClosed = null } = {}) {
         state.places = state.places.map((p) => (p.id === id ? { ...p, alerts } : p));
         await savePlaces();
       },
+      onLate: async (id, late) => {
+        state.places = state.places.map((p) => {
+          if (p.id !== id) return p;
+          const { late: _old, ...rest } = p;
+          return late ? { ...rest, late } : rest;
+        });
+        await savePlaces();
+      },
       onRemove: (id) => unsharePlace(id, false),
     }),
   );
 }
+
+// The people a "not there on time" alert can be about.
+const latePeople = () => sortMembers(members(), Date.now()).map((r) => ({ id: r.id, name: r.name || t("Member") }));
 
 // Who last changed a shared place, as this phone names them; null for a private one.
 function placeWriter(id) {
@@ -8348,9 +8336,38 @@ const silentTold = new Set();
 // R2-6: last caption seen per member, to tell when their location switch went off.
 const locOffSeen = new Map();
 
+// Who should have been somewhere by now and is not (late.js).
+function checkLatePlaces(now) {
+  if (state.demo || state.locked || !state.settings.placeAlerts) return;
+  const recs = new Map(members().map((r) => [r.id, r]));
+  const r = checkLate(state.places, (id) => recs.get(id), now);
+  if (!r.changed) return;
+  state.places = r.places;
+  savePlaces();
+  for (const ev of r.events) {
+    if (state.pinned.get(ev.id)?.muted === true) continue;
+    const rec = recs.get(ev.id);
+    const who = rec.name || t("A member");
+    const time = fmtClock(ev.deadline);
+    const seen = rec.posTs ?? rec.ts;
+    const msg =
+      ev.verdict === "late"
+        ? t("{who} is not at {place}", { who, place: ev.place.name })
+        : t("No word whether {who} reached {place}", { who, place: ev.place.name });
+    const body =
+      ev.verdict === "late" || !seen
+        ? t("Expected by {time}.", { time })
+        : t("Expected by {time}. Last signal at {seen}.", { time, seen: fmtClock(seen) });
+    ui.toast(`${msg}. ${body}`, "warn");
+    navigator.vibrate?.(80);
+    notifyEvent(msg, body, `late-${ev.id}`, "other");
+  }
+}
+
 function checkAlerts() {
   const now = Date.now();
   checkOwnTimer(now);
+  checkLatePlaces(now);
   for (const [key, heard] of asksHeard) if (now - heard.at > 2 * ASK_WINDOW_MS) asksHeard.delete(key);
   for (const [key, at] of oksHeard) if (now - at > 2 * OK_WINDOW_MS) oksHeard.delete(key);
   // Your own position feeds the tracker too, so the sheet can say where you
@@ -8493,6 +8510,7 @@ function checkAlerts() {
               memberId: rec.id,
             });
           } else {
+            if (ev.type === "arrive") cancelEventNotification(`late-${rec.id}`);
             // The same moment as a line in the chat, on this phone only.
             if (!state.demo) chat.system({ from: rec.id, ev: ev.type, place: ev.placeName });
             notifyEvent(msg, fmtClock(now), `place-${rec.id}`, ev.type, {
@@ -9089,8 +9107,6 @@ if (debugHooks()) window.__starlingInternals = {
   loadPlaces,
   savePlaces,
   addPlace,
-  setDuress,
-  clearDuress,
   checkAlerts,
   render,
   placeTracker,
@@ -9539,7 +9555,8 @@ async function boot() {
         // not talk to that relay anyway.
         showV1Notice();
       } else if (found.kind === "locked") {
-        state.lock = lock;
+        state.lock = withoutDuress(lock);
+        if (state.lock !== lock) await dbSet("lock", state.lock).catch(() => {});
         state.locked = true;
         ensureLockUI();
         paintLockScreen();

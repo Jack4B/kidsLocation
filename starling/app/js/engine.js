@@ -32,7 +32,7 @@ export const COMMANDS = Object.freeze([
 export const TABS = Object.freeze(["map", "chat", "places", "circle"]);
 
 // Groups of the web settings sheet a native screen may open directly.
-export const WEB_FOCUS = Object.freeze(["lock", "keys", "rekey", "advanced"]);
+export const WEB_FOCUS = Object.freeze(["lock", "keys", "rekey", "advanced", "share", "data", "danger", "about"]);
 
 // Settings a native screen may change through "settings.set", with the
 // values each accepts. Everything else stays behind the web settings sheet.

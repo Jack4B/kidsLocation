@@ -9,6 +9,7 @@ import { bearingDeg, compassWord, fmtClock, fmtDistance, fmtRelTime, getUnits, h
 import { HISTORY_CHOICES } from "./ratchet.js";
 import { t, currentLocale, LOCALE_CHOICES, BRAND } from "./i18n.js";
 import { isBundled, native, pageShown } from "./env.js";
+import { LATE_DEFAULT, validTime } from "./late.js";
 import { PLACE_RADII, MAX_PLACES, MAX_NAME_LEN, EXIT_FACTOR, EXIT_PAD_M } from "./places.js";
 import { DEFAULT_TIMER_MIN, TIMER_CHOICES_MIN } from "./checkin.js";
 import { staleAfter, SILENT_MS } from "./net.js";
@@ -2112,7 +2113,7 @@ function alertWord(v) {
 // Places: the list of named spots with who is there now, each one opening in
 // place to its name, radius, alerts and privacy fence. `page` shows it as the
 // Places tab; `readOnly` is the demo's view of its own invented spots.
-export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFence, onAlerts, onRemove, onShare, onClose, page = false, readOnly = false }) {
+export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFence, onAlerts, onLate, onRemove, onShare, onClose, page = false, readOnly = false }) {
   const ov = openOverlay({ title: "Places", testid: "places-sheet", className: "ov-places", onClose, page });
   const b = ov.body;
 
@@ -2163,6 +2164,85 @@ export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFenc
     return seg;
   };
 
+  const latePeople = () => api.people?.() || [];
+
+  // "Not there on time": who should be here, by when, on which days.
+  function lateField(place) {
+    const box = el("div", "field place-late");
+    const late = place.late;
+    const people = latePeople();
+    const set = (patch) => {
+      const { done: _done, ...cur } = late;
+      onLate?.(place.id, { ...cur, ...patch });
+    };
+    const toggle = switchRow({
+      label: "Tell me when someone is not here on time",
+      note: "Worked out on this phone, and nobody else sees it. It works when this phone runs Blisko in the background, like arrival alerts.",
+      value: !!late,
+      disabled: readOnly || !onLate,
+      onChange: (on) =>
+        onLate?.(place.id, on ? { at: LATE_DEFAULT.at, days: [...LATE_DEFAULT.days], who: people.length === 1 ? [people[0].id] : [] } : null),
+    });
+    toggle.dataset.testid = "place-late";
+    box.append(toggle);
+    if (!late) return box;
+
+    const pick = (label, cells) => {
+      const seg = el("div", "seg late-pick");
+      seg.setAttribute("role", "group");
+      seg.setAttribute("aria-label", label);
+      for (const c of cells) {
+        const cell = btn("seg-cell", null, c.full);
+        cell.textContent = c.text;
+        cell.classList.toggle("sel", c.on);
+        cell.setAttribute("aria-pressed", String(c.on));
+        cell.addEventListener("click", c.tap);
+        seg.append(cell);
+      }
+      return seg;
+    };
+    const flip = (list, x) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
+
+    const whoBox = el("div", "field");
+    whoBox.dataset.testid = "place-late-who";
+    whoBox.append(el("span", "field-label", "Who"));
+    if (people.length) {
+      whoBox.append(
+        pick(t("Who"), people.map((m) => ({ text: m.name, full: m.name, on: late.who.includes(m.id), tap: () => set({ who: flip(late.who, m.id) }) }))),
+      );
+      if (!people.some((m) => late.who.includes(m.id))) whoBox.append(el("p", "field-note", "Choose at least one person."));
+    } else {
+      whoBox.append(el("p", "field-note", "Nobody else is in your circle yet."));
+    }
+
+    const timeBox = el("label", "field");
+    const time = el("input", "text-input");
+    time.type = "time";
+    time.value = late.at;
+    time.dataset.testid = "place-late-time";
+    time.addEventListener("change", () => {
+      if (validTime(time.value)) set({ at: time.value });
+      else time.value = late.at;
+    });
+    timeBox.append(el("span", "field-label", "Should be here by"), time);
+
+    // 2024-01-01 was a Monday.
+    const day = (n, weekday) => new Intl.DateTimeFormat(currentLocale(), { weekday }).format(new Date(2024, 0, n));
+    const dayBox = el("div", "field");
+    dayBox.dataset.testid = "place-late-days";
+    dayBox.append(
+      el("span", "field-label", "Days"),
+      pick(t("Days"), [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+        text: day(n, "short").replace(".", ""),
+        full: day(n, "long"),
+        on: late.days.includes(n),
+        tap: () => set({ days: flip(late.days, n).sort() }),
+      }))),
+    );
+    box.append(whoBox, timeBox, dayBox);
+    return box;
+  }
+
   // Which place is open for editing; one at a time.
   let openId = null;
   ov.setBack(() => {
@@ -2197,6 +2277,10 @@ export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFenc
     text.append(
       el("span", "place-sum-share", writer ? t("Shared, last changed by {name}", { name: writer }) : t("Only on this phone")),
     );
+    const lateWho = latePeople().filter((m) => place.late?.who.includes(m.id)).map((m) => m.name);
+    if (lateWho.length && place.late.days.length) {
+      text.append(el("span", "place-sum-share place-sum-late", t("By {time}: {names}", { time: place.late.at, names: listNames(lateWho) })));
+    }
     if (place.fence) {
       const fenceTag = el("span", "place-sum-fence");
       fenceTag.append(icon("shield", 16), el("span", "btn-label", "Privacy fence"));
@@ -2281,7 +2365,7 @@ export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFenc
     const rm = btn("btn-pill btn-pill-danger place-remove", null, t("Remove {name}", { name: place.name }));
     rm.append(icon("trash", 20), el("span", "btn-label", "Remove place"));
     rm.addEventListener("click", () => onRemove(place.id));
-    edit.append(nameField, radiusField, alertsField, share, fence, rm);
+    edit.append(nameField, radiusField, alertsField, lateField(place), share, fence, rm);
     row.append(sum, edit);
     return row;
   }
@@ -2304,7 +2388,7 @@ export function openPlacesSheet({ api, onAdd, onPick, onRename, onRadius, onFenc
 
   function rebuild() {
     const places = api.places();
-    const nextSig = JSON.stringify([openId, places.map((p) => [p.id, p.name, p.radius, !!p.fence, p.alerts ?? "both", api.writer?.(p.id) ?? null])]);
+    const nextSig = JSON.stringify([openId, places.map((p) => [p.id, p.name, p.radius, !!p.fence, p.alerts ?? "both", api.writer?.(p.id) ?? null, p.late ? [p.late.at, p.late.days, p.late.who] : null]), openId ? latePeople() : null]);
     if (nextSig === sig) return;
     sig = nextSig;
     hereEls.clear();
@@ -2511,8 +2595,22 @@ export function openPasscodeSheet({ title, intro, cta, confirm = false, current 
   return ov;
 }
 
-export function openSettingsSheet({ api, values, demo, tor, keepSharing, guard = null, autoResume, shareClock, shareCheckin, still, background, forward, lock, lockActions, onChange, onMembers, onInvite, onPlaces, onPanic, onLeave, onExport, onClose, focus = null }) {
-  const ov = openOverlay({ title: "Settings", testid: "settings-sheet", className: "ov-settings", onClose });
+const FOCUS_GROUPS = {
+  lock: "App lock",
+  keys: "Keys and history",
+  rekey: "Keys and history",
+  advanced: "Advanced",
+  panic: "Danger zone",
+  danger: "Danger zone",
+  share: "Sharing",
+  data: "Your data",
+  about: "About",
+};
+
+// `only` shows the one group that was asked for: the native settings have a
+// row for each, so nobody lands in the middle of one long list.
+export function openSettingsSheet({ api, values, demo, tor, keepSharing, guard = null, autoResume, shareClock, shareCheckin, still, background, forward, lock, lockActions, onChange, onMembers, onInvite, onPlaces, onPanic, onLeave, onExport, onClose, focus = null, only = false }) {
+  const ov = openOverlay({ title: (only && FOCUS_GROUPS[focus]) || "Settings", testid: "settings-sheet", className: "ov-settings", onClose });
   const b = ov.body;
 
   // The Circle screen's rows open Settings at the group they speak for.
@@ -3290,47 +3388,6 @@ export function openSettingsSheet({ api, values, demo, tor, keepSharing, guard =
         );
       }
 
-      const duressBtn = btn(
-        "btn btn-secondary",
-        lock.hasDuress ? "Change duress passcode" : "Set a duress passcode",
-      );
-      duressBtn.dataset.testid = "duress-set";
-      duressBtn.addEventListener("click", () =>
-        openPasscodeSheet({
-          title: lock.hasDuress ? "Change duress passcode" : "Set a duress passcode",
-          intro:
-            "A second passcode for a moment when someone makes you open Starling. Entering it on the lock screen erases everything on this device, instantly and silently, and shows a fresh install. There is no undo and no way back in. It only guards the passcode path: biometric unlock still opens the app normally, so if a forced unlock is in your threat model, turn biometrics off too.",
-          cta: "Save duress passcode",
-          confirm: true,
-          onSubmit: async (pc) => {
-            const ok = await lockActions.setDuress(pc);
-            if (ok) {
-              toast("Duress passcode saved.");
-              ov.close();
-            }
-            return ok;
-          },
-        }),
-      );
-      gLock.append(
-        duressBtn,
-        el(
-          "p",
-          "field-note",
-          "Anyone who checks this phone's storage can see that a duress code exists, though not what it is. What they cannot do is tell it apart from your real passcode while typing.",
-        ),
-      );
-      if (lock.hasDuress) {
-        const duressOff = btn("btn btn-ghost", "Remove duress passcode");
-        duressOff.dataset.testid = "duress-remove";
-        duressOff.addEventListener("click", async () => {
-          await lockActions.clearDuress();
-          toast("Duress passcode removed.");
-          ov.close();
-        });
-        gLock.append(duressOff);
-      }
-
       gLock.append(
         segControl({
           label: "Auto-lock",
@@ -3517,12 +3574,14 @@ export function openSettingsSheet({ api, values, demo, tor, keepSharing, guard =
     b.insertBefore(advBox, gAbout);
   }
 
-  const FOCUS_GROUPS = { lock: "App lock", keys: "Keys and history", rekey: "Keys and history", advanced: "Advanced", panic: "Danger zone" };
   if (ADVANCED.includes(FOCUS_GROUPS[focus])) showAdvanced();
   if (focus === "rekey") rekeyBtn?.click();
   if (focus === "panic") panicBtn.click();
   const focusGroup = sections.get(FOCUS_GROUPS[focus]);
-  if (focusGroup) requestAnimationFrame(() => focusGroup.scrollIntoView?.({ block: "start" }));
+  if (only && focusGroup) {
+    ov.panel?.classList.add("set-only");
+    b.replaceChildren(focusGroup);
+  } else if (focusGroup) requestAnimationFrame(() => focusGroup.scrollIntoView?.({ block: "start" }));
 
   // The high-risk history window switches steady sending on by itself, so the
   // two controls have to be able to hear about each other.

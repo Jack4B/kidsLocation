@@ -20,6 +20,7 @@ export function buildDataExport(src) {
     radius: p.radius,
     fence: !!p.fence,
     alerts: p.alerts || "both",
+    late: p.late ? { at: p.late.at, days: [...p.late.days], people: p.late.who.length } : null,
   }));
   const people = peopleOf(src.pinned);
   return {

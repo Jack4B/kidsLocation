@@ -33,8 +33,7 @@ to the system as soon as the key is derived.
 64 MiB of memory, three passes, one lane, 32 byte output, Argon2 version
 0x13. Those are the defaults KeePassXC and Bitwarden ship and sit above the
 OWASP floor of 19 MiB and two passes. On a mid-range phone, opening the lock
-takes about a second; a wrong passcode with a duress code set takes two,
-because the duress check is a second Argon2id run on purpose.
+takes about a second.
 
 A stored record names its own `t`, `m` and `p`. The loader refuses anything
 outside 1 to 16 passes, 8 KiB to 256 MiB, 1 to 8 lanes before it asks for
@@ -48,9 +47,7 @@ iterations. They still open. The first time the passcode is typed, the app re-wr
 vault key under Argon2id and writes the new record; the old one is replaced
 only after the new one is on disk, so a crash in between changes nothing. A
 biometric check never sees the passcode, so the switch waits for the next
-time the passcode is typed. A duress code set before 0.16
-keeps its PBKDF2 verifier until it is set again, since the app only has the
-duress code in hand at the moment it is set.
+time the passcode is typed.
 
 ## Rebuilding and checking it
 
