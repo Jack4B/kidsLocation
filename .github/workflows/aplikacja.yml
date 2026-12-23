@@ -85,15 +85,17 @@ jobs:
         if: github.head_ref == 'zadanie/R2-5-compose'
         run: |
           cd android
-          ./gradlew --no-daemon buildEnvironment | grep -iE "kotlin|com.android" | sort -u | head -40
+          mkdir -p "$RUNNER_TEMP/locks"
+          ./gradlew --no-daemon :app:buildEnvironment > "$RUNNER_TEMP/locks/buildenv.txt" 2>&1 || true
+          grep -iE "kotlin" "$RUNNER_TEMP/locks/buildenv.txt" | sort -u | head -40 || true
           ./gradlew --no-daemon :app:dependencies --write-locks > /dev/null
-          mkdir -p "$RUNNER_TEMP/locks" && cp app/gradle.lockfile "$RUNNER_TEMP/locks/"
+          cp app/gradle.lockfile "$RUNNER_TEMP/locks/"
       - name: TEMP R2-5 upload lockfile
         if: github.head_ref == 'zadanie/R2-5-compose'
         uses: actions/upload-artifact@v4
         with:
           name: r2-5-lockfile
-          path: ${{ runner.temp }}/locks/gradle.lockfile
+          path: ${{ runner.temp }}/locks/
       - name: Build release APK (unsigned)
         env:
           RELAY_URL: ${{ secrets.RELAY_URL }}
