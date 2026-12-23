@@ -246,7 +246,7 @@ function settingsRow({ demo = false } = {}) {
     still: null,
     background: null,
     forward: null,
-    lock: { enabled: false, hasBio: false, hasDuress: false, bioAvailable: false, autolockMs: 60000 },
+    lock: { enabled: false, hasBio: false, bioAvailable: false, autolockMs: 60000 },
     lockActions: {},
     onChange() {},
     onClose() {},

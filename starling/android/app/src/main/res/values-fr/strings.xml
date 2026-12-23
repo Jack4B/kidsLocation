@@ -59,4 +59,6 @@
     <string name="danger_fall_title">Tout va bien ? Chute possible</string>
     <string name="danger_text">Sans réponse dans 30 s, Blisko enverra un SOS à la famille.</string>
     <string name="danger_ok">Je vais bien</string>
+    <string name="widget_empty">Open Blisko to see your family</string>
+    <string name="widget_description">Who is where, and their battery</string>
 </resources>

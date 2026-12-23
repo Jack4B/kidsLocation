@@ -41,7 +41,7 @@ const { internals } = await loadApp(harness);
 const state = internals.state;
 
 const { dbGet, dbSet } = await import("../app/js/store.js");
-const { newVaultKey, makePasscodeRecord, zero } = await import("../app/js/lock.js");
+const { newVaultKey, makePasscodeRecord, zero, withoutDuress } = await import("../app/js/lock.js");
 
 const PLACE = { id: "aaaaaaaa", name: "Home", lat: 40, lon: -75, radius: 250 };
 
@@ -120,17 +120,11 @@ test("junk in storage never crashes the loader and never survives it", async () 
   assert.deepEqual(state.places, [PLACE], "only the valid record is kept");
 });
 
-test("setDuress refuses the unlock passcode and stores a verifier otherwise", async () => {
-  const K = newVaultKey();
-  state.lock = { enabled: true, pass: await makePasscodeRecord("1234", K) };
-  state.vaultKey = K;
-  assert.equal(await internals.setDuress("1234"), false, "the unlock passcode is refused");
-  assert.ok(!state.lock.duress);
-  assert.equal(await internals.setDuress("9999"), true);
-  assert.ok(state.lock.duress, "a verifier is stored");
-  const onDisk = await dbGet("lock");
-  assert.ok(onDisk.duress, "and persisted");
-  await internals.clearDuress();
-  assert.equal(state.lock.duress, null);
-  assert.equal((await dbGet("lock")).duress, null);
+test("a duress code from an older version is dropped and the unlock passcode stays", async () => {
+  const pass = { v: 2 };
+  assert.deepEqual(withoutDuress({ enabled: true, pass, duress: { hash: 1 } }), { enabled: true, pass });
+  const clean = { enabled: true, pass };
+  assert.equal(withoutDuress(clean), clean, "nothing to drop, same record");
+  assert.equal(withoutDuress(null), null);
+  assert.equal(internals.setDuress, undefined);
 });

@@ -93,7 +93,7 @@ One log per circle, keyed by this device's member id, holding messages, gaps and
 place lines (arrivals and departures this phone noticed; never sent). It is written
 through `atRestForm`: sealed under the vault key when the app lock is on, plain otherwise,
 with the plain copy swept on load after the lock is turned on. Entries older than 30 days
-are purged, with a hard cap of 3000 entries per circle. Panic wipe, the duress code, clear
+are purged, with a hard cap of 3000 entries per circle. Panic wipe, clear
 data, leaving a circle and a destroyed circle all remove it.
 
 The relay keeps a post for at most 24 hours, and only while it is among the sender's 240

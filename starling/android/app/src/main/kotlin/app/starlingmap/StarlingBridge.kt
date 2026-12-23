@@ -65,7 +65,14 @@ class StarlingBridge(private val app: Context) {
     // own child-mode PIN check.
     @JavascriptInterface
     fun openNativeSettings() = ui { a ->
+        SettingsActivity.back = null
         a.startActivity(android.content.Intent(a, SettingsActivity::class.java))
+    }
+
+    // The web page a settings row opened was closed: back to that row's page.
+    @JavascriptInterface
+    fun returnToSettings() = ui { a ->
+        if (SettingsActivity.back != null) a.startActivity(android.content.Intent(a, SettingsActivity::class.java))
     }
 
     @JavascriptInterface

@@ -16,6 +16,7 @@
 //   - stale points are ignored: silence is not the same thing as leaving
 
 import { haversineMeters } from "./fmt.js";
+import { validLate } from "./late.js";
 
 export const PLACE_RADII = [50, 100, 250, 500];
 export const DEFAULT_RADIUS = 250;
@@ -75,6 +76,7 @@ export function validPlace(p) {
     PLACE_RADII.includes(p.radius) &&
     (p.fence === undefined || typeof p.fence === "boolean") &&
     (p.alerts === undefined || PLACE_ALERTS.includes(p.alerts)) &&
+    (p.late === undefined || validLate(p.late)) &&
     (p.sh === undefined || validShare(p.sh))
   );
 }
@@ -83,7 +85,7 @@ export function validPlace(p) {
 //
 // A shared place carries sh = { w, by, c }: w is the time of its last write,
 // by the member who wrote it, c this device's own member id in the circle it
-// belongs to. Fence and alerts stay local choices and never travel.
+// belongs to. Fence, alerts and late stay local choices and never travel.
 //
 // Wire envelope, after the sender's v and ts:
 //   { t: "place", op: "set", id, w, n, la, lo, r }   add or change
@@ -187,6 +189,7 @@ export function applyPlaceMsg(places, tombs, { from, msg, self, now = Date.now()
     radius: msg.radius,
     ...(cur?.fence !== undefined ? { fence: cur.fence } : {}),
     ...(cur?.alerts !== undefined ? { alerts: cur.alerts } : {}),
+    ...(cur?.late !== undefined ? { late: cur.late } : {}),
     sh: { w: msg.w, by: from, c: self },
   };
   return {

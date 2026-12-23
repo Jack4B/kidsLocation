@@ -4,4 +4,6 @@
     <color name="starling_bg">#0a0d14</color>
     <color name="starling_fg">#e8ecf4</color>
     <color name="starling_fg_dim">#a8b0c0</color>
+    <color name="widget_bg">#1b2030</color>
+    <color name="widget_alarm">#ff8a80</color>
 </resources>
