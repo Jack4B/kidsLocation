@@ -58,8 +58,8 @@ class PreviewActivity : ComponentActivity() {
                 setContentView(box); host.startListening(); return
             }
             "alive" -> {
-                val h = android.os.Handler(mainLooper); val app = applicationContext
-                fun go(c: Class<*>) = app.startActivity(Intent(app, c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                val h = android.os.Handler(mainLooper)
+                fun go(c: Class<*>) = applicationContext.startActivity(Intent(applicationContext, c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 fun probe(tag: String) {
                     val t = android.os.SystemClock.elapsedRealtime()
                     PageHost.eval("setTimeout(()=>StarlingNative.pulse(0),300)")

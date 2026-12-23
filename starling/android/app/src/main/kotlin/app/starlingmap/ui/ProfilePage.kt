@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -20,7 +23,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.starlingmap.Engine
@@ -36,6 +42,11 @@ private val EMOJI = listOf(
     "🌸", "🌵", "🌙", "⚡", "🔥", "⭐",
 )
 
+private val HUES = listOf(
+    0 to "Czerwony", 28 to "Pomarańczowy", 48 to "Żółty", 90 to "Limonkowy", 135 to "Zielony", 165 to "Miętowy",
+    190 to "Błękitny", 215 to "Niebieski", 245 to "Granatowy", 270 to "Fioletowy", 300 to "Purpurowy", 332 to "Różowy",
+)
+
 // How the family sees this phone's owner. Saved with the button, so a name half typed goes nowhere.
 @Composable
 internal fun ProfilePage(snap: JSONObject?, done: () -> Unit) {
@@ -47,9 +58,10 @@ internal fun ProfilePage(snap: JSONObject?, done: () -> Unit) {
     var name by rememberSaveable { mutableStateOf(me.optString("name")) }
     var emoji by rememberSaveable { mutableStateOf(me.optString("emoji")) }
     var st by rememberSaveable { mutableStateOf(me.optString("st")) }
+    var hue by rememberSaveable { mutableStateOf(me.optInt("hue", 160)) }
     var bad by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Face(emoji, name, me.optInt("hue", 160), 104.dp)
+        Face(emoji, name, hue, 104.dp)
     }
     Group("Imię i status") {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -96,13 +108,37 @@ internal fun ProfilePage(snap: JSONObject?, done: () -> Unit) {
             }
         }
     }
+    Group("Kolor") {
+        Column(Modifier.fillMaxWidth().padding(10.dp)) {
+            for (row in HUES.chunked(6)) {
+                Row(Modifier.fillMaxWidth()) {
+                    for ((h, label) in row) {
+                        val on = h == hue
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .selectable(selected = on, role = Role.RadioButton) { hue = h }
+                                .heightIn(min = 56.dp)
+                                .semantics { contentDescription = label },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(Modifier.size(42.dp).clip(CircleShape).background(Look.face(h)), contentAlignment = Alignment.Center) {
+                                if (on) Icon(Icons.Check, contentDescription = null, tint = Color(0xFF14201C), modifier = Modifier.size(22.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     MainButton("Zapisz", Modifier.fillMaxWidth()) {
         if (name.isBlank()) {
             bad = true
         } else {
-            Engine.command("profile.set", JSONObject().put("name", name.trim()).put("emoji", emoji.ifEmpty { "🧭" }).put("st", st.trim()))
+            Engine.command("profile.set", JSONObject().put("name", name.trim()).put("emoji", emoji.ifEmpty { "🧭" }).put("st", st.trim()).put("hue", hue))
             done()
         }
     }
-    Note("Rodzina zobaczy zmianę przy następnym sygnale z tego telefonu. Kolor tła wynika z klucza telefonu i nie da się go zmienić.")
+    Note("Rodzina zobaczy zmianę przy następnym sygnale z tego telefonu.")
 }
