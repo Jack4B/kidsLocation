@@ -143,6 +143,7 @@ import * as ui from "./ui.js";
 import { createMapView } from "./map.js";
 import { buildTimeline, peakKmh } from "./timeline.js";
 import { createPoller, createRoster, createSender, statusOf, displayStatus, sortMembers, staleAfter, SILENT_MS } from "./net.js";
+import { buildSnapshot, runCommand } from "./engine.js";
 import { createOutbox } from "./outbox.js";
 import { createChatController, chatNotice } from "./chat.js";
 import { sealDm, openDm } from "./dm.js";
@@ -858,6 +859,7 @@ function ensureMapUI() {
 // ------------------------------------------------------------- rendering
 
 function render() {
+  scheduleEngineState();
   renderOnboarding();
   for (const s of liveSheets) {
     try {
@@ -8589,6 +8591,66 @@ const api = {
   addBeaconViewer,
   revokeBeaconViewer,
 };
+// ------------------------------------------------------------ engine surface (R2-4)
+
+// What a native screen shows: a plain snapshot, never keys, links or chat
+// text (engine.js decides the fields). Pushed to the wrapper after renders,
+// at most four times a second and only when it changed.
+function engineSnapshot() {
+  const now = Date.now();
+  return buildSnapshot({
+    now,
+    sharing: state.sharing,
+    sosActive: state.sosActive,
+    locked: state.locked,
+    demo: state.demo,
+    circleName: state.circleName,
+    me:
+      state.identity || state.demo
+        ? { id: state.identity?.memberId || "demo", name: state.profile?.name || "", lat: state.me?.lat, lon: state.me?.lon, acc: state.me?.acc }
+        : null,
+    members: state.locked ? [] : sortMembers(members(), now),
+    settings: state.settings,
+    unread: state.locked ? 0 : chat.unread(),
+    statusOf: (r) => displayStatus(r, now),
+    placeOf: (id) => placeTracker.placeFor(id)?.name || null,
+    unreadOf: (id) => (state.locked ? 0 : chat.unread(id)),
+  });
+}
+
+let engineTimer = null;
+let engineLast = "";
+function scheduleEngineState() {
+  if (engineTimer || typeof native()?.onEngineState !== "function") return;
+  engineTimer = setTimeout(() => {
+    engineTimer = null;
+    try {
+      const json = JSON.stringify(engineSnapshot());
+      if (json === engineLast) return;
+      engineLast = json;
+      native().onEngineState(json);
+    } catch (e) {
+      window.__starlingErrors.push(`engine: ${String(e)}`);
+    }
+  }, 250);
+}
+
+const engineHandlers = {
+  "share.toggle": () => onShareToggle(),
+  "sos.fire": () => fireSos(),
+  "sos.cancel": () => (state.sosActive ? doCheckin() : undefined),
+  checkin: () => doCheckin(),
+  "member.focus": ({ id }) => focusMember(id),
+  "chat.open": ({ id }) => (id ? openChatWith(id) : openChat()),
+  "settings.set": ({ key, value }) => onSettingChange(key, value),
+  "settings.open": () => openSettings(),
+};
+
+globalThis.__bliskoEngine = {
+  snapshot: () => JSON.stringify(engineSnapshot()),
+  command: (name, args) => runCommand(engineHandlers, String(name), args).then((r) => JSON.stringify(r)),
+};
+
 if (debugHooks()) window.__starlingApi = api;
 
 // The internals the automated checks drive directly, because the alternative

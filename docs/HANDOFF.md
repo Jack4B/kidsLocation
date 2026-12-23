@@ -6,6 +6,14 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R2-4: warstwa silnika pod interfejs Compose
+
+- Decyzja właściciela (2026-12-23): Compose z silnikiem JS w tle; logika, klucze i protokół zostają w JS. Właściciel: „Nie czekamy na żadne recenzje, działaj Sam”, więc PR-y do `wydanie/2.0` scalam bez [Forge]; do `main` dopiero gotowe 2.0, po pytaniu do właściciela.
+- Zrobiono: `starling/app/js/engine.js` (czyste funkcje): `buildSnapshot` buduje prosty stan dla ekranów natywnych (krąg, osoby, pozycje, bateria, status, miejsce, nieprzeczytane, wybrane ustawienia), bez kluczy, linków, adresu relaya i treści czatu. `runCommand` przyjmuje tylko nazwane polecenia (`share.toggle`, `sos.fire`, `sos.cancel`, `checkin`, `member.focus`, `chat.open`, `settings.set`, `settings.open`) i sprawdza argumenty (id 32 hex, lista dozwolonych ustawień z wartościami). `main.js`: `engineSnapshot()`, wysyłka do opakowania po `render()` (najwyżej 4 razy na sekundę, tylko po zmianie) przez `StarlingNative.onEngineState`, `globalThis.__bliskoEngine` z `snapshot()` i `command()`. Android: `Engine.kt` trzyma ostatni stan i słuchaczy, `Engine.command()` woła stronę przez `PageHost.eval` z `JSONObject.quote`. `StarlingBridge.onEngineState`. `sw.js` v67 z `/js/engine.js`.
+- Czego nie zrobiono: żadnego ekranu Compose (następny krok R2-2/R2-5). Kotlin nie kompilowany lokalnie (brak Android SDK), sprawdzi CI.
+- Testy przed zmianą: 1324, 1290 zaliczone, 0 błędów, 34 pominięte. Po zmianie: 1330, 1296 zaliczone, 0 błędów, 34 pominięte (nowy `test/engine.test.mjs`, 6 testów). `check-clean.sh` i `check-notification-privacy.sh` czyste. Na telefonie nic się nie zmienia w wyglądzie.
+- Następny krok: R2-5 powłoka Compose (zależności Compose, MainActivity z ekranem ustawień R2-2 w Compose, reszta w WebView).
+
 ## 2026-12-23, Claude, R2-0: porządki po Starlingu (gałąź `wydanie/2.0`)
 
 - Zrobiono: usunięto pliki niepotrzebne Blisko: `starling/fastlane/` (opisy sklepów), `starling/docs/fdroid/`, `starling/docs/play-listing.md`, wdrożenie Cloudflare (`relay/deploy.sh`, `relay/wrangler.toml`, skrypt `deploy` w `package.json`), nieaktywne CI i szablony upstreamu (`starling/.github/`), `CONTRIBUTING.md` i `SECURITY.md` upstreamu. `starling/README.md` (419 linii po angielsku) zastąpiony krótkim polskim opisem z wzmianką, że Blisko bazuje na Starlingu (GPL-3.0-or-later). `LICENSE`, `CHANGELOG.md` i noty w plikach zostają. `relay/d1sqlite.mjs` zostaje, bo używa go `relay/server.mjs` na CT8.

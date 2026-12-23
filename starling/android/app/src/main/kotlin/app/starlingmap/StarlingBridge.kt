@@ -32,6 +32,10 @@ class StarlingBridge(private val app: Context) {
     @JavascriptInterface
     fun platform(): String = "android"
 
+    // The page's plain snapshot for native screens (see Engine.kt).
+    @JavascriptInterface
+    fun onEngineState(json: String) = Engine.publish(json)
+
     @JavascriptInterface
     fun version(): String = runCatching {
         app.packageManager.getPackageInfo(app.packageName, 0).versionName

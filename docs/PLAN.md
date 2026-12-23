@@ -135,12 +135,12 @@ trafiają do `wydanie/2.0`, do `main` tylko gotowe wydanie.
 
 | ID | Zadanie | Autor | Recenzja | Stan |
 |---|---|---|---|---|
-| R2-0 | Porządki: usunięcie plików po Starlingu niepotrzebnych Blisko (sklepy, Cloudflare, CI i szablony upstreamu), krótki README z wzmianką o Starlingu | C | Forge | PR otwarty |
+| R2-0 | Porządki: usunięcie plików po Starlingu niepotrzebnych Blisko (sklepy, Cloudflare, CI i szablony upstreamu), krótki README z wzmianką o Starlingu | C | Forge | Scalone (PR #46) |
 | R2-1 | Aktualizacja aplikacji z ustawień (pobranie, sprawdzenie podpisu, instalacja) | C | Forge | Czeka na wybór źródła |
 | R2-2 | Nowy układ ustawień w sześciu grupach | C | Forge | Do zrobienia |
 | R2-3 | Lokalna historia 30 dni (zaszyfrowana na telefonie) | C | Forge | Do zrobienia |
-| R2-4 | Warstwa silnika JS dla interfejsu natywnego | C | Forge | Czeka na decyzję o Compose |
-| R2-5 | Powłoka Compose: mapa, ustawienia, historia | C | Forge | Czeka na decyzję o Compose |
+| R2-4 | Warstwa silnika JS dla interfejsu natywnego (`engine.js`, `Engine.kt`) | C | właściciel: bez recenzji | PR otwarty |
+| R2-5 | Powłoka Compose: mapa, ustawienia, historia (decyzja: Compose z silnikiem JS w tle) | C | właściciel: bez recenzji | Do zrobienia |
 | R2-6 | Niebezpieczne zdarzenia (wypadek, upadek) i alerty dziecka bez zmiany protokołu | C | Forge | Do zrobienia |
 
 ## Co celowo jest poza zakresem
