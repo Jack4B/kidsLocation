@@ -6,6 +6,14 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-23, Claude, R2-5a: lista rodziny w Compose
+
+- Testy przed: 1347, 1313 ok, 0 błędów. Po: 1349, 1315 ok, 0 błędów, 34 pominięte.
+- `ui/FamilyActivity.kt`: karty osób (status, miejsce, kiedy, bateria, dopisek), przyciski Mapa, Historia, Czat. SOS na górze listy w czerwonej karcie. Na górze karta udostępniania.
+- Wejście: nowy przycisk na mapie (ikona osób) i „Lista rodziny” w ustawieniach.
+- Podział reszty R2-5: (b) ekran główny Compose z mapą Leaflet w WebView pod spodem i szklanym panelem zamiast webowego arkusza, za przełącznikiem „Nowy ekran główny”; (c) czat i miejsca w Compose. Mapa natywna (MapLibre) dopiero po testach na telefonie, bo zmienia źródło kafelków.
+- Na telefonie: na mapie dotknij ikony osób, sprawdź listę, „Mapa” wraca do mapy na tej osobie.
+
 ## 2026-12-23, Claude, R2-6 część 2: wyłączona lokalizacja
 
 - Testy przed: 1346, 1312 ok, 0 błędów. Po: 1347, 1313 ok, 0 błędów, 34 pominięte.

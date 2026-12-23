@@ -7,6 +7,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
+import app.starlingmap.ui.FamilyActivity
 import app.starlingmap.ui.HistoryActivity
 import app.starlingmap.ui.SettingsActivity
 import org.json.JSONObject
@@ -44,6 +45,10 @@ class StarlingBridge(private val app: Context) {
     // A possible crash or fall nobody answered (R2-6): the kind, once, or "".
     @JavascriptInterface
     fun takeDanger(): String = Danger.take(app)
+
+    // The circle at a glance (R2-5).
+    @JavascriptInterface
+    fun openFamily() = ui { a -> a.startActivity(android.content.Intent(a, FamilyActivity::class.java)) }
 
     // Travel history (R2-3), for one member or the first one of the day.
     @JavascriptInterface

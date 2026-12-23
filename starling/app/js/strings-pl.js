@@ -719,6 +719,7 @@ export const pl = {
   "Kilometers": "Kilometry",
   "Miles": "Mile",
   "Show everyone": "Pokaż wszystkich",
+  "Family list": "Lista rodziny",
   "Use the map center": "Użyj środka mapy",
   "At {place} since {time}": "W miejscu: {place} od {time}",
   "Here now: {names}": "Teraz tutaj: {names}",
