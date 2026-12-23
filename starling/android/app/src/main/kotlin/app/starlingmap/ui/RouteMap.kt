@@ -2,6 +2,7 @@ package app.starlingmap.ui
 
 import android.annotation.SuppressLint
 import android.view.MotionEvent
+import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -40,6 +41,8 @@ internal fun RouteMap(data: String, look: Pair<Long, Long>?) {
         factory = { ctx ->
             val loader = WebViewAssetLoader.Builder().addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(ctx)).build()
             WebView(ctx).apply {
+                // Left to wrap its content, a WebView tells the page its height is zero.
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 with(settings) {
                     javaScriptEnabled = true
                     allowFileAccess = false
