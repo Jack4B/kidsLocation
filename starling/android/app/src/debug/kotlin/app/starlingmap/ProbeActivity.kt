@@ -33,10 +33,10 @@ class ProbeActivity : Activity() {
     w.loadUrl("https://appassets.androidplatform.net/x.html") }
   companion object { val PAGE = """<script>
 const enc=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');let v;const S=crypto.subtle;
-window.back=async s=>{const p=await S.importKey('raw',v.pk,{name:'Ed25519'},false,['verify']);const d=Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));N.err('kotlin sig verifies in page='+await S.verify({name:'Ed25519'},p,d,new TextEncoder().encode('back')))};
+window.back=async s=>{const p=await S.importKey('raw',v.pk,window.P,false,['verify']);const d=Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));N.err('kotlin sig verifies in page='+await S.verify(window.P,p,d,new TextEncoder().encode('back')))};
 (async()=>{try{const db=await new Promise((r,j)=>{const o=indexedDB.open('probe'+Date.now(),1);o.onupgradeneeded=()=>o.result.createObjectStore('kv');o.onsuccess=()=>r(o.result);o.onerror=j});
-const a=await S.generateKey({name:'Ed25519'},false,['sign','verify']),d=await S.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
+let P={name:'Ed25519'},a;try{a=await S.generateKey(P,false,['sign','verify'])}catch{P={name:'ECDSA',namedCurve:'P-256',hash:'SHA-256'};a=await S.generateKey(P,false,['sign','verify'])}window.P=P;const d=await S.generateKey({name:'ECDH',namedCurve:'P-256'},false,['deriveBits']);
 v={alg:'ed25519',privateKey:a.privateKey,ecdhPrivate:d.privateKey,pk:new Uint8Array(await S.exportKey('raw',a.publicKey)),epk:new Uint8Array(await S.exportKey('raw',d.publicKey))};
 for(let n=1;n<4;n++){await new Promise((r,j)=>{const t=db.transaction('kv','readwrite',{durability:'strict'});t.objectStore('kv').put(v,'identity');t.oncomplete=r;t.onerror=j});
-N.done(JSON.stringify({n,pk:enc(v.pk),epk:enc(v.epk),sig:enc(await S.sign({name:'Ed25519'},v.privateKey,new TextEncoder().encode('probe')))}));await new Promise(r=>setTimeout(r,4000))}}catch(e){N.err(String(e))}})()</script>""" }
+N.done(JSON.stringify({n,pk:enc(v.pk),epk:enc(v.epk),sig:enc(await S.sign(P,v.privateKey,new TextEncoder().encode('probe')))}));await new Promise(r=>setTimeout(r,4000))}}catch(e){N.err(String(e))}})()</script>""" }
 }
