@@ -162,8 +162,13 @@ trafiają do `wydanie/2.0`, do `main` tylko gotowe wydanie.
 | R6-1 | Nowy PIN rodzica ustawiany z telefonu rodzica | C | właściciel: bez recenzji | Scalone (PR #64) |
 | R7-1 | Mapa bez starego wyglądu: ostrzeżenia, SOS i cała karta osoby w nowym panelu | C | właściciel: bez recenzji | Scalone (PR #65) |
 | R7-2 | Dokładniejsza pozycja w domu | C | właściciel: bez recenzji | Scalone (PR #65) |
-| R8-1 | Osoby w jednym miejscu jako jedna pinezka z liczbą, rozsuwana dotknięciem | C | właściciel: bez recenzji | PR otwarty |
-| R8-2 | Porządki: strona reklamowa Starlinga, martwy kod, demo w nowym panelu | C | właściciel: bez recenzji | PR otwarty |
+| R8-1 | Osoby w jednym miejscu jako jedna pinezka z liczbą, rozsuwana dotknięciem | C | właściciel: bez recenzji | Scalone (PR #66) |
+| R8-2 | Porządki: strona reklamowa Starlinga, martwy kod, demo w nowym panelu | C | właściciel: bez recenzji | Scalone (PR #66) |
+| K1 | Silnik w Kotlinie: szyfrowanie i zasady kręgu na tych samych wektorach, jeszcze nieużywany | C | właściciel: bez recenzji | PR otwarty |
+| K2 | Sieć i wysyłanie w tle w Kotlinie, przejęcie tożsamości, stary silnik jako zapas | C | właściciel: test na dwóch telefonach | Do zrobienia |
+| K3 | Czat i miejsca w Kotlinie | C | właściciel: bez recenzji | Do zrobienia |
+| K4 | Mapa w Kotlinie | C | właściciel: bez recenzji | Do zrobienia |
+| K5 | Usunięcie ukrytej strony, demo i starego panelu (dotyka też `ios/`, D3) | C | właściciel | Do zrobienia |
 
 ## Co celowo jest poza zakresem
 
