@@ -1,5 +1,6 @@
 package app.starlingmap
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -10,8 +11,11 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.media.ToneGenerator
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -31,6 +35,12 @@ object Find {
     var lost by mutableStateOf<Lost?>(null)
         private set
 
+    // For the sharing report: when this phone last rang, and what it played.
+    @Volatile var lastRingAt = 0L
+        private set
+    @Volatile var lastSound = ""
+        private set
+
     const val ACTION_QUIET = "app.starlingmap.FIND_QUIET"
     private const val RING_MS = 3 * 60_000L
     private const val CHANNEL = "starling-find"
@@ -41,6 +51,7 @@ object Find {
 
     private val main = Handler(Looper.getMainLooper())
     private var player: MediaPlayer? = null
+    private var tone: ToneGenerator? = null
     private val timeout = Runnable { app?.let { quiet(it) } }
     private var app: Context? = null
 
@@ -54,7 +65,8 @@ object Find {
             main.removeCallbacks(timeout)
             main.postDelayed(timeout, RING_MS)
             louder(c)
-            if (player == null) play(c)
+            lastRingAt = SystemClock.elapsedRealtime()
+            if (player == null && tone == null) play(c)
             post(c, RING_ID, c.getString(R.string.find_ring_title), c.getString(R.string.find_ring_text, who), true)
         }
     }
@@ -64,8 +76,7 @@ object Find {
         main.post {
             val c = ctx.applicationContext
             main.removeCallbacks(timeout)
-            player?.let { p -> runCatching { p.stop() }; p.release() }
-            player = null
+            silence()
             restoreVolume(c)
             cancel(c, RING_ID)
             if (ringing != null) tell(c, "globalThis.__bliskoPhone && __bliskoPhone('quiet')")
@@ -118,21 +129,60 @@ object Find {
         else post(c, LOST_ID, c.getString(R.string.find_lost_title), listOf(c.getString(R.string.find_lost_text, l.tel), l.text).filter { it.isNotEmpty() }.joinToString("\n"), false)
     }
 
+    // A theme's alarm sound may be missing or closed to other apps, so the next one is tried,
+    // and in the end a tone the phone makes itself.
     private fun play(c: Context) {
-        val uri = RingtoneManager.getActualDefaultRingtoneUri(c, RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE) ?: return
-        player = runCatching {
-            MediaPlayer().apply {
-                // Alarm usage sounds on a muted phone and through Do Not Disturb.
-                setAudioAttributes(
-                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
-                )
-                setDataSource(c, uri)
-                isLooping = true
-                prepare()
-                start()
+        val sounds = listOf(
+            "alarm" to RingtoneManager.getActualDefaultRingtoneUri(c, RingtoneManager.TYPE_ALARM),
+            "ringtone" to RingtoneManager.getActualDefaultRingtoneUri(c, RingtoneManager.TYPE_RINGTONE),
+            "system" to RingtoneManager.getValidRingtoneUri(c),
+        )
+        for ((name, uri) in sounds) {
+            player = open(c, uri ?: continue) ?: continue
+            lastSound = name
+            return
+        }
+        beep()
+    }
+
+    private fun open(c: Context, uri: Uri): MediaPlayer? {
+        val p = MediaPlayer()
+        return runCatching {
+            // Alarm usage sounds on a muted phone and through Do Not Disturb.
+            p.setAudioAttributes(
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+            )
+            p.setDataSource(c, uri)
+            p.isLooping = true
+            p.setOnErrorListener { broken, _, _ ->
+                if (player === broken) {
+                    player = null
+                    broken.release()
+                    beep()
+                }
+                true
             }
+            p.prepare()
+            p.start()
+            p
+        }.getOrElse {
+            p.release()
+            null
+        }
+    }
+
+    private fun beep() {
+        tone = runCatching {
+            ToneGenerator(AudioManager.STREAM_ALARM, ToneGenerator.MAX_VOLUME).apply { startTone(ToneGenerator.TONE_SUP_BUSY) }
         }.getOrNull()
+        lastSound = if (tone != null) "tone" else "none"
+    }
+
+    private fun silence() {
+        player?.let { p -> runCatching { p.stop() }; p.release() }
+        player = null
+        tone?.let { t -> runCatching { t.stopTone() }; t.release() }
+        tone = null
     }
 
     private fun louder(c: Context) {
@@ -186,7 +236,10 @@ object Find {
             )
             n.addAction(0, c.getString(R.string.find_ring_stop), stop)
         }
-        runCatching { nm.notify(id, n.build()) }
+        val built = n.build()
+        // Vibrates until someone answers, where the phone lets notifications vibrate.
+        if (ring) built.flags = built.flags or Notification.FLAG_INSISTENT
+        runCatching { nm.notify(id, built) }
     }
 }
 

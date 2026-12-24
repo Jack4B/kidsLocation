@@ -284,3 +284,11 @@ test("the report says how the app last died and how the share stopped, in fixed 
   assert.match(text, /App process exit: unknown, /);
   assert.doesNotMatch(text, /[<>@"]x|q"\\"/);
 });
+
+test("the report says when the phone last listened and rang, and with what sound", () => {
+  const now = Date.UTC(2026, 9, 5, 12, 0);
+  const report = (over) => shareReport({ h: { ...HEALTHY, listens: 7, lastListenMs: 90000, ringSound: "alarm", ringMs: 300000, ...over }, page: { version: "2.7.2" }, now });
+  assert.match(report({}), /Woken to hear the circle: 7 times, last 1 min ago\nLast ring on this phone: 5 min ago, sound alarm/);
+  assert.match(report({ ringMs: null, ringSound: "" }), /Last ring on this phone: never\n/);
+  assert.match(report({ ringSound: "content://x" }), /sound unknown/);
+});

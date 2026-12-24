@@ -6,6 +6,19 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-24, Claude, K2-1b: głośne wezwanie (2.7.2)
+
+- Testy JS przed: 1383, 1349 ok, 0 błędów, 34 pominięte. Po: 1386, 1352 ok, 0 błędów, 34 pominięte.
+- Właściciel: „To dzwonienie alarmowe coś nie działa”.
+- Przyczyna: od 2.3 usługa budzi stronę co 2 minuty sygnałem `listen`, ale `geo.js` go nie znał i wyrzucał. Strona odpowiadała „gotowe”, więc telefon od razu zasypiał bez sprawdzenia wezwań. E2E wołał `__bliskoListen` wprost, z pominięciem tej drogi, dlatego tego nie wykrył.
+- Nowy test w `geo.test.mjs` bierze listę sygnałów z `LocationService.kt` i sprawdza, że strona rozumie każdy.
+- Druga usterka: budzenie było pomijane, gdy odczyt pozycji przyszedł w ostatnich 30 sekundach, choć większość odczytów niczego nie wysyła. Trzecia: odpytanie po obudzeniu było pomijane, gdy poprzednie było niedawno, i nie czekało na to, które już trwa (`poller.listen`).
+- Dźwięk (`Find.kt`): budzik telefonu, dzwonek, dowolny dźwięk systemu, na końcu ton z samego telefonu, do tego powiadomienie wibruje do skutku. Bez nowych uprawnień. Wcześniej błąd pierwszego dźwięku oznaczał ciszę.
+- Android 17 ogranicza dźwięk w tle, ale nie aplikacji z działającą usługą, a wezwanie działa tylko podczas udostępniania. Sprawdzone tylko w dokumentacji.
+- Raport ma wiersze `Woken to hear the circle` i `Last ring on this phone`.
+- Niesprawdzone: prawdziwe telefony, zużycie baterii.
+- Na telefonie: zaktualizuj oba, zablokuj drugi na 10 minut, potem na mapie wybierz osobę, „Telefon”, „Zadzwoń głośno”. Powinien zadzwonić w ciągu około 2 minut.
+
 ## 2026-12-24, Claude, K2-1a: telefon, który wysyła co 5 minut, mówi o tym (2.7.1)
 
 - Testy JS przed: 1381, 1347 ok, 0 błędów, 34 pominięte. Po: 1383, 1349 ok, 0 błędów, 34 pominięte.

@@ -3,7 +3,8 @@
 // geolocation at all.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { geoPermissionState } from "../app/js/geo.js";
+import { readFileSync } from "node:fs";
+import { geoPermissionState, startWatch } from "../app/js/geo.js";
 
 function withNavigator(nav, fn) {
   const had = "navigator" in globalThis;
@@ -45,4 +46,23 @@ test("geoPermissionState: a query() rejection still resolves, not throws", async
       assert.equal(await geoPermissionState(), "unknown");
     }
   );
+});
+
+// 2.3 to 2.7.1 lost "listen" here, so a call or a message waited for the page's own timers.
+test("every signal the Android service sends reaches the page, and the answer comes after it", () => {
+  const svc = readFileSync(new URL("../android/app/src/main/kotlin/app/starlingmap/LocationService.kt", import.meta.url), "utf8");
+  const sent = [...new Set([...svc.matchAll(/put\("(\w+)", true\)/g)].map((m) => m[1]))].filter((k) => k !== "stopped");
+  assert.ok(sent.includes("listen") && sent.includes("tick") && sent.includes("checkin"), sent.join());
+  globalThis.StarlingNative = { platform: () => "android", startLocation() {}, stopLocation() {} };
+  try {
+    for (const kind of sent) {
+      const got = [];
+      const stop = startWatch(() => got.push("fix"), () => got.push("error"), { onSignal: (s) => got.push(s), afterEach: () => got.push("answered") });
+      globalThis.__starlingFix(JSON.stringify({ [kind]: true }));
+      assert.deepEqual(got, [{ [kind]: true }, "answered"]);
+      stop();
+    }
+  } finally {
+    delete globalThis.StarlingNative;
+  }
 });

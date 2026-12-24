@@ -97,6 +97,7 @@ const release = shaped(/^[A-Za-z0-9]{1,12}(\.\d{1,2}){0,2}$/);
 const device = shaped(/^[A-Za-z0-9 ()+_/-]{1,60}$/);
 const webview = shaped(/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+ \d{1,4}(\.\d{1,6}){0,4}$/);
 const oneOf = (...words) => (v) => (words.includes(v) ? v : "unknown");
+const ringWord = oneOf("alarm", "ringtone", "system", "tone", "none");
 const batteryWord = oneOf("unrestricted", "optimized", "restricted");
 const BACKGROUND_WORDS = {
   granted: "allowed",
@@ -226,6 +227,10 @@ export function shareReport({ h, page, now }) {
       lines.push(`Motion sensor: fired ${num(h.motionTriggers)} times, ${num(h.probes)} single fixes asked, ${num(h.probeFixes)} answered, left still mode ${num(h.stillExits)} times`);
     }
     lines.push(`Page frozen during shares: ${num(h.freezes)} times, woken ${num(h.nudges)} times, last answered ${age(h.lastPulseMs)}`);
+    if ("listens" in h) {
+      lines.push(`Woken to hear the circle: ${num(h.listens)} times, last ${age(h.lastListenMs)}`);
+      lines.push(`Last ring on this phone: ${age(h.ringMs)}${h.ringMs != null ? `, sound ${ringWord(h.ringSound)}` : ""}`);
+    }
     if ("courierReady" in h) {
       const why = typeof h.courierTrouble === "string" && /^(keys|handover|chain|network|relay \d{3})$/.test(h.courierTrouble) ? `, trouble: ${h.courierTrouble}` : "";
       lines.push(`Kotlin engine: ${h.courierReady ? "ready" : "not ready"}, ${num(h.courierSent)} sent for a silent page, ${num(h.courierFailed)} failed${why}`);

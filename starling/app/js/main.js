@@ -3675,7 +3675,7 @@ async function listenNow(fresh = false) {
   if (!sendBusy) {
     sendBusy++;
     try {
-      await (fresh ? poller?.pollNow() : poller?.coalesce?.());
+      await (fresh ? poller?.pollNow() : poller?.listen?.());
       await phoneTick();
     } catch (e) {
       window.__starlingErrors.push(`listen: ${String(e)}`);

@@ -629,6 +629,31 @@ test("still and hidden in the wrapper polls once a minute, never when someone is
   assert.equal(pollDelay(true, false, true), 10000);
 });
 
+test("woken to listen, the page polls whatever the pace, and waits for a poll already on its way", async () => {
+  const calls = [];
+  const restore = stubGlobals([{ members: [] }], calls);
+  const realNow = Date.now;
+  globalThis.StarlingNative = { platform: () => "android", windowShown: () => false };
+  try {
+    globalThis.document.visibilityState = "hidden";
+    let read = 0;
+    const poller = createPoller({ channelId: CHANNEL, roster: { async ingest() { await new Promise((r) => setTimeout(r, 20)); read++; } }, isStill: () => true });
+    poller.start();
+    await poller.listen();
+    assert.deepEqual([calls.length, read], [1, 1], "the poll on its way was waited for, not repeated");
+    await poller.listen();
+    assert.equal(calls.length, 1, "nothing new so soon");
+    Date.now = () => realNow() + 12000;
+    await poller.listen();
+    assert.deepEqual([calls.length, read], [2, 2], "12 s on a 60 s pace: coalesce would skip it");
+    poller.stop();
+  } finally {
+    Date.now = realNow;
+    delete globalThis.StarlingNative;
+    restore();
+  }
+});
+
 test("a hidden post listens in the same wake unless a poll is already due, and a visible one never does", async () => {
   const calls = [];
   const restore = stubGlobals([{ members: [] }], calls);
