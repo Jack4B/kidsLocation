@@ -1,5 +1,6 @@
 package app.starlingmap
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -15,8 +16,6 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.os.VibrationEffect
-import android.os.Vibrator
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -68,7 +67,6 @@ object Find {
             louder(c)
             lastRingAt = SystemClock.elapsedRealtime()
             if (player == null && tone == null) play(c)
-            shake(c)
             post(c, RING_ID, c.getString(R.string.find_ring_title), c.getString(R.string.find_ring_text, who), true)
         }
     }
@@ -78,7 +76,7 @@ object Find {
         main.post {
             val c = ctx.applicationContext
             main.removeCallbacks(timeout)
-            silence(c)
+            silence()
             restoreVolume(c)
             cancel(c, RING_ID)
             if (ringing != null) tell(c, "globalThis.__bliskoPhone && __bliskoPhone('quiet')")
@@ -180,22 +178,11 @@ object Find {
         lastSound = if (tone != null) "tone" else "none"
     }
 
-    private fun silence(c: Context) {
+    private fun silence() {
         player?.let { p -> runCatching { p.stop() }; p.release() }
         player = null
         tone?.let { t -> runCatching { t.stopTone() }; t.release() }
         tone = null
-        runCatching { vibrator(c)?.cancel() }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun vibrator(c: Context) = c.getSystemService(Vibrator::class.java)
-
-    // Not left to the notification: it vibrates once, and not at all on a muted phone.
-    @Suppress("DEPRECATION")
-    private fun shake(c: Context) {
-        val usage = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
-        runCatching { vibrator(c)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 700, 300), 0), usage) }
     }
 
     private fun louder(c: Context) {
@@ -249,7 +236,10 @@ object Find {
             )
             n.addAction(0, c.getString(R.string.find_ring_stop), stop)
         }
-        runCatching { nm.notify(id, n.build()) }
+        val built = n.build()
+        // Vibrates until someone answers, where the phone lets notifications vibrate.
+        if (ring) built.flags = built.flags or Notification.FLAG_INSISTENT
+        runCatching { nm.notify(id, built) }
     }
 }
 

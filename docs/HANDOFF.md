@@ -13,7 +13,7 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 - Przyczyna: od 2.3 usługa budzi stronę co 2 minuty sygnałem `listen`, ale `geo.js` go nie znał i wyrzucał. Strona odpowiadała „gotowe”, więc telefon od razu zasypiał bez sprawdzenia wezwań. E2E wołał `__bliskoListen` wprost, z pominięciem tej drogi, dlatego tego nie wykrył.
 - Nowy test w `geo.test.mjs` bierze listę sygnałów z `LocationService.kt` i sprawdza, że strona rozumie każdy.
 - Druga usterka: budzenie było pomijane, gdy odczyt pozycji przyszedł w ostatnich 30 sekundach, choć większość odczytów niczego nie wysyła. Trzecia: odpytanie po obudzeniu było pomijane, gdy poprzednie było niedawno, i nie czekało na to, które już trwa (`poller.listen`).
-- Dźwięk (`Find.kt`): budzik telefonu, dzwonek, dowolny dźwięk systemu, na końcu ton z samego telefonu, do tego wibracje (nowe uprawnienie `VIBRATE`). Wcześniej błąd pierwszego dźwięku oznaczał ciszę.
+- Dźwięk (`Find.kt`): budzik telefonu, dzwonek, dowolny dźwięk systemu, na końcu ton z samego telefonu, do tego powiadomienie wibruje do skutku. Bez nowych uprawnień. Wcześniej błąd pierwszego dźwięku oznaczał ciszę.
 - Android 17 ogranicza dźwięk w tle, ale nie aplikacji z działającą usługą, a wezwanie działa tylko podczas udostępniania. Sprawdzone tylko w dokumentacji.
 - Raport ma wiersze `Woken to hear the circle` i `Last ring on this phone`.
 - Niesprawdzone: prawdziwe telefony, zużycie baterii.
