@@ -6,6 +6,17 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-24, Claude, K2-1a: telefon, który wysyła co 5 minut, mówi o tym (2.7.1)
+
+- Testy JS przed: 1381, 1347 ok, 0 błędów, 34 pominięte. Po: 1383, 1349 ok, 0 błędów, 34 pominięte.
+- Raporty właściciela z trzech telefonów na 2.7.0: silnik w Kotlinie wszędzie gotowy (odczyt kluczy działa na prawdziwych telefonach, Android 14, 16 i 17), 0 wysyłek, bo strona za każdym razem dała się obudzić.
+- Telefon dziecka: 1 pozycja w 2 minuty, tylko odczyty `fused`, „Steady sending is on”. To tempo „co 5 minut” z równym wysyłaniem: bez GPS i bez wysyłki w ruchu. Oba ustawienia były schowane w starych ustawieniach.
+- Prawdopodobne źródło tempa: przycisk „Co 5 minut” na karcie słabej baterii zmieniał je na stałe. Teraz wraca do „na żywo” od 30% baterii.
+- Ustawienia, Udostępnianie: „Wysyłaj pozycję” i „Równe odstępy”. Karta na mapie „Twoja rodzina widzi Cię z opóźnieniem” z przyciskiem „Wysyłaj na żywo”.
+- Poprawka: natywne ustawienia pokazywały dokładność domyślną zamiast dokładności kręgu.
+- Raport ma wiersz `Sends every`.
+- Na telefonie: na telefonie dziecka otwórz Blisko i dotknij „Wysyłaj na żywo”.
+
 ## 2026-12-24, Claude, K2-1: Kotlin wysyła położenie za uśpioną stronę (2.7.0)
 
 - Testy JS przed: 1381, 1347 ok, 0 błędów, 34 pominięte. Po: 1381, 1347 ok, 0 błędów, 34 pominięte. Testy Kotlina: 30, zielone. E2E `native_home` z nowym sprawdzeniem przekazania i cofnięcia.

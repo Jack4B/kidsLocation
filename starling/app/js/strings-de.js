@@ -1046,4 +1046,8 @@ export const de = {
   "Coming now": "Komme gleich",
   "I'm OK": "Mir geht es gut",
   "Call me": "Ruf mich an",
+  "Your family sees you with a delay": "Deine Familie sieht dich verzögert",
+  "This phone sends its position only every {n}, even while moving.": "Dieses Telefon sendet seine Position nur alle {n}, auch unterwegs.",
+  "Send live": "Live senden",
+  "Keep it": "So lassen",
 };

@@ -229,6 +229,9 @@ const state = {
     theme: "auto",
     wakeLock: false,
     history: "default", // an id from ratchet.js HISTORY_CHOICES
+    cadence: 15, // shown to the native settings; each circle keeps its own
+    batterySlow: false, // sending slowed down for a low battery, undone once it is charged
+    slowNoted: false, // the person was asked about slow sending and kept it
     steady: false, // post on a fixed cadence whether or not you have moved
     stillSave: true, // let the wrapper slow down while the phone lies still; never with steady
     stillDefault: 1, // 1 once the on-by-default change has been applied to this device's saved settings
@@ -1208,7 +1211,7 @@ function alertItems() {
       title: t("Your battery is at {pct}%", { pct: Math.max(1, Math.round(ownBat * 100)) }),
       text: t("Sending every 5 minutes instead of every 15 seconds makes it last longer. An SOS still goes out every 15 seconds."),
       actions: [
-        { label: "Every 5 minutes", variant: "btn-primary", testid: "alert-own-battery-slow", onClick: () => onSettingChange("cadence", 300) },
+        { label: "Every 5 minutes", variant: "btn-primary", testid: "alert-own-battery-slow", onClick: slowForBattery },
         {
           label: "Not now",
           testid: "alert-own-battery-later",
@@ -1217,6 +1220,20 @@ function alertItems() {
             render();
           },
         },
+      ],
+    });
+  }
+
+  // A pace picked once and forgotten looks like a broken app to the family.
+  if (state.sharing && !state.sosActive && !state.demo && !state.settings.batterySlow && !state.settings.slowNoted && (activeCadence() > 15 || state.settings.steady)) {
+    items.push({
+      id: "own-slow",
+      kind: "warn",
+      title: t("Your family sees you with a delay"),
+      text: t("This phone sends its position only every {n}, even while moving.", { n: activeCadence() === 15 ? "15 s" : `${activeCadence() / 60} min` }),
+      actions: [
+        { label: "Send live", variant: "btn-primary", testid: "alert-own-slow-live", onClick: sendLive },
+        { label: "Keep it", testid: "alert-own-slow-keep", onClick: () => onSettingChange("slowNoted", true) },
       ],
     });
   }
@@ -6449,7 +6466,11 @@ async function onSettingChange(key, value) {
     // own pair and the device-wide default no longer speaks for it.
     state.circleShare = packShare({ precision: activePrecision(), cadence: activeCadence(), [key]: value });
     if (state.gen) await dbSet("circleShare", state.circleShare);
-    if (key === "cadence") applyCadence();
+    if (key === "cadence") {
+      // Whoever picks a pace by hand owns it; the battery no longer does.
+      if (state.settings.batterySlow) await onSettingChange("batterySlow", false);
+      applyCadence();
+    }
     if (key === "precision" && state.sharing && !state.demo) sendLoc(true);
   } else {
     state.settings = { ...state.settings, [key]: value };
@@ -6545,6 +6566,17 @@ async function panic() {
 function applyCadence() {
   pushCadence();
   rearmShareTimer();
+}
+
+async function slowForBattery() {
+  await onSettingChange("cadence", 300);
+  await onSettingChange("batterySlow", true);
+}
+
+async function sendLive() {
+  if (state.settings.steady) await onSettingChange("steady", false);
+  await onSettingChange("cadence", 15);
+  sendLoc(true);
 }
 
 function rearmShareTimer() {
@@ -7682,6 +7714,7 @@ function buildShareReport() {
       fixes: fixGate.stats(),
       customRelay: !!state.relay,
       childMode: !!shareGuard,
+      cadence: activeCadence(),
       still: state.settings.stillSave !== true ? "off" : state.settings.steady ? "steady" : state.sosActive ? "sos" : "on",
     },
     now: Date.now(),
@@ -7987,6 +8020,8 @@ async function sendMsg(type, { share = true } = {}) {
     fields.bat = bat;
     ownBat = bat;
     if (bat > 0.25) ownBatHidden = false;
+    // Slowed down for a low battery, so back to normal once it is charged. After this post.
+    if (bat >= 0.3 && state.settings.batterySlow) setTimeout(() => onSettingChange("cadence", 15).catch(() => {}), 0);
   }
   // An SOS that ended, a goodbye: nothing older may be repeated after it.
   if (type !== "loc" && type !== "sos") courierStop();
@@ -9258,7 +9293,7 @@ function engineSnapshot() {
         : null,
     profile: state.locked || !state.identity ? null : { ...state.profile, hue: myHue() },
     members: state.locked ? [] : sortMembers(members(), now),
-    settings: state.settings,
+    settings: { ...state.settings, precision: activePrecision(), cadence: activeCadence() },
     unread: state.locked ? 0 : chat.unread(),
     statusOf: (r) => displayStatus(r, now),
     placeOf: (id) => placeTracker.placeFor(id)?.name || null,

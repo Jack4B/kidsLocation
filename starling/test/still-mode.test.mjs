@@ -397,3 +397,46 @@ test("the page reads the still signal from the wrapper and nothing else", () => 
   assert.match(main, /const stillAllowed = \(\) => state\.settings\.stillSave === true && !state\.settings\.steady && !state\.sosActive;/);
   assert.match(main, /native\(\)\?\.setShareCadence\?\.\(circleCadenceS\(\)\)/, "the wrapper's heartbeat never takes the still pace");
 });
+
+test("a slow or steady share says so once, and one tap puts it back to live", async () => {
+  await sharing({ cadence: 300, steady: true });
+  state.settings = { ...state.settings, slowNoted: false, batterySlow: false };
+  const slow = () => internals.alertItems().find((i) => i.id === "own-slow");
+  assert.match(slow().text, /5 min/);
+  await slow().actions[0].onClick();
+  assert.equal(state.circleShare.cadence, 15);
+  assert.equal(state.settings.steady, false);
+  assert.equal(slow(), undefined);
+  await sharing({ cadence: 60 });
+  await slow().actions[1].onClick();
+  assert.equal(slow(), undefined, "kept on purpose: not asked again");
+  assert.equal(state.circleShare.cadence, 60);
+  state.settings = { ...state.settings, slowNoted: false };
+});
+
+test("a pace slowed for a low battery ends when the phone is charged, a pace picked by hand does not", async () => {
+  let level = 0.1;
+  const had = Object.getOwnPropertyDescriptor(navigator, "getBattery");
+  Object.defineProperty(navigator, "getBattery", { configurable: true, value: async () => ({ get level() { return level; } }) });
+  try {
+    await sharing({ cadence: 15 });
+    await settle();
+    await internals.alertItems().find((i) => i.id === "own-battery").actions[0].onClick();
+    assert.equal(state.circleShare.cadence, 300);
+    assert.equal(internals.alertItems().find((i) => i.id === "own-slow"), undefined, "this one was asked for");
+    level = 0.8;
+    await internals.setSharing(false);
+    await internals.setSharing(true);
+    push({ ...HERE, ts: Date.now() });
+    await settle();
+    await settle();
+    assert.equal(state.circleShare.cadence, 15);
+    assert.equal(state.settings.batterySlow, false);
+    await sharing({ cadence: 300 });
+    await settle();
+    assert.equal(state.circleShare.cadence, 300);
+  } finally {
+    if (had) Object.defineProperty(navigator, "getBattery", had);
+    else delete navigator.getBattery;
+  }
+});

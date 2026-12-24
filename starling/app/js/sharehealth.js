@@ -213,6 +213,7 @@ export function shareReport({ h, page, now }) {
   }
   lines.push(`Relay: ${p.customRelay ? "custom" : "default"}`);
   if ("childMode" in p) lines.push(`Child mode: ${yn(p.childMode)}`);
+  if ([15, 60, 300].includes(p.cadence)) lines.push(`Sends every: ${p.cadence} s`);
   lines.push("");
   if (h) {
     lines.push(`Share service: ${h.service ? `running for ${span(h.sharingMs)}` : "not running"}`);
