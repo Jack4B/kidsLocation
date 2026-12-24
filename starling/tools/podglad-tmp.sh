@@ -14,6 +14,6 @@ s=open('/tmp/u.xml').read()
 m=re.search(r'text=\"'+re.escape(sys.argv[1])+r'\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',s)
 a=list(map(int,m.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2)" "$1") && adb shell input tap $xy
 }
-adb logcat -c; adb shell am start -W -n $P/app.starlingmap.ProbeActivity >/dev/null; sleep 26
+adb logcat -c; adb shell am start -W -n $P/app.starlingmap.ProbeActivity >/dev/null; sleep 40
 adb logcat -d | grep PVX; shot dock; adb logcat -d | grep -A25 "FATAL EXCEPTION" | head -40
 exit 0
