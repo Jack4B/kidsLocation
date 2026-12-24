@@ -39,6 +39,11 @@ function startNativeWatch(n, onFix, onError, { onSignal, afterEach } = {}) {
       onSignal?.(p.tick === true ? { tick: true } : { paused: p.paused || null });
       return;
     }
+    // Not a position: only a wake-up to hear what the circle sent.
+    if (p && p.listen === true) {
+      onSignal?.({ listen: true });
+      return;
+    }
     if (p && p.checkin === true) {
       onSignal?.({ checkin: true });
       return;

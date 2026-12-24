@@ -257,6 +257,14 @@ private fun SharingPage(snap: JSONObject?, c: Ctl) {
         Divider()
         SwitchRow("Pokazuj, co robię", c.bool("showActivity", false), "Idę, jadę rowerem, jadę autem") { c.set("showActivity", it) }
     }
+    Group("Jak często") {
+        ChoiceRow("Wysyłaj pozycję", listOf("15" to "Na żywo", "60" to "Co minutę", "300" to "Co 5 minut"), c.int("cadence", 15).toString()) {
+            c.set("cadence", it.toInt())
+        }
+        Divider()
+        SwitchRow("Równe odstępy", c.bool("steady", false), "Nie wysyła szybciej, gdy się ruszasz") { c.set("steady", it) }
+    }
+    Note("„Na żywo” wysyła od razu, gdy się ruszasz. Wolniej to dłuższa bateria, ale rodzina widzi Cię z opóźnieniem i mniej dokładnie. SOS zawsze idzie co 15 sekund.")
     Group("Działanie") {
         SwitchRow("Oszczędzaj baterię w bezruchu", c.bool("stillSave", true), "Gdy telefon leży, wysyła rzadziej") { c.set("stillSave", it) }
         Divider()

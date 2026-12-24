@@ -59,7 +59,7 @@ import {
   checkSafetyQr,
   parseSafetyQr,
 } from "./roster.js";
-import { createRatchet, epochAt, HISTORY_CHOICES, DEFAULT_HISTORY_EPOCHS } from "./ratchet.js";
+import { createRatchet, chainStep, epochAt, HISTORY_CHOICES, DEFAULT_HISTORY_EPOCHS } from "./ratchet.js";
 import {
   INVITE_TTL_MS,
   MAX_SKEW_EPOCHS,
@@ -108,7 +108,7 @@ import {
 } from "./lock.js";
 import { createPlaceTracker, sanitizePlaces, newPlaceId, fenceSnap, gatherPoint, announces, nearAnyPlace, DEFAULT_RADIUS, ownWrites, placeFields, tombFields, readPlaceMsg, applyPlaceMsg, nextWrite, sanitizeTombs, PLACE_RESEND_MS } from "./places.js";
 import { ASK_GAP_MS, ASK_WINDOW_MS, DUE_GRACE_MS, DUE_WARN_MS, OK_WINDOW_MS, overdue, storedTimer, warnDue } from "./checkin.js";
-import { debugHooks, apiUrl, customRelayInUse, getDefaultRelay, isWrapped, isBundled, isIOSWrapped, native, pageShown, relayConfigured, shareUrlBase, normalizeRelay, normalizeForward, normalizeForwardTid, setApiBase, shareCapable } from "./env.js";
+import { debugHooks, apiUrl, customRelayInUse, getDefaultRelay, isWrapped, isBundled, isIOSWrapped, native, pageShown, relayConfigured, shareUrlBase, normalizeRelay, normalizeForward, normalizeForwardTid, setApiBase, getApiBase, shareCapable } from "./env.js";
 import {
   isSealedRecordError,
   GEN_SLOT,
@@ -229,6 +229,9 @@ const state = {
     theme: "auto",
     wakeLock: false,
     history: "default", // an id from ratchet.js HISTORY_CHOICES
+    cadence: 15, // shown to the native settings; each circle keeps its own
+    batterySlow: false, // sending slowed down for a low battery, undone once it is charged
+    slowNoted: false, // the person was asked about slow sending and kept it
     steady: false, // post on a fixed cadence whether or not you have moved
     stillSave: true, // let the wrapper slow down while the phone lies still; never with steady
     stillDefault: 1, // 1 once the on-by-default change has been applied to this device's saved settings
@@ -803,7 +806,13 @@ function showMap() {
 
 function ensureMapUI() {
   if (mapView) return;
-  mapView = createMapView($("#map"), { onMarkerTap: focusMember });
+  mapView = createMapView($("#map"), {
+    onMarkerTap: focusMember,
+    groupLabel: (n, place) => {
+      const people = t(n === 1 ? "{n} person" : "{n} people", { n });
+      return place ? `${place}, ${people}` : people;
+    },
+  });
   // A demo entered before the map ever existed (the hosted tour's whole
   // path) must not touch the street basemap even for a frame: a saved
   // "dark" here would warm the tile host before startDemo forces "none".
@@ -1202,7 +1211,7 @@ function alertItems() {
       title: t("Your battery is at {pct}%", { pct: Math.max(1, Math.round(ownBat * 100)) }),
       text: t("Sending every 5 minutes instead of every 15 seconds makes it last longer. An SOS still goes out every 15 seconds."),
       actions: [
-        { label: "Every 5 minutes", variant: "btn-primary", testid: "alert-own-battery-slow", onClick: () => onSettingChange("cadence", 300) },
+        { label: "Every 5 minutes", variant: "btn-primary", testid: "alert-own-battery-slow", onClick: slowForBattery },
         {
           label: "Not now",
           testid: "alert-own-battery-later",
@@ -1211,6 +1220,20 @@ function alertItems() {
             render();
           },
         },
+      ],
+    });
+  }
+
+  // A pace picked once and forgotten looks like a broken app to the family.
+  if (state.sharing && !state.sosActive && !state.demo && !state.settings.batterySlow && !state.settings.slowNoted && (activeCadence() > 15 || state.settings.steady)) {
+    items.push({
+      id: "own-slow",
+      kind: "warn",
+      title: t("Your family sees you with a delay"),
+      text: t("This phone sends its position only every {n}, even while moving.", { n: activeCadence() === 15 ? "15 s" : `${activeCadence() / 60} min` }),
+      actions: [
+        { label: "Send live", variant: "btn-primary", testid: "alert-own-slow-live", onClick: sendLive },
+        { label: "Keep it", testid: "alert-own-slow-keep", onClick: () => onSettingChange("slowNoted", true) },
       ],
     });
   }
@@ -1798,6 +1821,7 @@ function renderMarkers(list, now) {
       caption: memberCaption(rec, now),
       emoji: rec.emoji || "",
       hue: rec.hue ?? hueFromMemberId(rec.id),
+      place: placeTracker.placeFor(rec.id)?.name || "",
       // map.js draws sos, live and stale; a missed check-in keeps its wire look there.
       status: displayStatus(rec, now) === "overdue" ? statusOf(rec, now) : displayStatus(rec, now),
       ts: rec.posTs ?? rec.ts,
@@ -1813,6 +1837,7 @@ function renderMarkers(list, now) {
       caption: state.sosActive ? t("You, SOS") : t("You"),
       emoji: state.profile?.emoji || "\u{1F9ED}",
       hue: myHue(),
+      place: placeTracker.placeFor(SELF_KEY)?.name || "",
       status: state.sosActive ? "sos" : "live",
       self: true,
       sharing: state.sharing,
@@ -2574,6 +2599,7 @@ function persistPinned() {
 
 function setupNet() {
   poller?.stop();
+  courierStop();
   sender?.cancel?.();
   // Whatever the old sender still owed dies with it: a queued retry must
   // not cross into the channel this setup is arming.
@@ -3273,6 +3299,16 @@ const removeMember = (memberId) =>
     return out;
   });
 
+const writeIdentity = () =>
+  dbSet("identity", {
+    alg: state.identity.alg,
+    privateKey: state.identity.privateKey,
+    pk: state.identity.pk,
+    ecdhPrivate: state.identity.ecdhPrivate,
+    epk: state.identity.epk,
+    memberId: state.identity.memberId,
+  });
+
 async function persistCircle() {
   // Identity first, generation last. This is a NEW circle's first landing
   // (create, join) and its identity exists nowhere else, so a crash between
@@ -3284,14 +3320,7 @@ async function persistCircle() {
   // must already be on disk when that record appears. Switch and leave keep
   // the opposite order in circles.js writeActive, where the array holds the
   // paired copy.
-  await dbSet("identity", {
-    alg: state.identity.alg,
-    privateKey: state.identity.privateKey,
-    pk: state.identity.pk,
-    ecdhPrivate: state.identity.ecdhPrivate,
-    epk: state.identity.epk,
-    memberId: state.identity.memberId,
-  });
+  await writeIdentity();
   await dbSet("lastSentTs", 0);
   // One invite slot, and this circle has not minted anything yet. The previous
   // circle's live credential does not get to sit in it: the watch would answer
@@ -3329,6 +3358,8 @@ async function writeChainKey(lock, ck) {
 // protects the chain key while leaving these readable would be a lock with a
 // window next to it.
 async function writePlacesAtRest() {
+  // A place may just have become private.
+  courierStop();
   const form = atRestForm(lockCtx());
   if (!form.ok) throw new Error("locked: refusing to write places");
   if (form.sealed) {
@@ -3644,7 +3675,7 @@ async function listenNow(fresh = false) {
   if (!sendBusy) {
     sendBusy++;
     try {
-      await (fresh ? poller?.pollNow() : poller?.coalesce?.());
+      await (fresh ? poller?.pollNow() : poller?.listen?.());
       await phoneTick();
     } catch (e) {
       window.__starlingErrors.push(`listen: ${String(e)}`);
@@ -5903,6 +5934,7 @@ function awaitBye(bye, ms = 1500) {
 // Tear down everything talking to the current channel, exactly as rotation
 // does; nothing may land on the old channel after a switch.
 function teardownNet() {
+  courierStop();
   // The window belongs to the generation this device is leaving. Moving again,
   // locking, switching circles or losing the chain all end it, and the old
   // keys go with it.
@@ -6434,7 +6466,11 @@ async function onSettingChange(key, value) {
     // own pair and the device-wide default no longer speaks for it.
     state.circleShare = packShare({ precision: activePrecision(), cadence: activeCadence(), [key]: value });
     if (state.gen) await dbSet("circleShare", state.circleShare);
-    if (key === "cadence") applyCadence();
+    if (key === "cadence") {
+      // Whoever picks a pace by hand owns it; the battery no longer does.
+      if (state.settings.batterySlow) await onSettingChange("batterySlow", false);
+      applyCadence();
+    }
     if (key === "precision" && state.sharing && !state.demo) sendLoc(true);
   } else {
     state.settings = { ...state.settings, [key]: value };
@@ -6530,6 +6566,17 @@ async function panic() {
 function applyCadence() {
   pushCadence();
   rearmShareTimer();
+}
+
+async function slowForBattery() {
+  await onSettingChange("cadence", 300);
+  await onSettingChange("batterySlow", true);
+}
+
+async function sendLive() {
+  if (state.settings.steady) await onSettingChange("steady", false);
+  await onSettingChange("cadence", 15);
+  sendLoc(true);
 }
 
 function rearmShareTimer() {
@@ -7320,6 +7367,8 @@ let shareDeadlineTimer = 0;
 let shareWindowMs = 0;
 
 function setShareWindow(ms, { rearm = true } = {}) {
+  // The old deadline was handed over with the last position.
+  courierStop();
   clearTimeout(shareDeadlineTimer);
   shareDeadlineTimer = 0;
   shareWindowMs = ms || 0;
@@ -7665,6 +7714,7 @@ function buildShareReport() {
       fixes: fixGate.stats(),
       customRelay: !!state.relay,
       childMode: !!shareGuard,
+      cadence: activeCadence(),
       still: state.settings.stillSave !== true ? "off" : state.settings.steady ? "steady" : state.sosActive ? "sos" : "on",
     },
     now: Date.now(),
@@ -7779,6 +7829,7 @@ function clearCaption() {
 }
 
 function stopSharingInternals() {
+  courierStop();
   state.sharing = false;
   state.sosActive = false;
   phoneStill = false;
@@ -7969,9 +8020,69 @@ async function sendMsg(type, { share = true } = {}) {
     fields.bat = bat;
     ownBat = bat;
     if (bat > 0.25) ownBatHidden = false;
+    // Slowed down for a low battery, so back to normal once it is charged. After this post.
+    if (bat >= 0.3 && state.settings.batterySlow) setTimeout(() => onSettingChange("cadence", 15).catch(() => {}), 0);
   }
-  await via.send(fields);
+  // An SOS that ended, a goodbye: nothing older may be repeated after it.
+  if (type !== "loc" && type !== "sos") courierStop();
+  const ts = await via.send(fields);
+  if (share && via === sender) armCourier(fields, ts).catch(() => {});
 }
+
+// ------------------------------------------------------------ the Kotlin engine
+//
+// While this page is frozen the wrapper posts positions itself (K2,
+// docs/SILNIK-KOTLIN.md). After each position this page posts, it hands over what
+// the next one needs: the current chain key and no older one, the fields around
+// the position, the private places. Any stop here outruns a handover under way.
+let courierTurn = 0;
+
+function courierStop() {
+  courierTurn++;
+  callNative("courierStop");
+}
+
+async function armCourier(fields, ts) {
+  const n = native();
+  if (typeof n?.courierArm !== "function" || !state.sharing || state.locked || !state.gen || !state.identity) return;
+  const turn = ++courierTurn;
+  const { gen, identity } = state;
+  const snap = gen.ratchet.snapshot();
+  if (!snap) return;
+  let { e0, ck0 } = snap;
+  while (e0 < gen.ratchet.head) {
+    const next = await chainStep(ck0);
+    zero(ck0);
+    ck0 = next;
+    e0++;
+  }
+  // The world may have moved while the chain was being walked.
+  if (turn === courierTurn && state.sharing && !state.locked && state.gen === gen && state.sosActive === (fields.t === "sos")) {
+    const { t, name, emoji, hue, mode, cadence, st, due } = fields;
+    n.courierArm(
+      JSON.stringify({
+        pk: b64uEncode(identity.pk),
+        epk: b64uEncode(identity.epk),
+        ch: gen.channelId,
+        relay: getApiBase() || "",
+        e0,
+        ck: b64uEncode(ck0),
+        last: ts,
+        every: cadenceMs(),
+        until: shareDeadline || 0,
+        fences: state.places.filter((p) => p.fence === true).map((p) => [p.lat, p.lon, p.radius]),
+        base: { t, name, emoji, hue, mode, cadence, st, due },
+      }),
+    );
+  }
+  zero(ck0);
+}
+
+// The wrapper could not read this phone's keys: write the same record once more.
+globalThis.__bliskoRewriteKeys = () => {
+  if (!state.identity || state.locked || state.demo) return;
+  writeIdentity().catch(() => {});
+};
 
 // null hides the button: the demo, the lock, yourself, or a share with no position to send yet.
 function askState(id) {
@@ -9182,7 +9293,7 @@ function engineSnapshot() {
         : null,
     profile: state.locked || !state.identity ? null : { ...state.profile, hue: myHue() },
     members: state.locked ? [] : sortMembers(members(), now),
-    settings: state.settings,
+    settings: { ...state.settings, precision: activePrecision(), cadence: activeCadence() },
     unread: state.locked ? 0 : chat.unread(),
     statusOf: (r) => displayStatus(r, now),
     placeOf: (id) => placeTracker.placeFor(id)?.name || null,
@@ -9248,7 +9359,6 @@ function nativeHomeHere() {
     nativeHomeWanted() &&
     state.screen === "map" &&
     !state.locked &&
-    !state.demo &&
     activeTab === "map"
   );
 }
@@ -9312,7 +9422,7 @@ const engineHandlers = {
   "member.unfocus": () => unfocus(),
   "member.ask": ({ id }) => askToCheckIn(id),
   "map.style": () => openMapStyle(),
-  "chat.open": ({ id }) => (id ? openChatWith(id) : openChat()),
+  "chat.open": ({ id }) => (id && !state.demo ? openChatWith(id) : openChat()),
   "settings.set": async ({ key, value }) => {
     await onSettingChange(key, value);
     if (key === "historyDays") await loadHistory();
@@ -9674,15 +9784,8 @@ async function boot() {
   const invite = parseInviteFragment(location.hash);
   if (invite) history.replaceState(null, "", location.pathname + location.search);
 
-  // The installed app is the app, not a copy of the website. The marketing
-  // sections (how it works, features, the honesty table, FAQ, the download
-  // card, the big footer) exist to convince a visitor; a person inside the
-  // app is convinced. They get the start screen and one link out to the
-  // site for the long version. Removal, not hiding: no screen this app can
-  // show should carry a "Download the APK" button. Nothing has painted yet
-  // (every screen starts hidden), so there is no flash to race.
+  // In the app the relay can be chosen before there is a circle.
   if (isBundled()) {
-    for (const n of document.querySelectorAll(".web-only")) n.remove();
     const about = document.getElementById("ob-about");
     if (about) about.hidden = false;
     byTestid("onboarding-relay")?.addEventListener("click", () => promptStartRelay({ required: noBuiltInRelay() }));
@@ -9698,25 +9801,15 @@ async function boot() {
     byTestid("join-cancel").addEventListener("click", cancelJoin);
   } else {
     // Hosted web: circles are app-only, so the create and join paths do not
-    // exist here at all. The app card leads, the demo trails it.
+    // exist here at all; the demo is what is left.
     byTestid("onboarding-create").hidden = true;
     byTestid("onboarding-join").hidden = true;
-    const wrap = $("#screen-onboarding .ob-wrap");
-    wrap.insertBefore($("#landing-app"), $("#screen-onboarding .ob-actions"));
   }
 
   // Ask the OS not to evict our store under storage pressure. Wrappers only:
   // a WebView grants or denies silently, while desktop Firefox turns a bare
   // persist() into a permission prompt the web app never used to show.
   if (isBundled()) navigator.storage?.persist?.().catch(() => {});
-
-  // The landing's download card is for browser visitors; an installed PWA
-  // does not advertise itself to itself. In the wrapper the card is not
-  // hidden but gone: the web-only removal above already took it out.
-  if (matchMedia("(display-mode: standalone)").matches) {
-    const dl = $("#landing-app");
-    if (dl) dl.hidden = true;
-  }
 
   // A last-circle leave that a crash cut short left its journal behind. Finish
   // the purge before a single slot is read: the leftovers are a generation

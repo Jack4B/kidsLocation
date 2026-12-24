@@ -66,6 +66,8 @@ export const SETTABLE = Object.freeze({
   speedAlertKmh: "speed",
   theme: ["auto", "light", "dark"],
   precision: ["precise", "coarse"],
+  cadence: [15, 60, 300],
+  steady: "boolean",
   units: ["auto", "metric", "imperial"],
   historyDays: [1, 7, 30],
 });

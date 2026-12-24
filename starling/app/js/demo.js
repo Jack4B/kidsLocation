@@ -18,7 +18,7 @@ const M_LON = 1 / (111320 * Math.cos((DEMO_CENTER.lat * Math.PI) / 180));
 // Waypoint loops in meters east/north of the center: plausible walking paths.
 const WALKERS = [
   {
-    id: "a1b2c3d4e5f60011",
+    id: "a1b2c3d4e5f60011a1b2c3d4e5f60011",
     name: "Wren",
     emoji: "\u{1F426}",
     hue: 168,
@@ -29,7 +29,7 @@ const WALKERS = [
     path: [[30, -20], [95, 15], [150, -10], [185, -75], [130, -135], [55, -145], [5, -90]],
   },
   {
-    id: "b2c3d4e5f6a70022",
+    id: "b2c3d4e5f6a70022b2c3d4e5f6a70022",
     name: "Juno",
     emoji: "\u{1F98A}",
     hue: 262,
@@ -40,7 +40,7 @@ const WALKERS = [
     path: [[-60, 40], [-160, 85], [-260, 45], [-325, -40], [-260, -125], [-150, -135], [-70, -60]],
   },
   {
-    id: "c3d4e5f6a7b80033",
+    id: "c3d4e5f6a7b80033c3d4e5f6a7b80033",
     name: "Ash",
     emoji: "\u{1F989}",
     hue: 36,
@@ -51,7 +51,7 @@ const WALKERS = [
     path: [[20, -180], [110, -235], [155, -320], [80, -400], [-40, -380], [-95, -280], [-30, -200]],
   },
   {
-    id: "d4e5f6a7b8c90044",
+    id: "d4e5f6a7b8c90044d4e5f6a7b8c90044",
     name: "Mabel",
     emoji: "\u{1F41D}",
     hue: 330,
