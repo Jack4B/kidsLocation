@@ -506,6 +506,8 @@ let wakeLock = null;
 // fix went out in a burst whenever a held-up page came back.
 let sendBusy = 0;
 let sendAgain = false;
+// Woken to hear the circle in the middle of a post: the poll after it must not be skipped.
+let listenDue = false;
 // A post asked for between generations, sent on the next sender.
 let sendWhenReady = false;
 // Counts and times only.
@@ -3672,7 +3674,9 @@ setInterval(phoneTick, 60_000);
 // The wrapper woke the page only to hear the circle (LocationService.onListen), or one of
 // the app's own screens opened. Inside the busy count, so the phone stays awake until it is done.
 async function listenNow(fresh = false) {
-  if (!sendBusy) {
+  if (sendBusy) {
+    listenDue = true;
+  } else {
     sendBusy++;
     try {
       await (fresh ? poller?.pollNow() : poller?.listen?.());
@@ -7931,7 +7935,9 @@ async function sendLoc(force = false) {
     // Helpers watching the beacon get the same fixes as the circle.
     if (beacon) await pushBeacon();
     // Awake and connected anyway: hear the circle in this wake, inside the busy count.
-    await poller?.coalesce?.();
+    const due = listenDue;
+    listenDue = false;
+    await (due ? poller?.listen?.() : poller?.coalesce?.());
     if (phoneAnswer || phoneSending) await phoneTick();
   } finally {
     sendBusy--;

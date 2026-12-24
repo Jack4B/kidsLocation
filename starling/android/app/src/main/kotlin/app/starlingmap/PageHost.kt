@@ -21,6 +21,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
+import app.starlingmap.ui.HomeDock
 import org.json.JSONObject
 
 // The page, owned by the process instead of by the activity.
@@ -593,6 +594,11 @@ object PageHost {
         main.postDelayed(r, delayMs)
     }
 
+    // Bridge thread. A page that was replaced no longer has a say.
+    fun setHome(from: StarlingBridge, on: Boolean) {
+        main.post { if (bridge === from) HomeDock.shown = on }
+    }
+
     fun destroy() {
         release?.let { main.removeCallbacks(it) }
         release = null
@@ -604,6 +610,7 @@ object PageHost {
         val v = webView ?: return
         webView = null
         bridge = null
+        HomeDock.shown = false
         loader = null
         activity = null
         windowShown = false
