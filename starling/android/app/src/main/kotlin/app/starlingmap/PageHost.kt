@@ -425,6 +425,7 @@ object PageHost {
     }
 
     fun deliverFix(json: String) {
+        CourierHost.onFix(json)
         eval("globalThis.__starlingFix && __starlingFix(${JSONObject.quote(json)})")
         main.post {
             expectPulse()
@@ -522,11 +523,17 @@ object PageHost {
         }
         // A page on screen is never frozen, and a busy one is no reason to end a share.
         if (windowShown) return
+        appCtx?.let { CourierHost.pageSilent(it, pulseAt) }
         if (quietSince == 0L) quietSince = waitingSince
         val canNudge = webView?.isAttachedToWindow == true
         if (now - quietSince >= STALL_MS && (quietNudges >= STALL_NUDGES || !canNudge)) {
-            stalled()
-            return
+            // The Kotlin engine is posting in its place: keep the share, keep trying to wake the page.
+            if (!CourierHost.carrying()) {
+                stalled()
+                return
+            }
+            quietSince = now
+            quietNudges = 0
         }
         if (nudge()) quietNudges++
         queueCheck()
@@ -593,6 +600,7 @@ object PageHost {
         main.removeCallbacks(listenNudge)
         checkQueued = false
         LocationService.sink = null
+        CourierHost.stop()
         val v = webView ?: return
         webView = null
         bridge = null

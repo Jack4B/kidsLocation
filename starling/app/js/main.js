@@ -59,7 +59,7 @@ import {
   checkSafetyQr,
   parseSafetyQr,
 } from "./roster.js";
-import { createRatchet, epochAt, HISTORY_CHOICES, DEFAULT_HISTORY_EPOCHS } from "./ratchet.js";
+import { createRatchet, chainStep, epochAt, HISTORY_CHOICES, DEFAULT_HISTORY_EPOCHS } from "./ratchet.js";
 import {
   INVITE_TTL_MS,
   MAX_SKEW_EPOCHS,
@@ -108,7 +108,7 @@ import {
 } from "./lock.js";
 import { createPlaceTracker, sanitizePlaces, newPlaceId, fenceSnap, gatherPoint, announces, nearAnyPlace, DEFAULT_RADIUS, ownWrites, placeFields, tombFields, readPlaceMsg, applyPlaceMsg, nextWrite, sanitizeTombs, PLACE_RESEND_MS } from "./places.js";
 import { ASK_GAP_MS, ASK_WINDOW_MS, DUE_GRACE_MS, DUE_WARN_MS, OK_WINDOW_MS, overdue, storedTimer, warnDue } from "./checkin.js";
-import { debugHooks, apiUrl, customRelayInUse, getDefaultRelay, isWrapped, isBundled, isIOSWrapped, native, pageShown, relayConfigured, shareUrlBase, normalizeRelay, normalizeForward, normalizeForwardTid, setApiBase, shareCapable } from "./env.js";
+import { debugHooks, apiUrl, customRelayInUse, getDefaultRelay, isWrapped, isBundled, isIOSWrapped, native, pageShown, relayConfigured, shareUrlBase, normalizeRelay, normalizeForward, normalizeForwardTid, setApiBase, getApiBase, shareCapable } from "./env.js";
 import {
   isSealedRecordError,
   GEN_SLOT,
@@ -2582,6 +2582,7 @@ function persistPinned() {
 
 function setupNet() {
   poller?.stop();
+  courierStop();
   sender?.cancel?.();
   // Whatever the old sender still owed dies with it: a queued retry must
   // not cross into the channel this setup is arming.
@@ -3281,6 +3282,16 @@ const removeMember = (memberId) =>
     return out;
   });
 
+const writeIdentity = () =>
+  dbSet("identity", {
+    alg: state.identity.alg,
+    privateKey: state.identity.privateKey,
+    pk: state.identity.pk,
+    ecdhPrivate: state.identity.ecdhPrivate,
+    epk: state.identity.epk,
+    memberId: state.identity.memberId,
+  });
+
 async function persistCircle() {
   // Identity first, generation last. This is a NEW circle's first landing
   // (create, join) and its identity exists nowhere else, so a crash between
@@ -3292,14 +3303,7 @@ async function persistCircle() {
   // must already be on disk when that record appears. Switch and leave keep
   // the opposite order in circles.js writeActive, where the array holds the
   // paired copy.
-  await dbSet("identity", {
-    alg: state.identity.alg,
-    privateKey: state.identity.privateKey,
-    pk: state.identity.pk,
-    ecdhPrivate: state.identity.ecdhPrivate,
-    epk: state.identity.epk,
-    memberId: state.identity.memberId,
-  });
+  await writeIdentity();
   await dbSet("lastSentTs", 0);
   // One invite slot, and this circle has not minted anything yet. The previous
   // circle's live credential does not get to sit in it: the watch would answer
@@ -3337,6 +3341,8 @@ async function writeChainKey(lock, ck) {
 // protects the chain key while leaving these readable would be a lock with a
 // window next to it.
 async function writePlacesAtRest() {
+  // A place may just have become private.
+  courierStop();
   const form = atRestForm(lockCtx());
   if (!form.ok) throw new Error("locked: refusing to write places");
   if (form.sealed) {
@@ -5911,6 +5917,7 @@ function awaitBye(bye, ms = 1500) {
 // Tear down everything talking to the current channel, exactly as rotation
 // does; nothing may land on the old channel after a switch.
 function teardownNet() {
+  courierStop();
   // The window belongs to the generation this device is leaving. Moving again,
   // locking, switching circles or losing the chain all end it, and the old
   // keys go with it.
@@ -7328,6 +7335,8 @@ let shareDeadlineTimer = 0;
 let shareWindowMs = 0;
 
 function setShareWindow(ms, { rearm = true } = {}) {
+  // The old deadline was handed over with the last position.
+  courierStop();
   clearTimeout(shareDeadlineTimer);
   shareDeadlineTimer = 0;
   shareWindowMs = ms || 0;
@@ -7787,6 +7796,7 @@ function clearCaption() {
 }
 
 function stopSharingInternals() {
+  courierStop();
   state.sharing = false;
   state.sosActive = false;
   phoneStill = false;
@@ -7978,8 +7988,66 @@ async function sendMsg(type, { share = true } = {}) {
     ownBat = bat;
     if (bat > 0.25) ownBatHidden = false;
   }
-  await via.send(fields);
+  // An SOS that ended, a goodbye: nothing older may be repeated after it.
+  if (type !== "loc" && type !== "sos") courierStop();
+  const ts = await via.send(fields);
+  if (share && via === sender) armCourier(fields, ts).catch(() => {});
 }
+
+// ------------------------------------------------------------ the Kotlin engine
+//
+// While this page is frozen the wrapper posts positions itself (K2,
+// docs/SILNIK-KOTLIN.md). After each position this page posts, it hands over what
+// the next one needs: the current chain key and no older one, the fields around
+// the position, the private places. Any stop here outruns a handover under way.
+let courierTurn = 0;
+
+function courierStop() {
+  courierTurn++;
+  callNative("courierStop");
+}
+
+async function armCourier(fields, ts) {
+  const n = native();
+  if (typeof n?.courierArm !== "function" || !state.sharing || state.locked || !state.gen || !state.identity) return;
+  const turn = ++courierTurn;
+  const { gen, identity } = state;
+  const snap = gen.ratchet.snapshot();
+  if (!snap) return;
+  let { e0, ck0 } = snap;
+  while (e0 < gen.ratchet.head) {
+    const next = await chainStep(ck0);
+    zero(ck0);
+    ck0 = next;
+    e0++;
+  }
+  // The world may have moved while the chain was being walked.
+  if (turn === courierTurn && state.sharing && !state.locked && state.gen === gen && state.sosActive === (fields.t === "sos")) {
+    const { t, name, emoji, hue, mode, cadence, st, due } = fields;
+    n.courierArm(
+      JSON.stringify({
+        pk: b64uEncode(identity.pk),
+        epk: b64uEncode(identity.epk),
+        ch: gen.channelId,
+        relay: getApiBase() || "",
+        e0,
+        ck: b64uEncode(ck0),
+        last: ts,
+        every: cadenceMs(),
+        until: shareDeadline || 0,
+        fences: state.places.filter((p) => p.fence === true).map((p) => [p.lat, p.lon, p.radius]),
+        base: { t, name, emoji, hue, mode, cadence, st, due },
+      }),
+    );
+  }
+  zero(ck0);
+}
+
+// The wrapper could not read this phone's keys: write the same record once more.
+globalThis.__bliskoRewriteKeys = () => {
+  if (!state.identity || state.locked || state.demo) return;
+  writeIdentity().catch(() => {});
+};
 
 // null hides the button: the demo, the lock, yourself, or a share with no position to send yet.
 function askState(id) {

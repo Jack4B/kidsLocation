@@ -8,6 +8,9 @@ Blisko bazuje na otwartym projekcie [Starling](https://github.com/munzzyy/starli
 (munzzyy/starling). Kod jest udostępniony na licencji GPL-3.0-or-later, pełny tekst
 w pliku `LICENSE`. Noty o prawach autorskich w plikach źródłowych zostają bez zmian.
 
+Podpisy Ed25519 w Androidzie liczy BouncyCastle (Legion of the Bouncy Castle Inc., licencja MIT,
+https://www.bouncycastle.org/licence.html).
+
 Testy: Node 22.22 lub nowszy, potem w tym katalogu
 
 ```

@@ -19,6 +19,7 @@ object Wipe {
         // Deleting the wrap key here is synchronous and in-process, so it is
         // done before the nuke rather than hoped for after it.
         KeystoreVault.deleteKey()
+        CourierHost.forget()
         runCatching { FamilyWidget.clear(ctx) }
         runCatching { ShareReminder.cancel(ctx) }
         runCatching { ShareResume.disarm(ctx) }

@@ -93,6 +93,8 @@ try {
           phoneLostShown: () => false,
           systemKill: () => JSON.stringify({ why: "SwipeUpClean", at: Date.now() - 60000, notice: false }),
           deviceVendor: () => "xiaomi",
+          courierArm: (json) => (globalThis.__arm = JSON.parse(json)),
+          courierStop: () => (globalThis.__arm = null),
           quickResult: (sent) => globalThis.__find.push(["quick", sent]),
         };
       });
@@ -177,6 +179,17 @@ try {
   });
   const kuba = await waitFor(async () => (await snap())?.members?.find((m) => m.name === "Kuba" && m.status === "live"), "A sees Kuba", { timeout: 40000, nudge: a.nudge });
   check("the snapshot says the number was checked or not", typeof kuba.verified === "boolean");
+
+  // ---- the Kotlin engine gets what it needs to post for a silent page (K2), and loses it on every stop
+  const arm = () => a.page.evaluate(() => globalThis.__arm ?? null);
+  check("nothing is handed over before a share", (await arm()) === null);
+  await a.page.evaluate(() => void window.__starlingInternals.onShareToggle());
+  const hand = await waitFor(arm, "the handover", { timeout: 40000 });
+  check("the handover has one key, this circle and no position", hand.ch === (await a.state()).channel && hand.ck.length === 43 && hand.base.t === "loc" && hand.base.name === "Marta" && !("lat" in hand.base) && hand.relay === "https://relay.example.org", JSON.stringify({ ...hand, ck: 0 }));
+  await a.page.evaluate(() => void window.__starlingInternals.setSharing(false));
+  await waitFor(async () => (await a.state()).sharing === false, "A stopped");
+  await sleep(1500);
+  check("a stopped share takes it back", (await arm()) === null);
 
   // ---- both at one spot: one pin that says how many, opened by a tap (R8)
   await a.page.evaluate(() => { const s = window.__starlingInternals; s.state.me = { lat: 52.0, lon: 21.0, acc: 10, ts: Date.now() }; s.render(); });

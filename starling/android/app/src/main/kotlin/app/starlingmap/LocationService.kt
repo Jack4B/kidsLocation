@@ -234,6 +234,7 @@ class LocationService : Service(), LocationListener {
         // Ends a share for a reason the person did not choose, leaving the same
         // trace a swipe or the notification's Stop leaves.
         fun endShare(ctx: Context, route: String, notify: Boolean = true) {
+            CourierHost.stop()
             recordEnded(ctx, route, notify)
             stop(ctx)
         }
@@ -897,6 +898,7 @@ class LocationService : Service(), LocationListener {
         val byUs = stopAsked
         running = false
         Forward.shareEnded()
+        CourierHost.stop()
         Danger.stop(this)
         if (instance === this) instance = null
         ShareResume.serviceGone()

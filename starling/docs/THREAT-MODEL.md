@@ -497,6 +497,10 @@ the array grows to hold both circles before the active slots change hands and
 shrinks only afterwards, and boot and unlock reconciliation drop whatever
 duplicate a crash strands.
 
+In the Android wrapper the Kotlin engine reads the active circle's two private keys from
+the app's own WebView storage into memory, to post while the page is frozen. See
+`docs/SILNIK-KOTLIN.md`.
+
 ## The hosted web page does not open circles
 
 The page at starlingmap.app is a landing plus the demo. It hides the create

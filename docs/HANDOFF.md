@@ -6,6 +6,17 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-24, Claude, K2-1: Kotlin wysyła położenie za uśpioną stronę (2.7.0)
+
+- Testy JS przed: 1381, 1347 ok, 0 błędów, 34 pominięte. Po: 1381, 1347 ok, 0 błędów, 34 pominięte. Testy Kotlina: 30, zielone. E2E `native_home` z nowym sprawdzeniem przekazania i cofnięcia.
+- Opis działania i granic: `starling/docs/SILNIK-KOTLIN.md`.
+- Kłopot z kluczami z wpisu K1 rozwiązany: WebView trzyma je w plikach aplikacji, więc Kotlin je odczytuje i telefon zostaje tą samą osobą. Decyzja właściciela nie jest potrzebna.
+- Sprawdzone na emulatorze (Android 15, WebView 124, klucz P-256): odczyt kluczy, podpis i szyfrowanie zgodne w obie strony.
+- Sprawdzone na komputerze z lokalnym przekaźnikiem (Chromium 159, klucz Ed25519): strona A przekazała dane i została zamknięta, Kotlin wysłał pozycję, strona B pokazała ją jako „na żywo”. To była jednorazowa próba, nie test w repo.
+- Niesprawdzone: prawdziwy telefon z zamrożoną stroną, zużycie baterii, odczyt kluczy z baz, które WebView już uporządkował do plików `.ldb`.
+- BouncyCastle wchodzi do APK (licencja MIT).
+- Na telefonie: zaktualizuj oba, włącz udostępnianie, zablokuj drugi na 15 minut i przejdź się z nim. Potem Ustawienia, Zaawansowane, raport udostępniania: wiersz `Kotlin engine`.
+
 ## 2026-12-24, Claude, K1: szyfrowanie w Kotlinie (2.6.1)
 
 - Testy JS przed: 1381, 1347 ok, 0 błędów, 34 pominięte. Po: 1381, 1347 ok, 0 błędów, 34 pominięte. Nowe testy Kotlina: 24, zielone.
