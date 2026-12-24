@@ -50,7 +50,7 @@ android {
         minSdk = 28
         targetSdk = 36
         versionCode = 2200 * 10000 + familyBuild
-        versionName = "2.6.0"
+        versionName = "2.6.1"
         manifestPlaceholders["relayHost"] = relayHost
         buildConfigField("String", "RELAY_HOST", "\"$relayHost\"")
         buildConfigField("String", "UPDATE_BASE", "\"$updateBase\"")
@@ -134,5 +134,7 @@ dependencies {
     // Glass (blur) effect behind bars, from Maven Central.
     implementation("dev.chrisbanes.haze:haze:1.7.3")
     implementation("dev.chrisbanes.haze:haze-materials:1.7.3")
+    // Ed25519 for the Kotlin engine (K1): Android has it only since version 13.
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     testImplementation("junit:junit:4.13.2")
 }

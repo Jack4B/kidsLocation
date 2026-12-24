@@ -6,6 +6,18 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-24, Claude, K1: szyfrowanie w Kotlinie (2.6.1)
+
+- Testy JS przed: 1381, 1347 ok, 0 błędów, 34 pominięte. Po: 1381, 1347 ok, 0 błędów, 34 pominięte. Nowe testy Kotlina: 24, zielone.
+- Właściciel: „Wdrażaj całość”, czyli przejście z silnika JS na Kotlin w etapach K1 do K5 (`docs/PLAN.md`).
+- Nowy pakiet `app.starlingmap.engine` bez klas Androida: `Json`, `Wire`, `Crypto`, `Ratchet`, `Rekey`, `Membership`. Odpowiada plikom `wire.js`, `crypto.js`, `ratchet.js`, `rekey.js`, `membership.js`. Pliki zamrożone i `PROTOCOL.md` bez zmian.
+- Testy czytają te same `test/vectors/*.json` co strona. Szyfrogram i podpis z Kotlina są identyczne co do bajta z nagranymi. Zapis JSON porównany jednorazowo z `JSON.stringify` na losowych liczbach i napisach, bez różnic.
+- Aplikacja jeszcze tego kodu nie używa. R8 powinien go wyciąć z APK.
+- Nowa zależność: BouncyCastle 1.87 (licencja MIT), tylko dla Ed25519, bo Android ma go dopiero od wersji 13. Gdy kod wejdzie do użycia (K2), trzeba dodać ją do informacji o licencjach.
+- Ważne dla K2: klucze prywatne tożsamości są w IndexedDB jako nieeksportowalne klucze WebCrypto. Silnik w Kotlinie ich nie odczyta. Trzeba innej drogi niż kopiowanie kluczy, np. nowa tożsamość wpuszczona do kręgu przez starą. Do decyzji właściciela przed K2.
+- Ważne dla K5: `ios/` używa tej samej strony, więc jej usunięcie wymaga decyzji D3.
+- Na telefonie: nic nowego nie widać. Po aktualizacji mapa, czat i wezwanie mają działać jak w 2.6.0.
+
 ## 2026-12-24, Claude, R8: grupa na mapie i porządki (2.6.0)
 
 - Testy przed: 1381, 1347 ok, 0 błędów. Po: 1381, 1347 ok, 0 błędów, 34 pominięte. E2E zielone: `native_home` (nowe: grupa), `child_mode`, `chat`, `shared_places`, `wrapper`, `qrscan`, `sheet_drag`, `card_fold`, `share_resume`.
