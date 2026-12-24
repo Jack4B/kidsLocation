@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity android:name="app.starlingmap.PreviewActivity" android:exported="true" android:theme="@style/Theme.Starling" />
-    </application>
+    <activity android:name="app.starlingmap.ProbeActivity" android:exported="true"/></application>
 </manifest>

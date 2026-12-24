@@ -15,13 +15,7 @@ m=re.search(r'text=\"'+re.escape(sys.argv[1])+r'\"[^>]*bounds=\"\[(\d+),(\d+)\]\
 a=list(map(int,m.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2)" "$1") && adb shell input tap $xy
 }
 adb logcat -c
-ls -l starling/android/app/build/outputs/apk/debug/app-debug.apk | sed 's/^/CDP size /'
-adb shell pm grant $P android.permission.POST_NOTIFICATIONS
-prev --es focus a --es wide 1 --es theme dark; shot osoba
-prev --es alert warn --es theme dark; shot alert
-tap Zobacz; shot alert2
-prev --es wide 1; shot lista
-prev --es sos 1; shot sos
+adb shell am start -W -n $P/app.starlingmap.ProbeActivity; sleep 25
+adb logcat -d | grep PVX
 adb logcat -d | grep -A25 "FATAL EXCEPTION" | head -60
-adb logcat -d | grep -i "chromium.*CONSOLE\| PV " | tail -12
 exit 0
