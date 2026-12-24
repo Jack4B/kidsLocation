@@ -367,6 +367,13 @@ class StarlingBridge(private val app: Context) {
         if (busy <= 0) LocationService.letSleep()
     }
 
+    // Lets the Kotlin engine post positions while this page is frozen; see CourierHost.
+    @JavascriptInterface
+    fun courierArm(json: String) = CourierHost.arm(app, json)
+
+    @JavascriptInterface
+    fun courierStop() = CourierHost.stop()
+
     @JavascriptInterface
     fun health(): String = Health.snapshot(app)
 

@@ -38,6 +38,10 @@ object Vectors {
 
     fun member(label: String): Obj = members.getValue(label)
 
+    fun signingBlob(label: String): ByteArray = b64(KEYS.getValue(label).first)
+
+    fun agreementBlob(label: String): ByteArray = b64(KEYS.getValue(label).second)
+
     fun identity(label: String): Identity {
         val (sk, ecdh) = KEYS.getValue(label)
         // An Ed25519 pkcs8 blob ends with the 32-byte seed.

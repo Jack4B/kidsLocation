@@ -225,6 +225,10 @@ export function shareReport({ h, page, now }) {
       lines.push(`Motion sensor: fired ${num(h.motionTriggers)} times, ${num(h.probes)} single fixes asked, ${num(h.probeFixes)} answered, left still mode ${num(h.stillExits)} times`);
     }
     lines.push(`Page frozen during shares: ${num(h.freezes)} times, woken ${num(h.nudges)} times, last answered ${age(h.lastPulseMs)}`);
+    if ("courierReady" in h) {
+      const why = typeof h.courierTrouble === "string" && /^(keys|handover|chain|network|relay \d{3})$/.test(h.courierTrouble) ? `, trouble: ${h.courierTrouble}` : "";
+      lines.push(`Kotlin engine: ${h.courierReady ? "ready" : "not ready"}, ${num(h.courierSent)} sent for a silent page, ${num(h.courierFailed)} failed${why}`);
+    }
     if (h.holderFailed) lines.push("Could not hold the page after the app closed");
     lines.push(...exitLines(h));
     lines.push(...killLines(h));
