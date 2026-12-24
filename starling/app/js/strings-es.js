@@ -1050,4 +1050,8 @@ export const es = {
   "Coming now": "Ya voy",
   "I'm OK": "Estoy bien",
   "Call me": "Llámame",
+  "Your family sees you with a delay": "Tu familia te ve con retraso",
+  "This phone sends its position only every {n}, even while moving.": "Este teléfono envía su posición solo cada {n}, incluso en movimiento.",
+  "Send live": "Enviar en directo",
+  "Keep it": "Dejarlo así",
 };

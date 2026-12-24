@@ -1046,4 +1046,8 @@ export const pt = {
   "Coming now": "Já vou",
   "I'm OK": "Estou bem",
   "Call me": "Liga-me",
+  "Your family sees you with a delay": "Sua família vê você com atraso",
+  "This phone sends its position only every {n}, even while moving.": "Este telefone envia a posição só a cada {n}, mesmo em movimento.",
+  "Send live": "Enviar ao vivo",
+  "Keep it": "Deixar assim",
 };
