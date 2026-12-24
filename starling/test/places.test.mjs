@@ -486,3 +486,18 @@ test("validPlace refuses an unknown alerts value", () => {
   }
   assert.deepEqual(sanitizePlaces([{ ...HOME, alerts: "nope" }, SCHOOL]), [SCHOOL]);
 });
+
+test("people at rest within the error of their fix are drawn at the middle of the place", async () => {
+  const { gatherPoint } = await import("../app/js/places.js");
+  const home = { lat: 40.7, lon: -73.9, radius: 250 };
+  const at = (m, over = {}) => ({ lat: 40.7 + m / 111194.9, lon: -73.9, acc: 20, act: "s", ...over });
+  assert.deepEqual(gatherPoint(home, at(35)), { lat: 40.7, lon: -73.9 });
+  assert.deepEqual(gatherPoint(home, at(90, { acc: 50 })), { lat: 40.7, lon: -73.9 });
+  assert.equal(gatherPoint(home, at(90)), null);
+  assert.equal(gatherPoint(home, at(150, { acc: 140 })), null, "the cap holds");
+  assert.deepEqual(gatherPoint(home, at(55), true), { lat: 40.7, lon: -73.9 }, "no hopping at the edge");
+  for (const act of ["w", "c", "d"]) assert.equal(gatherPoint(home, at(10, { act })), null);
+  assert.equal(gatherPoint(home, at(10, { spd: 3 })), null);
+  assert.equal(gatherPoint(home, at(10, { mode: "coarse" })), null);
+  assert.equal(gatherPoint(null, at(10)), null);
+});

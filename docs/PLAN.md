@@ -159,7 +159,9 @@ trafiają do `wydanie/2.0`, do `main` tylko gotowe wydanie.
 | R5-1 | Pewne wezwanie i wiadomość: budzenie co 2 minuty, praca pod innymi ekranami | C | właściciel: bez recenzji | Scalone (PR #63) |
 | R5-2 | Ochrona przed zamknięciem: dokładny alarm, wykrywanie, ekran z krokami | C | właściciel: bez recenzji | Scalone (PR #63) |
 | R5-3 | Mój profil w Ustawieniach | C | właściciel: bez recenzji | Scalone (PR #63) |
-| R6-1 | Nowy PIN rodzica ustawiany z telefonu rodzica | C | właściciel: bez recenzji | PR otwarty |
+| R6-1 | Nowy PIN rodzica ustawiany z telefonu rodzica | C | właściciel: bez recenzji | Scalone (PR #64) |
+| R7-1 | Mapa bez starego wyglądu: ostrzeżenia, SOS i cała karta osoby w nowym panelu | C | właściciel: bez recenzji | PR otwarty |
+| R7-2 | Dokładniejsza pozycja w domu | C | właściciel: bez recenzji | PR otwarty |
 
 ## Co celowo jest poza zakresem
 

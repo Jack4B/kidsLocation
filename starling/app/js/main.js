@@ -106,7 +106,7 @@ import {
   bioAvailable,
   zero,
 } from "./lock.js";
-import { createPlaceTracker, sanitizePlaces, newPlaceId, fenceSnap, announces, nearAnyPlace, DEFAULT_RADIUS, ownWrites, placeFields, tombFields, readPlaceMsg, applyPlaceMsg, nextWrite, sanitizeTombs, PLACE_RESEND_MS } from "./places.js";
+import { createPlaceTracker, sanitizePlaces, newPlaceId, fenceSnap, gatherPoint, announces, nearAnyPlace, DEFAULT_RADIUS, ownWrites, placeFields, tombFields, readPlaceMsg, applyPlaceMsg, nextWrite, sanitizeTombs, PLACE_RESEND_MS } from "./places.js";
 import { ASK_GAP_MS, ASK_WINDOW_MS, DUE_GRACE_MS, DUE_WARN_MS, OK_WINDOW_MS, overdue, storedTimer, warnDue } from "./checkin.js";
 import { debugHooks, apiUrl, customRelayInUse, getDefaultRelay, isWrapped, isBundled, isIOSWrapped, native, pageShown, relayConfigured, shareUrlBase, normalizeRelay, normalizeForward, normalizeForwardTid, setApiBase, shareCapable } from "./env.js";
 import {
@@ -815,7 +815,6 @@ function ensureMapUI() {
   openingView();
   sheet = ui.createSheet($("#sheet"), $("#sheet-drag"), $("#sheet-body"), {
     onSnap: (name) => {
-      if (name === "min" || name === "peek") homeMoreDone();
     },
   });
   ui.onOverlayChange(() => applyNativeHome());
@@ -1635,13 +1634,13 @@ function alertItems() {
 }
 
 let announcedAlerts = new Set();
-let alertCount = 0;
+let alertsNow = [];
 
 function renderAlerts() {
   // A card built while nobody looks would never be heard, so it waits for the first look.
   if (basemapHeld()) return;
   const items = alertItems();
-  alertCount = items.length;
+  alertsNow = items;
   applyNativeHome();
   ui.updateAlerts($("#alerts"), items);
   // The alert cards live in the sheet body, which is aria-hidden and inert
@@ -1794,8 +1793,7 @@ function renderMarkers(list, now) {
     if (!Number.isFinite(rec.lat) || !Number.isFinite(rec.lon)) continue;
     wanted.add(rec.id);
     mapView.upsert(rec.id, {
-      lat: rec.lat,
-      lon: rec.lon,
+      ...drawnAt(rec.id, rec, displayStatus(rec, now)),
       name: rec.name || t("Member"),
       caption: memberCaption(rec, now),
       emoji: rec.emoji || "",
@@ -1810,8 +1808,7 @@ function renderMarkers(list, now) {
   if (state.me && Number.isFinite(state.me.lat) && Number.isFinite(state.me.lon)) {
     wanted.add("me");
     mapView.upsert("me", {
-      lat: state.me.lat,
-      lon: state.me.lon,
+      ...drawnAt("me", { ...state.me, act: phoneStill ? "s" : ownAct, mode: activePrecision() }, state.sosActive ? "sos" : "live"),
       name: t("You"),
       caption: state.sosActive ? t("You, SOS") : t("You"),
       emoji: state.profile?.emoji || "\u{1F9ED}",
@@ -1850,6 +1847,20 @@ function renderMarkers(list, now) {
   }
 }
 
+// Where a person is drawn. Indoors every phone is off by tens of meters in its
+// own direction, so a family at one table stood in four gardens. Someone whose
+// fix cannot be told from the middle of a saved place is drawn there, beside
+// the others; the position itself, the history and the alerts stay untouched.
+const gathered = new Set();
+function drawnAt(id, rec, status) {
+  const place = placeTracker.placeFor(id === "me" ? SELF_KEY : id);
+  const full = place && state.places.find((p) => p.id === place.id);
+  const at = state.demo || status === "sos" ? null : gatherPoint(full, rec, gathered.has(id));
+  if (at) gathered.add(id);
+  else gathered.delete(id);
+  return at || { lat: rec.lat, lon: rec.lon };
+}
+
 // Beside the native panel, which says where everyone is, a live person inside a
 // place needs only their name on the map: "Ola, Dom" read like two names.
 function memberCaption(rec, now) {
@@ -1876,7 +1887,8 @@ function renderFocus(list, now) {
     unfocus();
     return;
   }
-  mapView?.setAccuracyRing?.(rec.lat, rec.lon, rec.mode === "coarse" ? 0 : rec.acc);
+  // A ring says how far off the pin may be; a pin drawn at a place is not the fix.
+  mapView?.setAccuracyRing?.(rec.lat, rec.lon, rec.mode === "coarse" || gathered.has(rec.id) ? 0 : rec.acc);
   // The card repaints every few seconds; only who it is and their status are worth saying.
   const status = displayStatus(rec, now);
   if (focusSaid !== `${rec.id} ${status}`) {
@@ -1945,7 +1957,6 @@ function openTab(name) {
     unfocus();
     return;
   }
-  if (name === "map") homeMoreDone();
   if (name === activeTab && tabPage) {
     if (name === "chat") chatView?.showList();
     return;
@@ -2100,7 +2111,8 @@ function focusMember(id, { keyboard = false } = {}) {
   mapHandled = true;
   // The person sheet covers the lower half; the person sits in the half above it.
   if (Number.isFinite(rec.lat) && Number.isFinite(rec.lon)) {
-    mapView?.focusOn(rec.lat, rec.lon, 16, Math.round(window.innerHeight * 0.3));
+    const at = drawnAt(id, rec, displayStatus(rec, Date.now()));
+    mapView?.focusOn(at.lat, at.lon, 16, Math.round(window.innerHeight * 0.3));
   }
   render();
   if (keyboard) $("#focus-card").focus();
@@ -2145,7 +2157,6 @@ function unfocus() {
   if (focusedId) mapView.clearTrail(focusedId);
   mapView?.clearAccuracyRing?.();
   focusedId = null;
-  homeMore = false;
   card.hidden = true;
   card.dataset.member = "";
   render();
@@ -9185,16 +9196,35 @@ function engineSnapshot() {
     focus: state.locked ? null : focusedId,
     ask: focusedId && !state.locked ? askState(focusedId) : null,
     note: state.shareNote || "",
+    alerts: state.locked ? [] : homeAlerts().map((x) => ({ ...x, actions: (x.actions || []).map((a) => t(a.label)) })),
+    shareUntil: state.sharing ? shareDeadline : null,
+    sosHelp: !!(state.sosActive && beacon),
   });
+}
+
+// The cards of the web sheet, for the native panel: the same words and the same buttons.
+function homeAlerts() {
+  if (!state.geoDenied) return alertsNow;
+  const open = typeof native()?.openAppSettings === "function";
+  return [
+    {
+      id: "geo-denied",
+      kind: "warn",
+      title: t("Location is blocked"),
+      text: t("Location permission is off for Starling. Open the app's settings, allow location, then come back and tap Start sharing."),
+      actions: open ? [{ label: "Open app settings", onClick: () => native().openAppSettings() }] : [],
+    },
+    ...alertsNow,
+  ];
 }
 
 // ------------------------------------------------------- native home (R2-5b)
 
 // Inside the Android app the map screen drops its own sheet
-// and tab bar and the wrapper draws a native dock over the map instead. Any
-// moment that needs the web flows (an alert card, an SOS, a dialog, another
-// tab, the lock) brings the web sheet back at once.
-let homeMore = false;
+// and tab bar and the wrapper draws a native dock over the map instead, alerts
+// and an active SOS included. The dock steps aside for a dialog, another tab
+// and the lock; the old sheet stays hidden on the map the whole time, so the
+// two looks never mix (R7-1).
 let homeOn = null;
 let homeAskedAt = 0;
 let homeWanted = false;
@@ -9213,18 +9243,13 @@ function nativeHomeWanted() {
   return homeWanted;
 }
 
-function nativeHomeActive() {
+function nativeHomeHere() {
   return (
     nativeHomeWanted() &&
-    !homeMore &&
     state.screen === "map" &&
     !state.locked &&
     !state.demo &&
-    !state.sosActive &&
-    activeTab === "map" &&
-    $("#geo-warn").hidden !== false &&
-    alertCount === 0 &&
-    !ui.overlaysOpen()
+    activeTab === "map"
   );
 }
 
@@ -9236,30 +9261,17 @@ function applyNativeHome() {
     document.body.classList.toggle("native-shell", wanted);
     mapView?.invalidate();
   }
-  const on = nativeHomeActive();
+  const here = nativeHomeHere();
+  document.body.classList.toggle("native-home", here);
+  // Under a dialog the dock goes, and the web sheet does not take its place.
+  const on = here && !ui.overlaysOpen();
   if (on === homeOn) return;
   homeOn = on;
-  document.body.classList.toggle("native-home", on);
   try {
     native()?.setHome?.(on);
   } catch {
     // an older wrapper
   }
-}
-
-function homeMoreOpen() {
-  homeMore = true;
-  applyNativeHome();
-  // With a person open it is their full card that comes back, not the sheet.
-  if (focusedId) ui.setFocusCardMin($("#focus-card"), false);
-  else if (sheet && ["peek", "min"].includes(sheet.getSnap())) sheet.snapTo("half");
-}
-
-// The web sheet back down to its smallest: the native dock may come back.
-function homeMoreDone() {
-  if (!homeMore) return;
-  homeMore = false;
-  applyNativeHome();
 }
 
 let engineTimer = null;
@@ -9286,7 +9298,17 @@ const engineHandlers = {
   checkin: () => doCheckin(),
   "member.focus": ({ id }) => focusMember(id),
   "tab.open": ({ tab }) => openTab(tab),
-  "home.more": () => homeMoreOpen(),
+  "alert.act": ({ id, action }) => {
+    const item = homeAlerts().find((x) => x.id === id);
+    return item?.actions?.[action]?.onClick?.();
+  },
+  "share.window": async ({ ms }) => {
+    // A share that ends by itself is a share turned off, so child mode wants the PIN.
+    if (ms && !(await askGuardPin(t("Stop sharing")))) return;
+    setShareWindow(ms);
+  },
+  "timer.open": () => byTestid("timer-open").click(),
+  "sos.help": () => openHelpLink(),
   "member.unfocus": () => unfocus(),
   "member.ask": ({ id }) => askToCheckIn(id),
   "map.style": () => openMapStyle(),

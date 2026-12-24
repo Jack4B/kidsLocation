@@ -26,7 +26,10 @@ export const COMMANDS = Object.freeze([
   "settings.web",
   "history.clear",
   "tab.open",
-  "home.more",
+  "alert.act",
+  "share.window",
+  "timer.open",
+  "sos.help",
   "member.unfocus",
   "member.ask",
   "map.style",
@@ -43,6 +46,9 @@ export const TABS = Object.freeze(["map", "chat", "places", "circle"]);
 
 // Groups of the web settings sheet a native screen may open directly.
 export const WEB_FOCUS = Object.freeze(["lock", "keys", "rekey", "advanced", "share", "data", "danger", "about"]);
+
+// How long a share may run before it stops by itself; 0 means it does not.
+export const SHARE_WINDOWS = Object.freeze([0, 3600000, 7200000, 14400000]);
 
 // Settings a native screen may change through "settings.set", with the
 // values each accepts. Everything else stays behind the web settings sheet.
@@ -137,6 +143,16 @@ export function buildSnapshot(inputs) {
     focus: str(inputs.focus, 32),
     ask: ["ready", "asked", "busy"].includes(inputs.ask) ? inputs.ask : null,
     note: str(inputs.note, 160) || "",
+    // The cards that ask for attention; the buttons travel as words, never as code.
+    alerts: (inputs.alerts || []).slice(0, 5).map((x) => ({
+      id: str(x.id, 80),
+      kind: ["sos", "warn", "info"].includes(x.kind) ? x.kind : "warn",
+      title: str(x.title, 120) || "",
+      text: str(x.text, 500) || "",
+      actions: (x.actions || []).slice(0, 3).map((a) => str(a, 60) || ""),
+    })),
+    shareUntil: num(inputs.shareUntil),
+    sosHelp: !!inputs.sosHelp,
     settings,
   };
 }
@@ -175,6 +191,8 @@ export async function runCommand(handlers, name, args) {
     a = { name: cleanText(a.name, 24).trim(), emoji: cleanText(a.emoji, 8).trim(), st: cleanText(a.st, 24).trim(), ...(Number.isInteger(a.hue) && a.hue >= 0 && a.hue < 360 ? { hue: a.hue } : {}) };
     if (!a.name || !a.emoji) return { ok: false, error: "bad profile" };
   }
+  if (name === "alert.act" && (typeof a.id !== "string" || !Number.isInteger(a.action) || a.action < 0)) return { ok: false, error: "bad alert" };
+  if (name === "share.window" && !SHARE_WINDOWS.includes(a.ms)) return { ok: false, error: "bad window" };
   if (name === "tab.open" && !TABS.includes(a.tab)) return { ok: false, error: "bad tab" };
   if (name === "settings.set" && !settingOk(a.key, a.value)) return { ok: false, error: "bad setting" };
   if (name === "settings.web" && a.focus != null && !WEB_FOCUS.includes(a.focus)) a = { ...a, focus: null };

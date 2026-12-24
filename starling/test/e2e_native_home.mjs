@@ -183,8 +183,6 @@ try {
   check("the panel stays, the web card does not show", (await home()) && !(await shown("#focus-card")));
   check("the person can be asked", (await snap()).ask === "ready", String((await snap()).ask));
   await a.page.screenshot({ path: path.join(SHOTS, "native-map.png") });
-  await command("home.more");
-  await waitFor(async () => !(await home()) && (await shown("#focus-card")), "the full web card");
   await command("member.unfocus");
   await waitFor(async () => (await home()) && (await snap()).focus === null, "back to the list");
 
@@ -197,12 +195,21 @@ try {
   await command("map.style");
   await waitFor(() => a.page.evaluate(() => !!document.querySelector(".ov-wrap")), "the map style sheet");
   check("a dialog takes the screen from the panel", !(await home()));
+  check("and the old sheet does not come back under it", !(await shown("#sheet")) && !(await shown("#tabbar")));
   await a.page.keyboard.press("Escape");
   await waitFor(home, "the panel after the dialog");
 
-  await command("home.more");
-  await waitFor(async () => !(await home()) && (await shown("#sheet")), "the web sheet");
-  await a.page.screenshot({ path: path.join(SHOTS, "native-more.png") });
+  // ---- everything the old sheet had, without the old sheet (R7)
+  await command("timer.open");
+  await waitFor(() => a.page.evaluate(() => !!document.querySelector(".ov-wrap")), "the check-in timer");
+  await a.page.keyboard.press("Escape");
+  await waitFor(home, "the panel after the timer");
+  await a.page.evaluate(() => { const s = window.__starlingInternals; s.state.geoDenied = true; s.render(); });
+  const alert = await waitFor(async () => (await snap()).alerts?.find((x) => x.id === "geo-denied"), "an alert in the panel");
+  check("an alert comes in words", alert.kind === "warn" && alert.title.length > 5 && alert.text.length > 20, JSON.stringify(alert));
+  check("and the panel stays", (await home()) && !(await shown("#sheet")));
+  await a.page.evaluate(() => { const s = window.__starlingInternals; s.state.geoDenied = false; s.render(); });
+  await waitFor(async () => (await snap()).alerts.every((x) => x.id !== "geo-denied"), "the alert is gone");
   await command("tab.open", { tab: "chat" });
   await waitFor(async () => (await a.state()) && !(await a.page.evaluate(() => document.querySelector('[data-testid="chat-screen"]').hidden)), "chat");
   await a.page.evaluate(() => globalThis.__starlingBack());

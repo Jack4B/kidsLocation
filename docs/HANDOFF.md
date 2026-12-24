@@ -6,6 +6,17 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-24, Claude, R7: jeden wygląd mapy, dokładniejsza pozycja w domu (2.5.0)
+
+- Testy przed: 1376, 1342 ok, 0 błędów. Po: 1381, 1347 ok, 0 błędów, 34 pominięte. E2E `native_home` i `child_mode` zielone.
+- Właściciel: „Jakaś dziwna hybryda wyglądu”, „lokalizacja niezbyt dokładna jest, jesteśmy w domu a każdy gdzie indziej”.
+- Wygląd: stary arkusz wracał przy każdym ostrzeżeniu, przy własnym SOS, pod oknami dialogowymi i po „Więcej”. Komenda `home.more` usunięta. Panel sam pokazuje ostrzeżenia z przyciskami (`alerts`, `alert.act`), aktywny SOS z odwołaniem, minutnik i udostępnianie na czas. Karta osoby ma nawigację, odległość, dokładność i numer bezpieczeństwa.
+- Udostępnianie na czas w trybie dziecka wymaga PIN-u, bo samo się wyłącza.
+- Pozycja, nadawca: telefon, który znieruchomiał, bierze jeden dokładny odczyt (potem najwyżej co 15 minut, dopóki błąd jest większy niż 20 m), a kolejne odczyty uśrednia (`fixgate.js`), zamiast skakać za każdym.
+- Pozycja, mapa: osoba w spoczynku, której odczyt mieści się w błędzie od środka zapisanego miejsca (40 do 120 m), jest rysowana w tym miejscu, obok pozostałych (`gatherPoint`). To tylko rysowanie. Historia, alerty i wysyłane dane mają prawdziwy odczyt. SOS jest zawsze rysowany tam, gdzie jest.
+- Przyczyny rozrzutu wynikają z kodu. Poprawa dokładności i zużycie baterii niezmierzone na prawdziwych telefonach.
+- Na telefonie: zaktualizuj wszystkie. W domu osoby stoją obok siebie w miejscu „Dom”. Rozwiń osobę: jest „Prowadź do tej osoby” i dokładność. Przytrzymaj SOS i odwołaj go w panelu.
+
 ## 2026-12-23, Claude, R6-1: nowy PIN rodzica z telefonu rodzica (2.4.0)
 
 - Testy przed: 1375, 1341 ok, 0 błędów. Po: 1376, 1342 ok, 0 błędów, 34 pominięte. E2E `native_home` rozszerzone o zmianę PIN-u.

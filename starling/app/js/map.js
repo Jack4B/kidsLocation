@@ -103,6 +103,7 @@ export function createMapView(container, { onMarkerTap } = {}) {
   const markers = new Map(); // id -> {marker, parts, cur, from, to, t0}
   const trails = new Map(); // id -> [polylines]
   let accuracyLayer = null; // translucent GPS accuracy ring for the focused person
+  let placeTags = []; // name tags, hidden while a person stands over them
   let placeLayers = []; // circles + labels for the device's own saved places
   let ticking = false;
 
@@ -214,6 +215,11 @@ export function createMapView(container, { onMarkerTap } = {}) {
     for (const m of markers.values()) {
       const p = map.latLngToLayerPoint(m.to || m.cur);
       if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) list.push({ m, p });
+    }
+    // A place's name behind someone's pin is only a dark scrap; it waits until there is room.
+    for (const { at, tag } of placeTags) {
+      const p = map.latLngToLayerPoint(at);
+      tag.hidden = list.some((it) => Math.abs(it.p.x - p.x) < 70 && Math.abs(it.p.y - p.y) < 52);
     }
     const groups = [];
     for (const it of list) {
@@ -447,6 +453,7 @@ export function createMapView(container, { onMarkerTap } = {}) {
   function setPlaces(places) {
     for (const layer of placeLayers) layer.remove();
     placeLayers = [];
+    placeTags = [];
     for (const p of places || []) {
       placeLayers.push(
         L.circle([p.lat, p.lon], {
@@ -464,6 +471,7 @@ export function createMapView(container, { onMarkerTap } = {}) {
       const label = document.createElement("span");
       label.textContent = p.name;
       tag.append(pin, label);
+      placeTags.push({ at: [p.lat + p.radius / 111320, p.lon], tag });
       // The tag rides the ring's north edge, not its center, so it never sits
       // on top of whoever is standing at the place. 1 degree of latitude is
       // ~111320 m everywhere.
@@ -475,6 +483,7 @@ export function createMapView(container, { onMarkerTap } = {}) {
         }).addTo(map),
       );
     }
+    spread();
   }
 
   // Jump, without flying, so the point sits in the open map above the sheet.
