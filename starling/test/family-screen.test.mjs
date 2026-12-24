@@ -10,8 +10,8 @@ const ID = "b".repeat(32);
 test("the old sheet never shows on the app's map, alerts and an own SOS included", () => {
   const main = read("app/js/main.js");
   const fn = main.slice(main.indexOf("function nativeHomeHere()"), main.indexOf("function applyNativeHome()"));
-  for (const cond of ["!state.locked", "!state.demo", 'activeTab === "map"', 'state.screen === "map"']) assert.ok(fn.includes(cond), cond);
-  for (const gone of ["sosActive", "geo-warn", "alert", "overlaysOpen"]) assert.ok(!fn.includes(gone), gone);
+  for (const cond of ["!state.locked", 'activeTab === "map"', 'state.screen === "map"']) assert.ok(fn.includes(cond), cond);
+  for (const gone of ["state.demo", "sosActive", "geo-warn", "alert", "overlaysOpen"]) assert.ok(!fn.includes(gone), gone);
   const apply = main.slice(main.indexOf("function applyNativeHome()"), main.indexOf("let engineTimer"));
   assert.match(apply, /toggle\("native-home", here\)/);
   assert.match(apply, /const on = here && !ui\.overlaysOpen\(\)/);

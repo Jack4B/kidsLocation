@@ -131,7 +131,6 @@ function validShare(sh) {
   );
 }
 
-export const isShared = (p) => !!p?.sh;
 // The places of one circle that this device should be sending: the ones
 // whose last write was its own.
 export const ownWrites = (places, self) => places.filter((p) => p.sh && p.sh.c === self && p.sh.by === self);

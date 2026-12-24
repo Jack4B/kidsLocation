@@ -162,7 +162,7 @@ private fun DockBody(snap: JSONObject?, wide: Boolean, setWide: (Boolean) -> Uni
         Alerts(snap)
         when {
             snap?.optBoolean("sos") == true -> SosPanel(snap)
-            person != null -> PersonPanel(person, snap?.optJSONObject("me"), now, snap?.optString("ask") == "ready", wide)
+            person != null -> PersonPanel(person, snap?.optJSONObject("me"), now, snap?.optString("ask") == "ready", snap?.optBoolean("demo") == true, wide)
             wide || people.isEmpty() -> ListPanel(snap, people, now)
             else -> SmallPanel(snap, people) { setWide(true) }
         }
@@ -371,7 +371,7 @@ private fun Handle(wide: Boolean, toggle: () -> Unit) {
 }
 
 @Composable
-private fun PersonPanel(p: Person, me: JSONObject?, now: Long, canAsk: Boolean, wide: Boolean) {
+private fun PersonPanel(p: Person, me: JSONObject?, now: Long, canAsk: Boolean, demo: Boolean, wide: Boolean) {
     val ctx = LocalContext.current
     Column(
         Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
@@ -418,7 +418,7 @@ private fun PersonPanel(p: Person, me: JSONObject?, now: Long, canAsk: Boolean, 
             Action(Icons.Check, Look.green, if (canAsk) "Zapytaj, czy OK" else "Zapytano", canAsk, Modifier.weight(1f)) {
                 Engine.command("member.ask", JSONObject().put("id", p.id))
             }
-            Action(Icons.Route, Look.violet, "Trasa", true, Modifier.weight(1f)) {
+            Action(Icons.Route, Look.violet, "Trasa", !demo, Modifier.weight(1f)) {
                 ctx.startActivity(Intent(ctx, HistoryActivity::class.java).putExtra(HistoryActivity.EXTRA_MEMBER, p.id))
             }
         }
@@ -432,9 +432,10 @@ private fun PersonPanel(p: Person, me: JSONObject?, now: Long, canAsk: Boolean, 
                     LinkRow("Prowadź do tej osoby", spot(p, me)) { navigate(ctx, p) }
                     Divider()
                 }
-                LinkRow("Znajdź telefon", "Głośne wezwanie, wiadomość dla znalazcy") { openPhone(ctx, p.id) }
-                Divider()
-                LinkRow("Numer bezpieczeństwa", if (p.verified) "Sprawdzony" else "Jeszcze niesprawdzony") {
+                // People of the demo have no phone to ring and no number to check.
+                if (!demo) LinkRow("Znajdź telefon", "Głośne wezwanie, wiadomość dla znalazcy") { openPhone(ctx, p.id) }
+                if (!demo) Divider()
+                if (!demo) LinkRow("Numer bezpieczeństwa", if (p.verified) "Sprawdzony" else "Jeszcze niesprawdzony") {
                     Engine.command("settings.web", JSONObject().put("focus", "keys"))
                 }
             }

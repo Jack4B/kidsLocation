@@ -146,41 +146,12 @@ test("the Android wrapper names no upstream host", () => {
   assert.deepEqual(hits, []);
 });
 
-// Upstream's marketing page keeps its download and project links, but only in
-// the sections the bundled app removes before anything paints (.web-only),
-// and in <head> metadata that nothing fetches.
-function upstreamLinesOutsideWebOnly(html) {
-  const [head, body] = html.split("</head>");
-  const hits = [];
-  for (const m of head.matchAll(/<(?:script|link)\b[^>]*>/g)) {
-    const tag = m[0];
-    if (/\b(?:src|href)="https?:/.test(tag) && !/rel="canonical"/.test(tag)) hits.push(`head: ${tag}`);
+test("no page carries upstream's site: no links, no store badges, no address of theirs", () => {
+  for (const f of ["app/index.html", "app/help.html"]) {
+    const html = read(f);
+    assert.ok(!UPSTREAM.test(html), f);
+    assert.ok(!/web-only|f-droid|application\/ld\+json/i.test(html), f);
   }
-  let open = null; // { tag, depth }
-  for (const line of body.split("\n")) {
-    if (!open) {
-      const m = /<(section|div|footer|span|p)\b[^>]*class="[^"]*\bweb-only\b[^"]*"[^>]*>/.exec(line);
-      if (m) {
-        open = { tag: m[1], depth: 0 };
-      } else {
-        if (UPSTREAM.test(line)) hits.push(line.trim().slice(0, 100));
-        continue;
-      }
-    }
-    open.depth += (line.match(new RegExp(`<${open.tag}\\b`, "g")) || []).length;
-    open.depth -= (line.match(new RegExp(`</${open.tag}>`, "g")) || []).length;
-    if (open.depth <= 0) open = null;
-  }
-  return hits;
-}
-
-test("index.html reaches upstream only from web-only sections", () => {
-  const html = read("app/index.html");
-  assert.deepEqual(upstreamLinesOutsideWebOnly(html), []);
-  assert.ok(!html.includes('id="about-site"'), "the in-app link out to the upstream site is gone");
-  // The guard itself: a link outside a web-only block is caught.
-  assert.equal(upstreamLinesOutsideWebOnly('<head></head>\n<p><a href="https://starlingmap.app/">x</a></p>').length, 1);
-  assert.equal(upstreamLinesOutsideWebOnly('<head></head>\n<div class="web-only">\n<a href="https://github.com/x">x</a>\n</div>').length, 0);
 });
 
 test("the only third-party origin any bundled page may load from is the OSM tile server", () => {
