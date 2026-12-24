@@ -112,7 +112,8 @@ private fun Dock() {
         prefs.edit().putBoolean(WIDE, on).apply()
     }
     var dockDp by remember { mutableIntStateOf(-1) }
-    LaunchedEffect(dockDp) {
+    // And again when the page hands the screen over: a page that was loaded anew has forgotten it.
+    LaunchedEffect(dockDp, HomeDock.shown) {
         // CSS pixels are dp in the WebView, so the page can keep the map clear. Once per change, not per frame.
         delay(120)
         if (dockDp >= 0) PageHost.eval("document.documentElement.style.setProperty('--native-dock','${dockDp}px')")

@@ -14,14 +14,6 @@ s=open('/tmp/u.xml').read()
 m=re.search(r'text=\"'+re.escape(sys.argv[1])+r'\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',s)
 a=list(map(int,m.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2)" "$1") && adb shell input tap $xy
 }
-try() { echo "PVX == $1"; adb logcat -c; adb shell am force-stop $P; adb shell am start -W -n $P/app.starlingmap.ProbeActivity >/dev/null; sleep 6
- adb shell dumpsys audio | grep -a "usage=USAGE_ALARM" | tail -3 | sed 's/^/PVX /'; adb shell dumpsys vibrator_manager | grep -ai "mCurrentVibration\|kidslocation" | head -4 | sed 's/^/PVX /'
- sleep 8; adb logcat -d | grep PVX; adb logcat -d | grep -A25 "FATAL EXCEPTION" | head -40; }
-adb shell cmd audio set-volume 4 1 || true
-adb shell settings get system alarm_alert | sed 's/^/PVX alarm /'
-try normal
-adb shell settings put system alarm_alert content://media/external/audio/media/99999
-try broken-alarm
-adb shell settings put system ringtone content://media/external/audio/media/99998
-try broken-both
+adb logcat -c; adb shell am start -W -n $P/app.starlingmap.ProbeActivity >/dev/null; sleep 26
+adb logcat -d | grep PVX; shot dock; adb logcat -d | grep -A25 "FATAL EXCEPTION" | head -40
 exit 0
