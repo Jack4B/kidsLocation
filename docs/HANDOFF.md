@@ -6,6 +6,19 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-24, Claude, K2-1c: dolny pasek po aktualizacji i przegląd kodu (2.7.3)
+
+- Testy JS przed: 1386, 1352 ok, 0 błędów, 34 pominięte. Po: 1388, 1354 ok, 0 błędów, 34 pominięte.
+- Właściciel: „Jeszcze po aktualizacji apka otwiera się bez dolnego paska. Jak uruchomię ponownie to wraca pasek. Sprawdź, zrób code review, finalne poprawki i release”.
+- Przyczyna: po aktualizacji udostępnianie wstaje w tle, bez okna. Strona mówi wtedy raz „pokaż pasek” (`setHome`), a most wykonywał to tylko przy otwartym oknie, więc polecenie przepadało. Tak samo mogło być po restarcie telefonu. Teraz stan pamięta `PageHost`.
+- Przegląd zmian od 2.6.1 do 2.7.2, poprawione:
+  - budzenie do sprawdzenia wezwań, które trafiło w trakcie wysyłki, mogło przepaść na kolejne 2 minuty (`listenDue`),
+  - telefon, na którym Kotlin nie odczyta kluczy, przeszukiwał całą pamięć strony po każdej wysyłce. Teraz kończy po 4 próbach (`CourierHost.identityFor`),
+  - `CourierHost.ready` mógł zostać włączony po zatrzymaniu (tylko raport, nic nie było wysyłane),
+  - pasek znika razem ze stroną, gdy system ją zamknie, i nie leży na ekranie startowym.
+- Znane, niezmienione: po karcie słabej baterii tempo wraca zawsze do „na żywo”, także gdy wcześniej było „co minutę”.
+- Na telefonie: zaktualizuj przy włączonym udostępnianiu, odczekaj minutę i otwórz Blisko. Pasek ma być od razu.
+
 ## 2026-12-24, Claude, K2-1b: głośne wezwanie (2.7.2)
 
 - Testy JS przed: 1383, 1349 ok, 0 błędów, 34 pominięte. Po: 1386, 1352 ok, 0 błędów, 34 pominięte.
@@ -16,6 +29,7 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 - Dźwięk (`Find.kt`): budzik telefonu, dzwonek, dowolny dźwięk systemu, na końcu ton z samego telefonu, do tego powiadomienie wibruje do skutku. Bez nowych uprawnień. Wcześniej błąd pierwszego dźwięku oznaczał ciszę.
 - Android 17 ogranicza dźwięk w tle, ale nie aplikacji z działającą usługą, a wezwanie działa tylko podczas udostępniania. Sprawdzone tylko w dokumentacji.
 - Raport ma wiersze `Woken to hear the circle` i `Last ring on this phone`.
+- Emulator (Android 15): bez ustawionego budzika i dzwonka dzwoni dźwięk systemowy albo ton zapasowy, głośność budzika idzie na 7 z 7 i po wyciszeniu wraca. Stary kod w takim układzie najpewniej by milczał. Tego, czy ton słychać, emulator nie pokaże.
 - Niesprawdzone: prawdziwe telefony, zużycie baterii.
 - Na telefonie: zaktualizuj oba, zablokuj drugi na 10 minut, potem na mapie wybierz osobę, „Telefon”, „Zadzwoń głośno”. Powinien zadzwonić w ciągu około 2 minut.
 

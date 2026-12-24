@@ -356,3 +356,16 @@ test("with keep sharing on, a swipe that took the page ends as the system's stop
   assert.doesNotMatch(removed.slice(keep, removed.lastIndexOf("stopAsked = true")), /stopAsked = true/, "not stopAsked, so onDestroy records the system");
   assert.match(kt("ShareResume.kt"), /const val AFTER_SWIPE_MS = 60_000L/);
 });
+
+test("the page's word on the native dock is kept without a window, and dropped with the page", () => {
+  assert.match(kt("StarlingBridge.kt"), /fun setHome\(on: Boolean\) = PageHost\.setHome\(this, on\)/, "not through ui {}, which does nothing with no window");
+  const host = kt("PageHost.kt");
+  assert.match(fn(host, "setHome"), /if \(bridge === from\) HomeDock\.shown = on/);
+  assert.match(fn(host, "destroy"), /HomeDock\.shown = false/);
+});
+
+test("a wake-up to listen in the middle of a post is not lost", () => {
+  const main = readFileSync(new URL("../app/js/main.js", import.meta.url), "utf8");
+  assert.match(main, /async function listenNow[\s\S]{0,60}if \(sendBusy\) \{\s*listenDue = true;/);
+  assert.match(main, /const due = listenDue;\s*listenDue = false;\s*await \(due \? poller\?\.listen\?\.\(\) : poller\?\.coalesce\?\.\(\)\);/);
+});

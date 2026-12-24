@@ -32,6 +32,7 @@ object CourierHost {
     private var courier: Courier? = null
     private var identity: Identity? = null
     private var rewrites = 0
+    private var lostKeys: ByteArray? = null
 
     @Volatile private var fix: Map<String, Any?>? = null
     @Volatile private var everyMs = 0L
@@ -83,6 +84,8 @@ object CourierHost {
         worker.execute {
             courier?.destroy()
             courier = null
+            // A handover that was finishing just now had set it again.
+            ready = false
         }
     }
 
@@ -159,12 +162,22 @@ object CourierHost {
 
     private fun identityFor(ctx: Context, pk: ByteArray, epk: ByteArray): Identity? {
         identity?.takeIf { it.pk.contentEquals(pk) && it.epk.contentEquals(epk) }?.let { return it }
+        // Every search reads the page's whole storage, so a phone where it fails is left alone.
+        val asked = pk + epk
+        if (!asked.contentEquals(lostKeys)) {
+            lostKeys = null
+            rewrites = 0
+        } else if (rewrites > REWRITES) {
+            return null
+        }
         val found = File(ctx.dataDir, "app_webview").walkTopDown().filter { it.isDirectory && it.name == "IndexedDB" }
             .firstNotNullOfOrNull { KeyImport.find(it, pk, epk) }
         identity = found
         if (found != null) {
             rewrites = 0
+            lostKeys = null
         } else {
+            lostKeys = asked
             trouble = "keys"
             // A copy cut by a storage block cannot be read; a fresh one lands elsewhere.
             if (rewrites++ < REWRITES) PageHost.eval("globalThis.__bliskoRewriteKeys && __bliskoRewriteKeys()")

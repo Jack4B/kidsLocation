@@ -72,8 +72,10 @@ class StarlingBridge(private val app: Context) {
     @JavascriptInterface
     fun nativeHome(): Boolean = true
 
+    // Kept with no window too: after an update the page starts in the background and says this
+    // once, so a window opened later has to find it.
     @JavascriptInterface
-    fun setHome(on: Boolean) = ui { HomeDock.shown = on }
+    fun setHome(on: Boolean) = PageHost.setHome(this, on)
 
     // Travel history (R2-3), for one member or the first one of the day.
     @JavascriptInterface
