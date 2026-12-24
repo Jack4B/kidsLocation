@@ -64,10 +64,6 @@ export function hasWakeLock() {
 // false, so callers can tell "not asked yet" from "asked and refused".
 let persistedCache = null;
 
-export function persistedCached() {
-  return persistedCache;
-}
-
 // Safari only grants persist() reliably once the app has been added to the
 // home screen; a bare tab sits under the 7 day ITP storage cap regardless of
 // what this returns, and asking from one just spends a permission prompt on

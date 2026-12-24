@@ -6,6 +6,17 @@ pytania do właściciela. Drugi model zaczyna od zera, więc pisz konkretnie.
 
 ---
 
+## 2026-12-24, Claude, R8: grupa na mapie i porządki (2.6.0)
+
+- Testy przed: 1381, 1347 ok, 0 błędów. Po: 1381, 1347 ok, 0 błędów, 34 pominięte. E2E zielone: `native_home` (nowe: grupa), `child_mode`, `chat`, `shared_places`, `wrapper`, `qrscan`, `sheet_drag`, `card_fold`, `share_resume`.
+- Właściciel: osoby w domu stały na mapie obok siebie tak szeroko, że wyglądało to na różne ulice. Pomysł właściciela: „jako grupę pokazać i ile osób w danym miejscu, po kliknięciu pokazują się osoby, rozsuwają”.
+- Grupa (`map.js`): jedna pinezka z twarzami i podpisem „Dom, 3 osoby”. Dotknięcie rozsuwa osoby, dotknięcie mapy lub podpisu składa. Osoba z SOS zawsze ma własną pinezkę.
+- Usunięte: strona reklamowa Starlinga z `index.html` (linki do ich sklepu i innych aplikacji, opis niezgodny z Blisko), jej style, grafiki, `sitemap.xml`, 39 starych zrzutów, nieużywane funkcje. Informacja o Starlingu i licencji zostaje w Ustawienia, Aplikacja oraz w README.
+- Demo w aplikacji używa nowego panelu.
+- Test `qrscan` nie przechodził już przed tą zmianą, bo nie rozwijał numerów bezpieczeństwa. Poprawiony test, nie aplikacja. `share_resume` raz nie przeszedł przy czterech testach naraz, osobno przeszedł dwa razy.
+- Zostaje: stary arkusz i karta osoby w kodzie strony. W aplikacji już się nie pokazują, ale korzysta z nich wersja w przeglądarce i testy E2E. Katalog `ios/` zostaje do decyzji D3.
+- Na telefonie: w domu na mapie jest jedna pinezka z liczbą osób. Dotknij jej, osoby się rozsuną. Dotknij mapy, złożą się.
+
 ## 2026-12-24, Claude, R7: jeden wygląd mapy, dokładniejsza pozycja w domu (2.5.0)
 
 - Testy przed: 1376, 1342 ok, 0 błędów. Po: 1381, 1347 ok, 0 błędów, 34 pominięte. E2E `native_home` i `child_mode` zielone.

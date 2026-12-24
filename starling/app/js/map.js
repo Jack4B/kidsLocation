@@ -21,6 +21,8 @@ export const STREET_ZOOM = 16;
 const MOVE_MS = 400;
 const SPREAD_NEAR_PX = 48;
 const SPREAD_STEP_PX = 76;
+// Faces on a shared pin; with more people the last one is a number.
+const GROUP_FACES = 4;
 const easeOut = (t) => 1 - (1 - t) ** 3;
 
 // Warm DNS/TCP/TLS to the tile host, but only once a street basemap is actually
@@ -78,7 +80,7 @@ export function trailSegmentColor(kmh, baseHue = 0) {
   return `hsl(${baseHue ?? 0} 70% 52%)`;
 }
 
-export function createMapView(container, { onMarkerTap } = {}) {
+export function createMapView(container, { onMarkerTap, groupLabel } = {}) {
   const L = globalThis.L;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -207,31 +209,107 @@ export function createMapView(container, { onMarkerTap } = {}) {
     return { root, emoji, name };
   }
 
-  // People at one spot stand side by side instead of on top of each other. Only
-  // the drawing shifts; the position stays true, and zooming in lets them part.
+  // People at one spot share one pin: their faces, the place and how many they
+  // are. A tap opens it and they stand side by side, a tap on the map or on the
+  // label closes it. Only the drawing changes; zooming in parts people who are
+  // really apart. Someone sending an SOS always keeps a pin of their own.
+  const groups = new Map(); // ids joined -> {marker, root, faces, name, look}
+  let openIds = new Set();
+
   function spread() {
     if (typeof map.latLngToLayerPoint !== "function") return;
     const list = [];
-    for (const m of markers.values()) {
+    for (const [id, m] of markers) {
       const p = map.latLngToLayerPoint(m.to || m.cur);
-      if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) list.push({ m, p });
+      if (p && Number.isFinite(p.x) && Number.isFinite(p.y)) list.push({ id, m, p });
     }
     // A place's name behind someone's pin is only a dark scrap; it waits until there is room.
     for (const { at, tag } of placeTags) {
       const p = map.latLngToLayerPoint(at);
       tag.hidden = list.some((it) => Math.abs(it.p.x - p.x) < 70 && Math.abs(it.p.y - p.y) < 52);
     }
-    const groups = [];
+    const found = [];
     for (const it of list) {
-      const near = groups.find((g) => Math.hypot(g[0].p.x - it.p.x, g[0].p.y - it.p.y) < SPREAD_NEAR_PX);
+      const near = it.m.data.status === "sos" ? null : found.find((g) => !g.alone && Math.hypot(g[0].p.x - it.p.x, g[0].p.y - it.p.y) < SPREAD_NEAR_PX);
       if (near) near.push(it);
-      else groups.push([it]);
+      else found.push(Object.assign([it], { alone: it.m.data.status === "sos" }));
     }
-    for (const g of groups) {
+    const kept = new Set();
+    for (const g of found) {
+      const many = g.length > 1;
+      const open = many && g.some((it) => openIds.has(it.id));
       g.forEach(({ m }, i) => {
-        m.parts.root.style.setProperty("--dx", `${(i - (g.length - 1) / 2) * SPREAD_STEP_PX}px`);
+        m.parts.root.style.setProperty("--dx", open ? `${(i - (g.length - 1) / 2) * SPREAD_STEP_PX}px` : "0px");
+        m.parts.root.classList.toggle("mk-in", many && !open);
+        m.parts.root.classList.toggle("mk-out", open);
       });
+      if (many) kept.add(drawGroup(g, open));
     }
+    for (const [key, gr] of groups) {
+      if (kept.has(key)) continue;
+      gr.marker.remove();
+      groups.delete(key);
+    }
+  }
+
+  function drawGroup(g, open) {
+    const ids = g.map((it) => it.id);
+    const key = ids.join(" ");
+    const mean = (k) => g.reduce((sum, { m }) => sum + (m.to || m.cur)[k], 0) / g.length;
+    const at = [mean(0), mean(1)];
+    let gr = groups.get(key);
+    if (!gr) {
+      const root = document.createElement("div");
+      root.className = "mk-group";
+      const faces = document.createElement("div");
+      faces.className = "mk-faces";
+      const name = document.createElement("div");
+      name.className = "mk-name";
+      root.append(faces, name);
+      const icon = L.divIcon({ className: "mk-wrap", html: root, iconSize: [0, 0] });
+      gr = { marker: L.marker(at, { icon, keyboard: false }), root, faces, name, look: "" };
+      gr.marker.on("click", () => {
+        openIds = ids.some((id) => openIds.has(id)) ? new Set() : new Set(ids);
+        spread();
+      });
+      gr.marker.addTo(map);
+      groups.set(key, gr);
+    }
+    gr.marker.setLatLng(at);
+    gr.root.classList.toggle("mk-group-open", open);
+    const places = new Set(g.map((it) => it.m.data.place || ""));
+    const label = groupLabel?.(g.length, places.size === 1 ? [...places][0] : "") || String(g.length);
+    const shown = g.length > GROUP_FACES ? g.slice(0, GROUP_FACES - 1) : g;
+    const faceOf = ({ data }) => data.emoji || initialOf(data.name) || "";
+    const isQuiet = ({ data }) => data.status === "stale" || data.status === "stopped";
+    // Redrawn only when it looks different, so a tap never lands on a face being replaced.
+    const look = JSON.stringify([label, g.length, shown.map(({ m }) => [faceOf(m), m.data.hue, isQuiet(m)])]);
+    if (look !== gr.look) {
+      gr.look = look;
+      gr.name.textContent = label;
+      gr.faces.replaceChildren(
+        ...shown.map(({ m }) => {
+          const f = document.createElement("span");
+          f.className = isQuiet(m) ? "mk-face mk-face-quiet" : "mk-face";
+          f.style.setProperty("--m-hue", String(m.data.hue ?? 0));
+          f.textContent = faceOf(m);
+          return f;
+        }),
+      );
+      if (shown.length < g.length) {
+        const more = document.createElement("span");
+        more.className = "mk-face mk-face-more";
+        more.textContent = `+${g.length - shown.length}`;
+        gr.faces.append(more);
+      }
+    }
+    return key;
+  }
+
+  function closeGroup() {
+    if (!openIds.size) return;
+    openIds = new Set();
+    spread();
   }
   map.on("zoomend", spread);
 
@@ -301,12 +379,13 @@ export function createMapView(container, { onMarkerTap } = {}) {
       const marker = L.marker([data.lat, data.lon], { icon, keyboard: false });
       marker.on("click", () => onMarkerTap?.(id));
       marker.addTo(map);
-      m = { marker, parts, cur: [data.lat, data.lon], to: null, lastTs: 0 };
+      m = { data, marker, parts, cur: [data.lat, data.lon], to: null, lastTs: 0 };
       markers.set(id, m);
       born = true;
     }
+    m.data = data;
     const { root, emoji, name } = m.parts;
-    emoji.textContent = data.self ? "" : data.emoji || initialOf(data.name) || "";
+    emoji.textContent = data.emoji || initialOf(data.name) || "";
     name.textContent = data.caption || data.name || "";
     root.style.setProperty("--m-hue", String(data.hue ?? 0));
     root.classList.toggle("mk-self", !!data.self);
@@ -437,7 +516,10 @@ export function createMapView(container, { onMarkerTap } = {}) {
     cb({ lat: ll.lat, lon: ll.lng });
     return true;
   }
-  map.on("click", (ev) => finishPick(ev.latlng));
+  map.on("click", (ev) => {
+    closeGroup();
+    finishPick(ev.latlng);
+  });
   function startPick(cb) {
     pickCb = cb;
     container.classList.add("picking");

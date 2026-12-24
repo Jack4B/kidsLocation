@@ -262,6 +262,8 @@ async function main() {
 
     await click(app, '[data-testid="members-open"]');
     await waitFor(() => app.evalJs(`/\\d{5}/.test(document.querySelector('[data-testid="own-safety"]')?.textContent || "")`), "own safety number");
+    // The numbers are folded since 0.21; the check is on what is inside.
+    await app.evalJs(`document.querySelector('[data-testid="members-keys-toggle"]').click()`);
     check("Scan theirs is offered in the app", await shown(app, '[data-testid="safety-scan"]'));
     check("the web-only note is hidden in the app", !(await shown(app, '[data-testid="safety-scan-note"]')));
     const boRow = `[data-testid="member-row"][data-member="${bo.memberId}"]`;
@@ -359,6 +361,8 @@ async function main() {
     await boot(web, { wrapper: false });
     await waitFor(() => shown(web, '[data-testid="members-open"]'), "the circle reopened on the web tab", 30000);
     await click(web, '[data-testid="members-open"]');
+    await waitFor(() => web.evalJs(`!!document.querySelector('[data-testid="members-sheet"]')`), "members sheet opens");
+    await web.evalJs(`document.querySelector('[data-testid="members-keys-toggle"]').click()`);
     await waitFor(() => shown(web, '[data-testid="safety-show-qr"]'), "members sheet on the web");
     check("the web page still shows the code", await shown(web, '[data-testid="safety-show-qr"]'));
     check("the web page hides the scanner", !(await shown(web, '[data-testid="safety-scan"]')));

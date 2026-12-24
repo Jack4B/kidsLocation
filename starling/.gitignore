@@ -1,5 +1,5 @@
 node_modules
-test/screenshots/*.tmp
+test/screenshots/
 *.png.tmp
 .wrangler/
 __pycache__/

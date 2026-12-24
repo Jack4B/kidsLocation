@@ -7,7 +7,6 @@
 
 import { haversineMeters } from "./fmt.js";
 
-export const HISTORY_DAY_CHOICES = Object.freeze([1, 7, 30]);
 export const HISTORY_DEFAULT_DAYS = 30;
 // A point is kept when it is this far from the last kept one...
 export const KEEP_MOVE_M = 25;

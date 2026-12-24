@@ -12,7 +12,7 @@
 // Run from the repo root:  node test/e2e_wrapper.mjs
 // Ports: 8933 (http), 9334 (devtools). Everything started here is killed.
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,6 +27,7 @@ const BASE = `http://127.0.0.1:${HTTP_PORT}`;
 // The relay the served page has built in (serve_local writes build-config.js from it).
 const E2E_RELAY = "https://relay.e2e.test";
 const SHOTS = path.join(ROOT, "test", "screenshots");
+mkdirSync(SHOTS, { recursive: true });
 
 const fails = [];
 function check(name, cond, detail = "") {
@@ -307,9 +308,7 @@ async function main() {
 
     const web = await newTab();
     const v = await bootAndRead(web, { wrapper: false });
-    // Seven sections plus the subline's platform-note span.
-    check("web: all eight web-only nodes still present", v.webOnly === 8, String(v.webOnly));
-    check("web: download card still exists", v.landingApp);
+    check("web: no upstream site left", v.webOnly === 0 && !v.landingApp && !v.faq && !v.footer);
     check("web: about link never shows", !v.aboutShown);
     check("web: console clean", v.errs.length === 0, JSON.stringify(v.errs));
 

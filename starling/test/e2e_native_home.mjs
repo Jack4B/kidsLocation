@@ -178,6 +178,27 @@ try {
   const kuba = await waitFor(async () => (await snap())?.members?.find((m) => m.name === "Kuba" && m.status === "live"), "A sees Kuba", { timeout: 40000, nudge: a.nudge });
   check("the snapshot says the number was checked or not", typeof kuba.verified === "boolean");
 
+  // ---- both at one spot: one pin that says how many, opened by a tap (R8)
+  await a.page.evaluate(() => { const s = window.__starlingInternals; s.state.me = { lat: 52.0, lon: 21.0, acc: 10, ts: Date.now() }; s.render(); });
+  await a.page.evaluate(() => window.__starlingInternals.addPlace("Dom", 52.0002, 21.0));
+  const pin = () => a.page.evaluate(() => {
+    const all = [...document.querySelectorAll(".mk-group")];
+    const seen = [...document.querySelectorAll(".mk")].filter((m) => getComputedStyle(m).visibility !== "hidden");
+    return { groups: all.length, label: all[0]?.querySelector(".mk-name").textContent, faces: all[0]?.querySelectorAll(".mk-face").length, open: !!all[0]?.classList.contains("mk-group-open"), seen: seen.length };
+  });
+  let lastPin = null;
+  const one = await waitFor(async () => { const p = await pin(); lastPin = p; return p.label === "Dom, 2 osoby" && p; }, "one pin for two people", { timeout: 40000, nudge: a.nudge }).catch((e) => { throw new Error(`${e.message} ${JSON.stringify(lastPin)}`); });
+  check("the shared pin has both faces and hides the single ones", one.groups === 1 && one.faces === 2 && !one.open && one.seen === 0, JSON.stringify(one));
+  await sleep(500);
+  await a.page.screenshot({ path: path.join(SHOTS, "native-group.png") });
+  await a.page.click(".mk-group .mk-faces");
+  const two = await waitFor(async () => { const p = await pin(); return p.open && p; }, "the pin opens");
+  check("opened, both stand beside each other", two.seen === 2, JSON.stringify(two));
+  await sleep(500);
+  await a.page.screenshot({ path: path.join(SHOTS, "native-group-open.png") });
+  await a.page.mouse.click(60, 420);
+  await waitFor(async () => !(await pin()).open, "a tap on the map closes it");
+
   await command("member.focus", { id: kuba.id });
   await waitFor(async () => (await snap()).focus === kuba.id, "the person is open");
   check("the panel stays, the web card does not show", (await home()) && !(await shown("#focus-card")));
@@ -242,13 +263,13 @@ try {
   }
 
   // ---- "not there on time": set in the place editor, told once (R3)
-  await a.page.evaluate(() => window.__starlingInternals.addPlace("Szkoła", 52.3, 21.3));
+  await a.page.evaluate(() => { window.__starlingInternals.state.places = []; window.__starlingInternals.addPlace("Szkoła", 52.3, 21.3); });
   await command("tab.open", { tab: "places" });
-  await waitFor(() => a.page.evaluate(() => !!document.querySelector(".place-sum")), "the place row");
-  await a.page.evaluate(() => document.querySelector(".place-sum").click());
+  await waitFor(() => a.page.evaluate(() => [...document.querySelectorAll(".place-sum")].some((x) => x.textContent.includes("Szkoła"))), "the place row");
+  await a.page.evaluate(() => [...document.querySelectorAll(".place-sum")].find((x) => x.textContent.includes("Szkoła")).click());
   await a.page.evaluate(() => document.querySelector('[data-testid="place-late"] .switch').click());
   await waitFor(() => a.page.evaluate(() => !!document.querySelector('[data-testid="place-late-time"]')), "the late editor");
-  const late = () => a.page.evaluate(() => window.__starlingInternals.state.places[0].late);
+  const late = () => a.page.evaluate(() => window.__starlingInternals.state.places.find((p) => p.name === "Szkoła").late);
   check("the only other person is chosen at once", (await late()).who[0] === kuba.id);
   await a.page.evaluate(() => document.querySelector('[data-testid="place-late"]').scrollIntoView());
   await sleep(400);

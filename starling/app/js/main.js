@@ -803,7 +803,13 @@ function showMap() {
 
 function ensureMapUI() {
   if (mapView) return;
-  mapView = createMapView($("#map"), { onMarkerTap: focusMember });
+  mapView = createMapView($("#map"), {
+    onMarkerTap: focusMember,
+    groupLabel: (n, place) => {
+      const people = t(n === 1 ? "{n} person" : "{n} people", { n });
+      return place ? `${place}, ${people}` : people;
+    },
+  });
   // A demo entered before the map ever existed (the hosted tour's whole
   // path) must not touch the street basemap even for a frame: a saved
   // "dark" here would warm the tile host before startDemo forces "none".
@@ -1798,6 +1804,7 @@ function renderMarkers(list, now) {
       caption: memberCaption(rec, now),
       emoji: rec.emoji || "",
       hue: rec.hue ?? hueFromMemberId(rec.id),
+      place: placeTracker.placeFor(rec.id)?.name || "",
       // map.js draws sos, live and stale; a missed check-in keeps its wire look there.
       status: displayStatus(rec, now) === "overdue" ? statusOf(rec, now) : displayStatus(rec, now),
       ts: rec.posTs ?? rec.ts,
@@ -1813,6 +1820,7 @@ function renderMarkers(list, now) {
       caption: state.sosActive ? t("You, SOS") : t("You"),
       emoji: state.profile?.emoji || "\u{1F9ED}",
       hue: myHue(),
+      place: placeTracker.placeFor(SELF_KEY)?.name || "",
       status: state.sosActive ? "sos" : "live",
       self: true,
       sharing: state.sharing,
@@ -9248,7 +9256,6 @@ function nativeHomeHere() {
     nativeHomeWanted() &&
     state.screen === "map" &&
     !state.locked &&
-    !state.demo &&
     activeTab === "map"
   );
 }
@@ -9312,7 +9319,7 @@ const engineHandlers = {
   "member.unfocus": () => unfocus(),
   "member.ask": ({ id }) => askToCheckIn(id),
   "map.style": () => openMapStyle(),
-  "chat.open": ({ id }) => (id ? openChatWith(id) : openChat()),
+  "chat.open": ({ id }) => (id && !state.demo ? openChatWith(id) : openChat()),
   "settings.set": async ({ key, value }) => {
     await onSettingChange(key, value);
     if (key === "historyDays") await loadHistory();
@@ -9674,15 +9681,8 @@ async function boot() {
   const invite = parseInviteFragment(location.hash);
   if (invite) history.replaceState(null, "", location.pathname + location.search);
 
-  // The installed app is the app, not a copy of the website. The marketing
-  // sections (how it works, features, the honesty table, FAQ, the download
-  // card, the big footer) exist to convince a visitor; a person inside the
-  // app is convinced. They get the start screen and one link out to the
-  // site for the long version. Removal, not hiding: no screen this app can
-  // show should carry a "Download the APK" button. Nothing has painted yet
-  // (every screen starts hidden), so there is no flash to race.
+  // In the app the relay can be chosen before there is a circle.
   if (isBundled()) {
-    for (const n of document.querySelectorAll(".web-only")) n.remove();
     const about = document.getElementById("ob-about");
     if (about) about.hidden = false;
     byTestid("onboarding-relay")?.addEventListener("click", () => promptStartRelay({ required: noBuiltInRelay() }));
@@ -9698,25 +9698,15 @@ async function boot() {
     byTestid("join-cancel").addEventListener("click", cancelJoin);
   } else {
     // Hosted web: circles are app-only, so the create and join paths do not
-    // exist here at all. The app card leads, the demo trails it.
+    // exist here at all; the demo is what is left.
     byTestid("onboarding-create").hidden = true;
     byTestid("onboarding-join").hidden = true;
-    const wrap = $("#screen-onboarding .ob-wrap");
-    wrap.insertBefore($("#landing-app"), $("#screen-onboarding .ob-actions"));
   }
 
   // Ask the OS not to evict our store under storage pressure. Wrappers only:
   // a WebView grants or denies silently, while desktop Firefox turns a bare
   // persist() into a permission prompt the web app never used to show.
   if (isBundled()) navigator.storage?.persist?.().catch(() => {});
-
-  // The landing's download card is for browser visitors; an installed PWA
-  // does not advertise itself to itself. In the wrapper the card is not
-  // hidden but gone: the web-only removal above already took it out.
-  if (matchMedia("(display-mode: standalone)").matches) {
-    const dl = $("#landing-app");
-    if (dl) dl.hidden = true;
-  }
 
   // A last-circle leave that a crash cut short left its journal behind. Finish
   // the purge before a single slot is read: the leftovers are a generation
