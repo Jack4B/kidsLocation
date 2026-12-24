@@ -145,6 +145,11 @@ class LocationService : Service(), LocationListener {
             private set
         @Volatile var ticks = 0
             private set
+        // Wake-ups only to hear the circle.
+        @Volatile var listens = 0
+            private set
+        @Volatile var lastListenAt = 0L
+            private set
         @Volatile var rewatches = 0
             private set
         @Volatile var locationOff = false
@@ -451,6 +456,8 @@ class LocationService : Service(), LocationListener {
             networkFixes = 0
             fusedFixes = 0
             ticks = 0
+            listens = 0
+            lastListenAt = 0L
             rewatches = 0
             stillNow = false
             stillSpells = 0
@@ -728,11 +735,13 @@ class LocationService : Service(), LocationListener {
 
     // The page's own timers stand still while the phone sleeps, so orders and an SOS from the
     // circle waited for the next post, up to five minutes and more in Doze. This wakes the page
-    // to listen; a post on its way listens by itself.
+    // to listen, also right after a fix: most fixes are not posted, and only a post listens.
     private fun onListen() {
         if (!running || !watching) return
         Alarms.after(this, LocationPlan.LISTEN_MS, listenIntent)
-        if (PageHost.windowShown || SystemClock.elapsedRealtime() - lastFixAt < LocationPlan.LISTEN_MS / 4) return
+        if (PageHost.windowShown) return
+        listens++
+        lastListenAt = SystemClock.elapsedRealtime()
         holdAwake(this)
         sink?.invoke(JSONObject().put("listen", true).toString())
     }

@@ -43,10 +43,11 @@ test("behind another of the app's screens the page keeps running, and it listens
 test("a sharing phone wakes on time to hear the circle, inside the busy count", () => {
   const svc = kt("LocationService.kt");
   assert.match(fn(svc, "onListen"), /Alarms\.after\(this, LocationPlan\.LISTEN_MS, listenIntent\)[\s\S]*holdAwake\(this\)[\s\S]*"listen", true/);
+  assert.doesNotMatch(fn(svc, "onListen"), /lastFixAt/, "a fix is not a post, and only a post listens");
   assert.match(fn(svc, "onDestroy"), /cancel\(listenIntent\)/);
   assert.match(kt("Alarms.kt"), /canScheduleExactAlarms\(\)[\s\S]*setExactAndAllowWhileIdle[\s\S]*if \(!done\)[\s\S]*setAndAllowWhileIdle/);
   const main = readFileSync(new URL("../app/js/main.js", import.meta.url), "utf8");
-  assert.match(main, /async function listenNow[\s\S]*?sendBusy\+\+[\s\S]*?coalesce[\s\S]*?await phoneTick\(\)[\s\S]*?sendBusy--/);
+  assert.match(main, /async function listenNow[\s\S]*?sendBusy\+\+[\s\S]*?poller\?\.listen[\s\S]*?await phoneTick\(\)[\s\S]*?sendBusy--/);
 });
 
 test("thawing is for shares only: a page with no share running is left to freeze", () => {

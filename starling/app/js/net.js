@@ -41,6 +41,8 @@ const BG_STILL_POLL_MS = 60000;
 const BACKOFF_MAX_MS = 120000;
 // Longest a feed request may take before it is abandoned and retried.
 const POLL_TIMEOUT_MS = 25000;
+// Woken to listen this soon after a poll, there is nothing new to hear.
+const LISTEN_GAP_MS = 10000;
 
 // The next-poll delay as a pure decision, exported so a test can pin the
 // actual cadence numbers instead of only observing that polling happens.
@@ -355,6 +357,7 @@ export function createPoller({ channelId, roster, ratchet, onChange, onStatus, o
   let since = ratchet ? windowStart(ratchet) : 0;
   let timer = 0;
   let inFlight = false;
+  let job = Promise.resolve();
   let failures = 0;
   let running = false;
   let lastPollAt = 0;
@@ -401,6 +404,8 @@ export function createPoller({ channelId, roster, ratchet, onChange, onStatus, o
     const ctl = new AbortController();
     pollCtl = ctl;
     const timeout = setTimeout(() => ctl.abort(), POLL_TIMEOUT_MS);
+    let settled;
+    job = new Promise((r) => (settled = r));
     inFlight = true;
     fetching = true;
     lastPollAt = Date.now();
@@ -465,6 +470,7 @@ export function createPoller({ channelId, roster, ratchet, onChange, onStatus, o
         fetching = false;
         pollCtl = null;
       }
+      settled();
     }
   }
 
@@ -508,6 +514,14 @@ export function createPoller({ channelId, roster, ratchet, onChange, onStatus, o
       if (!running || inFlight || !bgCapable || pageShown()) return Promise.resolve();
       if (Date.now() - lastPollAt < cadence() / 2) return Promise.resolve();
       return poll();
+    },
+    // The wrapper's alarm woke the page for this alone. A poll already on its way counts, but the
+    // caller waits for it: letting the phone sleep now would freeze it halfway.
+    listen() {
+      if (!running) return Promise.resolve();
+      const age = Date.now() - lastPollAt;
+      if (inFlight && age < POLL_TIMEOUT_MS) return job;
+      return age < LISTEN_GAP_MS ? Promise.resolve() : poll();
     },
   };
 }

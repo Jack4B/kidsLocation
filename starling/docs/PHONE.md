@@ -35,7 +35,10 @@ The longest message fits the 512-byte pad with the usual 24-byte reserve
 - A ring older than 30 minutes stays silent, and the sender is told it was missed. It
   rings for 3 minutes at most.
 - A sharing phone wakes every 2 minutes to listen (`LocationPlan.LISTEN_MS`), on an exact
-  alarm, because the page's own timers stand still while the phone sleeps.
+  alarm, because the page's own timers stand still while the phone sleeps. The page polls
+  each time (`poller.listen`) and the phone stays awake until it has read the answer.
+- The ring tries the phone's alarm sound, its ringtone, any system sound, and last a tone
+  it makes itself, and it vibrates. The sharing report says when it rang and with what.
 - While one of the app's own screens is open over the map, the page is kept running
   (`PageHost.onScreen`): a frozen page neither sends an order nor reports what became of it.
 - A new PIN is taken only by a phone that is in child mode, and only for 24 hours. It
